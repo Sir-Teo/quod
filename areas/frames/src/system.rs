@@ -1,5 +1,6 @@
 //! Trusses and plane frames as people give them: joints with their places, bars between them, supports and loads. And the
 //! usual ones by name, which are written out as joints and bars, so that everybody sees what was calculated.
+use crate::place::{missing, Words};
 use crate::read::*;
 use crate::solve::{Bar, Fault, Solved, Sys};
 use quod_area::draw::Picture;
@@ -261,13 +262,19 @@ pub fn read_what(t: &str) -> Option<Expr> {
     WHATS.iter().find(|w| w.1.split('|').any(|x| x == t.trim())).map(|w| text(w.0))
 }
 struct Page { mid: [f64; 2], big: f64 }
+const ROUND: [[f64; 2]; 8] = [[1.0, 1.0], [-1.0, 1.0], [0.0, 1.0], [1.0, 0.0], [-1.0, 0.0], [1.0, -1.0], [-1.0, -1.0], [0.0, -1.0]];
 impl Page {
-    fn new(s: &Sys) -> (Page, Picture) {
+    /// `side` is the room left and right of the system, for what is drawn beside it.
+    fn new(s: &Sys, side: f64) -> (Page, Picture, Words) {
         let end = |k: usize, f: fn(f64, f64) -> f64| s.p.iter().map(|p| p[k]).reduce(f).unwrap_or(0.0);
         let (lo, hi) = ([0, 1].map(|k| end(k, f64::min)), [0, 1].map(|k| end(k, f64::max)));
         let big = (hi[0] - lo[0]).max(hi[1] - lo[1]).max(1e-9);
         let (w, h) = ((hi[0] - lo[0]) / big, (hi[1] - lo[1]) / big);
-        (Page { mid: [0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])], big }, Picture::new([-w / 2.0 - 0.4, w / 2.0 + 0.4], [-h / 2.0 - 0.26, h / 2.0 + 0.3]))
+        let (x, y) = ([-w / 2.0 - side, w / 2.0 + side], [-h / 2.0 - 0.26, h / 2.0 + 0.32]);
+        let g = Page { mid: [0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])], big };
+        let mut w = Words::new(x, y);
+        for b in &s.bars { w.line(&[g.at(s.p[b.a]), g.at(s.p[b.b])], 20.0) }
+        (g, Picture::new(x, y), w)
     }
     fn at(&self, p: [f64; 2]) -> [f64; 2] {
         [(p[0] - self.mid[0]) / self.big, (p[1] - self.mid[1]) / self.big]
@@ -280,8 +287,8 @@ fn arrow(d: Picture, from: [f64; 2], to: [f64; 2], colour: &str) -> Picture {
     let side = |u: f64| [to[0] - k * c - u * k * 0.5 * s, to[1] - k * s + u * k * 0.5 * c];
     d.line([from, to], colour, 1.6).area([to, side(1.0), side(-1.0)], colour)
 }
-/// Supports, loads and the names of the joints.
-fn scenery(mut d: Picture, g: &Page, o: &Open, e: &Expr) -> Picture {
+/// Supports and loads.
+fn scenery(mut d: Picture, w: &mut Words, g: &Page, o: &Open, e: &Expr) -> Picture {
     for (k, f) in o.sys.fix.iter().enumerate() {
         let [x, y] = g.at(o.sys.p[k]);
         d = match f {
@@ -290,6 +297,7 @@ fn scenery(mut d: Picture, g: &Page, o: &Open, e: &Expr) -> Picture {
             [true, false, _] => d.circle([x - 0.02, y], 0.02, "ink", 1.4),
             _ => { let t = d.line([[x, y], [x - 0.035, y - 0.05], [x + 0.035, y - 0.05], [x, y]], "ink", 1.4); if f[0] { t } else { t.line([[x - 0.045, y - 0.065], [x + 0.045, y - 0.065]], "ink", 1.4) } }
         };
+        if f[1] { w.line(&[[x - 0.045, y - 0.05], [x + 0.045, y - 0.05]], 20.0) }
     }
     for l in e.args()[3].args() {
         let a = l.args();
@@ -297,29 +305,38 @@ fn scenery(mut d: Picture, g: &Page, o: &Open, e: &Expr) -> Picture {
         let label = show(&a[1]);
         if let Some(n) = a[0].as_str().and_then(|n| o.names.iter().position(|x| x == n)) {
             let [x, y] = g.at(o.sys.p[n]);
-            let from = [x - 0.14 * v[0], y - 0.14 * v[1]];
-            d = arrow(d, from, [x - 0.015 * v[0], y - 0.015 * v[1]], "series3").text([from[0] - 0.02 * v[0] + if v[1].abs() > 0.5 { 0.02 } else { 0.0 }, from[1] - 0.025 * v[1] + if v[0].abs() > 0.5 { 0.03 } else { 0.0 }], label, "ink", if v[1].abs() > 0.5 { 0 } else if v[0] > 0.0 { -1 } else { 1 });
+            // An arrow that would come through a bar hangs on the joint instead and points away from it
+            let along = |sign: f64| o.sys.bars.iter().filter(|b| b.a == n || b.b == n).any(|b| { let q = g.at(o.sys.p[if b.a == n { b.b } else { b.a }]); let u = [q[0] - x, q[1] - y]; (u[0] * v[0] + u[1] * v[1]) * sign > 0.3 * u[0].hypot(u[1]) });
+            let hangs = along(-1.0) && !along(1.0) && !o.sys.fix[n][1];
+            let (from, to) = if hangs { ([x + 0.02 * v[0], y + 0.02 * v[1]], [x + 0.14 * v[0], y + 0.14 * v[1]]) } else { ([x - 0.14 * v[0], y - 0.14 * v[1]], [x - 0.015 * v[0], y - 0.015 * v[1]]) };
+            d = arrow(d, from, to, "series3");
+            w.line(&[from, to], 20.0);
+            let (end, out) = if hangs { (to, [v[0], v[1]]) } else { (from, [-v[0], -v[1]]) };
+            w.say(label, "ink", end, &[out, [out[1], -out[0]], [-out[1], out[0]]]);
         } else if let Some((p, q)) = pair(&a[0]).and_then(|(p, q)| Some((o.names.iter().position(|x| x == p)?, o.names.iter().position(|x| x == q)?))) {
             let (p, q) = (g.at(o.sys.p[p]), g.at(o.sys.p[q]));
             let on = |t: f64| [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])];
-            for k in 0..=6 { let x = on(k as f64 / 6.0); d = arrow(d, [x[0] - 0.07 * v[0], x[1] - 0.07 * v[1]], [x[0] - 0.008 * v[0], x[1] - 0.008 * v[1]], "series3") }
-            let m = on(0.5);
-            d = d.line([on(0.0), on(1.0)].map(|x| [x[0] - 0.07 * v[0], x[1] - 0.07 * v[1]]), "series3", 1.2).text([m[0] - 0.11 * v[0], m[1] - 0.11 * v[1]], label, "ink", 0);
+            for k in 0..=6 { let x = on(k as f64 / 6.0); d = arrow(d, [x[0] - 0.07 * v[0], x[1] - 0.07 * v[1]], [x[0] - 0.008 * v[0], x[1] - 0.008 * v[1]], "series3"); w.line(&[x, [x[0] - 0.07 * v[0], x[1] - 0.07 * v[1]]], 8.0) }
+            let back = |x: [f64; 2]| [x[0] - 0.07 * v[0], x[1] - 0.07 * v[1]];
+            d = d.line([on(0.0), on(1.0)].map(back), "series3", 1.2);
+            w.line(&[back(on(0.0)), back(on(1.0))], 20.0);
+            w.say(label, "ink", back(on(0.5)), &[[-v[0], -v[1]]]);
         }
     }
     d
 }
-fn named(mut d: Picture, g: &Page, o: &Open) -> Picture {
-    for (k, n) in o.names.iter().enumerate() { let [x, y] = g.at(o.sys.p[k]); d = d.disc([x, y], 0.009, "ink").text([x + 0.025, y + 0.035], n.as_str(), "dim", 1) }
+/// The joints, and their names on the side where nothing goes.
+fn named(mut d: Picture, w: &mut Words, g: &Page, o: &Open) -> Picture {
+    for (k, n) in o.names.iter().enumerate() { let at = g.at(o.sys.p[k]); d = d.disc(at, 0.009, "ink"); w.say(n.clone(), "dim", at, &ROUND) }
     d
 }
 pub fn truss_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let o = open(cx, &a[0], true)?;
     let v = solve(cx, &o)?;
-    let (g, mut d) = Page::new(&o.sys);
+    let (g, mut d, mut w) = Page::new(&o.sys, 0.2);
     let most = v.ends.iter().map(|e| e[0].abs()).fold(1e-300, f64::max);
     let mut words = vec![];
-    d = scenery(d, &g, &o, &a[0]);
+    d = scenery(d, &mut w, &g, &o, &a[0]);
     for ((b, e), n) in o.sys.bars.iter().zip(&v.ends).zip(&o.bars) {
         let (p, q) = (g.at(o.sys.p[b.a]), g.at(o.sys.p[b.b]));
         let k = kind(e[0], most);
@@ -327,9 +344,16 @@ pub fn truss_plot(cx: &mut Cx, a: &[Expr]) -> R {
         d = d.line([p, q], colour, 1.2 + 3.0 * e[0].abs() / most).mark(n, say!("the bar {n}, {k}: {f}", n = n.as_str(), k = k, f = o.force(e[0].abs(), most)), None);
         words.push((p, q, format!("{sign}{}", decimal(&figures(&clean(e[0].abs() / if o.feet { 4.4482216152605 } else { 1000.0 }, most / 1000.0), 3)))));
     }
-    // The numbers on top of all bars; a little off the middle, so that two bars that cross keep theirs apart
-    for (p, q, t) in words { let m = [0.42 * p[0] + 0.58 * q[0], 0.42 * p[1] + 0.58 * q[1]]; d = d.text([m[0], m[1] + 0.022], t, "ink", 0) }
-    d = named(d, &g, &o);
+    d = named(d, &mut w, &g, &o);
+    // The numbers beside their bars, on the side where there is room, and along the bar if there is none at its middle
+    for (p, q, t) in words {
+        let l = (q[0] - p[0]).hypot(q[1] - p[1]).max(1e-9);
+        let u = [(q[1] - p[1]) / l, (p[0] - q[0]) / l];
+        let u = if u[1] < 0.0 { [-u[0], -u[1]] } else { u };
+        w.along(t, "ink", p, q, &[u, [-u[0], -u[1]]]);
+    }
+    let (d, out) = w.done(d);
+    missing(cx, out);
     cx.note(say!("Numbers in {u}: + where a bar is pulled, \u{2212} where it is pushed. The thicker the line, the larger the force", u = if o.feet { "lbf" } else { "kN" }));
     cx.note(NO_APPROVAL);
     Ok(Out::Done(d.say(say!("The truss with its supports and loads. Blue bars with a plus are pulled, the others with a minus are pushed; the largest force is {f}", f = o.force(most, most))).done()))
@@ -338,14 +362,13 @@ pub fn frame_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let o = open(cx, &a[0], true)?;
     let v = solve(cx, &o)?;
     let what = a[1].as_str().unwrap_or("moment");
-    let (g, mut d) = Page::new(&o.sys);
+    let (g, mut d, mut w) = Page::new(&o.sys, 0.42);
     let n = 40;
     let which = match what { "axial" => 0, "shear" => 1, _ => 2 };
     let value = |k: usize, x: f64| o.sys.bars[k].at(&o.sys, &v.ends[k], x)[which];
     let mut most = 1e-300f64;
     for (k, b) in o.sys.bars.iter().enumerate() { let l = b.way(&o.sys).0; for i in 0..=n { let x = l * i as f64 / n as f64; let y = if what == "bent" { let m = b.moved(&o.sys, &v, k, x); m[0].hypot(m[1]) } else { value(k, x).abs() }; most = most.max(y) } }
-    if what != "bent" { d = scenery(d, &g, &o, &a[0]) }
-    let mut words = vec![];
+    let (mut words, mut corners) = (vec![], vec![]);
     for (k, b) in o.sys.bars.iter().enumerate() {
         let (l, c, s) = b.way(&o.sys);
         let (p, q) = (g.at(o.sys.p[b.a]), g.at(o.sys.p[b.b]));
@@ -359,14 +382,28 @@ pub fn frame_plot(cx: &mut Cx, a: &[Expr]) -> R {
         let side = if which == 2 { [s, -c] } else { [-s, c] };
         let off = |x: f64, y: f64| { let u = on(x); [u[0] + 0.16 * y / most * side[0], u[1] + 0.16 * y / most * side[1]] };
         let curve: Vec<_> = (0..=n).map(|i| { let x = l * i as f64 / n as f64; off(x, value(k, x)) }).collect();
+        w.line(&curve, 5.0);
         d = d.area([p].into_iter().chain(curve.iter().copied()).chain([q]), "tint1").line(curve, "series1", 1.6).line([p, q], "ink", 2.4);
         let mut marks = stations(&o.sys, b, &v.ends[k]);
         if which != 2 { marks = if (value(k, 0.0) - value(k, l)).abs() < 1e-7 * most { vec![l / 2.0] } else { vec![0.0, l] } }
-        for x in marks { let y = value(k, x); if y.abs() > 0.02 * most { let w = off(x.clamp(0.06 * l, 0.94 * l), y); words.push(([w[0] + 0.03 * side[0] * y.signum(), w[1] + 0.03 * side[1] * y.signum()], if which == 2 { o.moment(y.abs(), most) } else { o.force(y, most) })) } }
+        for x in marks {
+            let y = value(k, x);
+            if y.abs() <= 0.02 * most { continue }
+            // Round a stiff corner of two bars the moment is the same, and one number says it for both
+            let end = if x < 1e-9 * l { Some(b.a) } else if x > (1.0 - 1e-9) * l { Some(b.b) } else { None };
+            if let (2, Some(j)) = (which, end) {
+                if o.sys.bars.iter().filter(|b| b.a == j || b.b == j).count() == 2 && corners.iter().any(|(i, m): &(usize, f64)| *i == j && (m - y.abs()).abs() < 1e-6 * most) { continue }
+                corners.push((j, y.abs()));
+            }
+            let (out, t) = ([side[0] * y.signum(), side[1] * y.signum()], if which == 2 { o.moment(y.abs(), most) } else { o.force(y, most) });
+            words.push((off(x, y), out, t));
+        }
     }
-    let mut put: Vec<[f64; 2]> = vec![];
-    for (w, t) in words { if put.iter().any(|p| (p[0] - w[0]).abs() < 0.09 && (p[1] - w[1]).abs() < 0.04) { continue } put.push(w); d = d.text(w, show(&t), "ink", 0) }
-    d = named(d, &g, &o);
+    if what != "bent" { d = scenery(d, &mut w, &g, &o, &a[0]) }
+    d = named(d, &mut w, &g, &o);
+    for (at, [x, y], t) in words { w.say(show(&t), "ink", at, &[[x, y], [x + 0.7 * y, y - 0.7 * x], [x - 0.7 * y, y + 0.7 * x], [y, -x], [-y, x], [-x, -y], [-x - 0.7 * y, -y + 0.7 * x], [-x + 0.7 * y, -y - 0.7 * x]]) }
+    let (mut d, out) = w.done(d);
+    missing(cx, out);
     let label = match what { "axial" => "The force along the bars; plus pulls", "shear" => "The shear force", "bent" => "How the frame bends, drawn much larger than it is", _ => "The bending moment, on the side of each bar that is stretched" };
     d = d.option("title", text(label));
     cx.note(NO_APPROVAL);

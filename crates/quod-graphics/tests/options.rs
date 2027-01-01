@@ -158,3 +158,13 @@ fn any_two_options_go_together() {
 fn plain(call: &str) -> String {
     looks(&call.replace(", #", "")).unwrap()
 }
+/// A named colour is the same one in space as on paper, for surfaces, lines and points.
+#[test]
+fn colours_in_space() {
+    use quod_graphics::scene::Paint;
+    for (k, name) in ["Blue", "Orange", "Cyan", "Yellow", "Pink", "Green", "Purple", "Red"].into_iter().enumerate() {
+        let s = of(&format!("Graphics3D[{{{name}, Sphere[], Line[{{{{0, 0, 0}}, {{1, 1, 1}}}}], Point[{{{{2, 0, 0}}}}]}}]")).expect("a picture");
+        let View::Solid(s) = s.view else { panic!("{name} is flat") };
+        assert!(s.surfaces.iter().all(|x| x.paint == Some(Paint::Series(k))) && s.curves[0].1 == Paint::Series(k) && s.points[0].1 == Paint::Series(k), "{name}");
+    }
+}

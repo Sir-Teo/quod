@@ -411,7 +411,7 @@ pub fn boxes(sets: Vec<Vec<f64>>, how: Whiskers, c: &Chart) -> Result<Scene, Str
     ];
     if !out.is_empty() { items.push(Item::Dots { style: st, pts: out, open: true, size: 3.0, labels: vec![], rows: vec![] }) }
     if !means.is_empty() { items.push(Item::Dots { style: Style { paint: Paint::Ink, ..st }, labels: means.iter().map(|m| format!("mean {}", number(m[1], 6))).collect(), pts: means, open: true, size: 4.5, rows: vec![] }) }
-    tips.push(format!("The box holds the middle half of the data, the thick line is the median, {}.{}", if how.ends { "and the whiskers reach the smallest and the largest value" } else { "and dots lie more than 1.5 box heights away" }, if how.mean { " The black ring is the mean." } else { "" }));
+    tips.push(format!("The box holds the middle half of the data, the thick line is the median, {}.{}", if how.ends { "and the whiskers reach the smallest and the largest value" } else { "and dots lie more than 1.5 box heights away" }, if how.mean { " The larger ring is the mean." } else { "" }));
     let x = AxisSpec { names, ..AxisSpec::new(0.4, n as f64 + 0.6) };
     Ok(finish(x, AxisSpec::new(y.0, y.1), items, 1, c, "Computed directly from the data", tips))
 }

@@ -336,7 +336,7 @@ impl Scene2 {
             Item::Rule { vertical, at } => format!("{{\"k\":\"rule\",\"v\":{vertical},\"at\":{}}}", full(*at)),
             Item::Raster { nx, ny, rect, v, lo, hi, diverging, levels, tint, cells } => format!(
                 "{{\"k\":\"raster\",\"nx\":{nx},\"ny\":{ny},\"rect\":{},\"lo\":{},\"hi\":{},\"div\":{diverging},\"levels\":{}{}{},\"f32\":\"{}\"}}",
-                list(rect, |x| full(*x)), full(*lo), full(*hi), list(levels, |x| full(*x)), if tint.is_empty() { String::new() } else { format!(",\"tint\":{}", list(tint, |c| format!("\"{}\"", crate::color::css(*c)))) }, if *cells { ",\"cells\":1" } else { "" }, floats(v.iter().copied())
+                list(rect, |x| full(*x)), full(*lo), full(*hi), list(levels, |x| full(*x)), if tint.is_empty() { String::new() } else { format!(",\"tint\":{}", list(&if tint.len() == 1 { [tint[0]; 2].to_vec() } else { tint.clone() }, |c| format!("\"{}\"", crate::color::css(*c)))) }, if *cells { ",\"cells\":1" } else { "" }, floats(v.iter().copied())
             ),
             Item::Arrows { pts, cell } => format!("{{\"k\":\"arrows\",\"cell\":{},\"p\":{}}}", full(*cell), list(pts, |p| list(p, |x| full((x * 1e6).round() / 1e6)))),
             Item::Bars { bars, horizontal, rows, tell } => format!("{{\"k\":\"bars\",\"h\":{horizontal},\"b\":{}{}{}}}", list(bars, |(b, s, l)| format!("[{},{},{},{},{s},{}]", full(b[0]), full(b[1]), full(b[2]), full(b[3]), esc(l))), of(rows), if *tell { ",\"tell\":1" } else { "" }),

@@ -1,6 +1,7 @@
 //! Straight beams on as many supports as there are, also with ends that stick out. E I y'''' = q is integrated in fractions,
 //! with the forces of the supports as unknowns, and the result is compared with the solver for frames.
 //! Beams on two supports at their ends, and those held at an end, belong to `engineering`.
+use crate::place::{missing, Words};
 use crate::read::*;
 use crate::solve::{Bar, Sys};
 use quod_area::draw::Picture;
@@ -238,25 +239,30 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     let l = b.l.to_f64();
     let n = cx.fine(200);
     let x = |t: f64| -1.0 + 2.0 * t / l;
-    let mut d = Picture::new([-1.35, 1.35], [-1.28, 0.72]);
+    let mut d = Picture::new([-1.35, 1.35], [-1.28, 0.76]);
+    let mut w = Words::new([-1.35, 1.35], [-1.28, 0.76]);
+    let (up, down) = ([[0.0, 1.0], [1.0, 1.0], [-1.0, 1.0]], [[0.0, -1.0], [1.0, -1.0], [-1.0, -1.0]]);
     let arrow = |d: Picture, x: f64, y: f64, h: f64| d.line([[x, y + h], [x, y]], "series3", 1.6).area([[x, y], [x - 0.016, y + 0.035], [x + 0.016, y + 0.035]], "series3");
     // The beam: its line when it is bent, supports and loads
     let y0 = 0.38;
     d = d.line([[-1.0, y0], [1.0, y0]], "ink", 3.0);
     for q in &b.loads {
         match q {
-            Load::Point(p, a) => { let t = x(a.to_f64()); d = arrow(d, t, y0 + 0.015, 0.17).text([t, y0 + 0.23], show(&best(p, u.force)), "ink", 0) }
+            Load::Point(p, a) => { let t = x(a.to_f64()); d = arrow(d, t, y0 + 0.015, 0.17); w.line(&[[t, y0], [t, y0 + 0.18]], 20.0); w.say(show(&best(p, u.force)), "ink", [t, y0 + 0.17], &up) }
             Load::Spread(q, a, c) => {
                 let (p, r) = (x(a.to_f64()), x(c.to_f64()));
                 let k = ((r - p) / 0.1).ceil().max(2.0) as usize;
                 for i in 0..=k { d = arrow(d, p + (r - p) * i as f64 / k as f64, y0 + 0.015, 0.09) }
-                d = d.line([[p, y0 + 0.105], [r, y0 + 0.105]], "series3", 1.4).text([(p + r) / 2.0, y0 + 0.15], format!("{} {}", decimal(&figures(&per(q, if u.long == "ft" { "lbf/ft" } else { "kN/m" }), 4)), if u.long == "ft" { "lbf/ft" } else { "kN/m" }), "ink", 0);
+                d = d.line([[p, y0 + 0.105], [r, y0 + 0.105]], "series3", 1.4);
+                w.line(&[[p, y0 + 0.105], [r, y0 + 0.105]], 20.0);
+                w.say(format!("{} {}", decimal(&figures(&per(q, if u.long == "ft" { "lbf/ft" } else { "kN/m" }), 4)), if u.long == "ft" { "lbf/ft" } else { "kN/m" }), "ink", [(p + r) / 2.0, y0 + 0.105], &up[..1]);
             }
         }
     }
     for (a, r) in b.at.iter().zip(&b.push) {
         let t = x(a.0.to_f64());
-        d = if a.1 { let s = if a.0.is_zero() { -1.0 } else { 1.0 }; d.line([[t, y0 - 0.09], [t, y0 + 0.09]], "ink", 3.0).text([t + 0.03 * s, y0 - 0.2], show(&best(r, u.force)), "ink", 0) } else { d.line([[t, y0], [t - 0.035, y0 - 0.06], [t + 0.035, y0 - 0.06], [t, y0]], "ink", 1.6).text([t, y0 - 0.16], show(&best(r, u.force)), "ink", 0) };
+        d = if a.1 { d.line([[t, y0 - 0.09], [t, y0 + 0.09]], "ink", 3.0) } else { d.line([[t, y0], [t - 0.035, y0 - 0.06], [t + 0.035, y0 - 0.06], [t, y0]], "ink", 1.6) };
+        w.say(show(&best(r, u.force)), "ink", [t, y0 - if a.1 { 0.1 } else { 0.06 }], &down);
     }
     let (_, sag) = deepest(&b);
     if sag != 0.0 { d = d.line((0..=n).map(|k| { let t = l * k as f64 / n as f64; [x(t), y0 + 0.07 * b.at(&near(t), 3).to_f64() / sag.abs()] }), "series1", 1.4) }
@@ -272,19 +278,23 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
         let most = curve.iter().map(|p| p[1].abs()).fold(1e-300, f64::max);
         let to = |p: &[f64; 2]| [x(p[0]), y + sign * 0.2 * p[1] / most];
         let line: Vec<_> = curve.iter().map(to).collect();
+        w.line(&line, 20.0);
+        w.line(&[[-1.0, y], [1.0, y]], 20.0);
         d = d.area([[-1.0, y]].into_iter().chain(line.iter().copied()).chain([[1.0, y]]), "tint1").line(line, "series1", 1.8).line([[-1.0, y], [1.0, y]], "ink", 1.0).text([-1.04, y], name, "dim", -1);
-        let mut put: Vec<[f64; 2]> = vec![];
+        let mut put: Vec<([f64; 2], String)> = vec![];
         let mut all: Vec<&[f64; 2]> = if name == "shear" { curve.iter().collect() } else { marks.iter().collect() };
         all.sort_by(|a, b| b[1].abs().total_cmp(&a[1].abs()));
         for p in all {
             if p[1].abs() < 0.03 * most { continue }
-            let w = to(p);
-            let w = [w[0], w[1] + if (w[1] >= y) == (w[1] != y) { 0.06 } else { -0.06 }];
-            if put.iter().any(|q| (q[0] - w[0]).abs() < 0.26 && (q[1] - w[1]).abs() < 0.07) { continue }
-            put.push(w);
-            d = d.text(w, show(&best(&figures(&near(p[1]), 5), unit)), "ink", 0);
+            let (at, t) = (to(p), show(&best(&figures(&near(p[1]), 5), unit)));
+            // A jump and a corner give a point twice, and one number is enough for both
+            if put.iter().any(|(q, n)| *n == t && (q[0] - at[0]).abs() < 0.2) { continue }
+            w.say(t.clone(), "ink", at, if at[1] >= y { &up } else { &down });
+            put.push((at, t));
         }
     }
+    let (d, out) = w.done(d);
+    missing(cx, out);
     cx.note("Blue in the first picture is how the beam bends, drawn much larger than it is. The moment is drawn on the side that is stretched");
     cx.note(crate::system::NO_APPROVAL);
     let m = b.moments().into_iter().map(|m| m.1.abs()).max().unwrap_or_else(Rat::zero);

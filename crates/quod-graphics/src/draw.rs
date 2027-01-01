@@ -1100,6 +1100,10 @@ fn events(f: &Expr, aid: &Aid) -> Result<Vec<charts::Event>, String> {
     let l = f.args_of("List").or(f.args_of("Association"));
     match l { Some(l) if day(f).is_none() || l.iter().all(|x| day(x).is_some() && !x.as_i64().is_some_and(|n| n < 32)) => l.iter().map(|e| one(e).or_else(|m| aid.help.as_ref().and_then(|h| h.value(e).ok()).filter(|v| v != e).map_or(Err(m), |v| one(&v)))).collect(), _ => Ok(vec![one(f)?]) }
 }
+/// The colour of a thing in space, where light falls on it: a number of the palette or a fixed one.
+fn in_space(p: Paint) -> Paint {
+    match p { Paint::Tone(k) => Paint::Series(k), Paint::Ink => Paint::Rgb([40; 3]), Paint::Surface => Paint::Rgb([245; 3]), Paint::Dim => Paint::Rgb([128; 3]), p => p }
+}
 /// Colours, lines and proportions of a solid picture.
 fn solid(f: &mut Scene3, o: &Opts) -> Result<(), String> {
     if let Some(a) = o.axes { f.axes = a[0] }
@@ -1109,13 +1113,12 @@ fn solid(f: &mut Scene3, o: &Opts) -> Result<(), String> {
     let n = o.styles.len();
     if n == 0 { return Ok(()) }
     if o.styles.iter().any(|m| m.width.is_some() || m.dash.is_some() || m.size.is_some()) { return Err("PlotStyle in space takes a colour and Opacity[0.5] only".into()) }
-    let paint = |p: Paint| match p { Paint::Tone(k) => Paint::Series(k), Paint::Ink => Paint::Rgb([40; 3]), Paint::Surface => Paint::Rgb([245; 3]), Paint::Dim => Paint::Rgb([128; 3]), p => p };
     // For one surface a list is one style, as it is for one curve
     let one = f.surfaces.len() + f.curves.len() + f.points.len() == 1;
     let of = |k: usize| if one { &o.styles[..] } else { &o.styles[k % n..k % n + 1] };
-    for (k, s) in f.surfaces.iter_mut().enumerate() { for m in of(k) { if let Some(c) = m.paint { s.paint = Some(paint(c)) } if let Some(a) = m.alpha { s.alpha = a } } }
+    for (k, s) in f.surfaces.iter_mut().enumerate() { for m in of(k) { if let Some(c) = m.paint { s.paint = Some(in_space(c)) } if let Some(a) = m.alpha { s.alpha = a } } }
     let lines = f.curves.iter_mut().map(|c| &mut c.1).enumerate().chain(f.points.iter_mut().map(|c| &mut c.1).enumerate());
-    for (k, c) in lines { for m in of(k) { if let Some(p) = m.paint { *c = paint(p) } if m.alpha.is_some() { return Err("Lines and points in space cannot be seen through yet, so PlotStyle takes only a colour for them".into()) } } }
+    for (k, c) in lines { for m in of(k) { if let Some(p) = m.paint { *c = in_space(p) } if m.alpha.is_some() { return Err("Lines and points in space cannot be seen through yet, so PlotStyle takes only a colour for them".into()) } } }
     Ok(())
 }
 
@@ -1526,8 +1529,8 @@ fn walk3(e: &Expr, pen: &mut Pen, sc: &mut Scene3, n: usize) -> Result<(), Strin
     if pen_change(e, pen)? { return Ok(()) }
     if let Some(l) = table(e, &mut 2000)? { return walk3(&Expr::list(l), pen, sc, n) }
     let a = e.args();
-    let c = pen.s.paint;
-    let mut add = |m: Mesh| sc.surfaces.push(Surface { mesh: m, paint: Some(match c { Paint::Rgb(_) | Paint::Series(_) => c, _ => Paint::Rgb([150; 3]) }), lines: [0, 0], alpha: pen.s.alpha });
+    let c = in_space(pen.s.paint);
+    let mut add = |m: Mesh| sc.surfaces.push(Surface { mesh: m, paint: Some(c), lines: [0, 0], alpha: pen.s.alpha });
     let grid = |nu: usize, nv: usize, f: &dyn Fn(f64, f64) -> (P3, P3)| {
         let mut m = Mesh::default();
         for j in 0..=nv { for i in 0..=nu { let (p, q) = f(i as f64 / nu as f64, j as f64 / nv as f64); m.pos.push(p); m.nor.push(q); m.uv.push([0.0; 2]) } }

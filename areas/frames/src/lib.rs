@@ -12,6 +12,7 @@
 use quod_area::{Area, Basis::Exact, Basis::Machine, Entry};
 use quod_expr::Expr;
 mod beam;
+mod place;
 mod read;
 mod shape;
 mod solve;

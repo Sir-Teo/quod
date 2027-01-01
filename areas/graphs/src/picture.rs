@@ -173,7 +173,12 @@ fn placed(cx: &Cx, g: &Net, way: &options::Way) -> R<Placed> {
             let r = ring(n.saturating_sub(1).max(1));
             (0..n).map(|k| if k == c { [0.0, 0.0] } else { r[k - (k > c) as usize] }).collect()
         }
-        ("Grid", _) => { let w = (1..=n).find(|w| w * w >= n).unwrap_or(1); (0..n).map(|k| [(k % w) as f64, -((k / w) as f64)]).collect() }
+        ("Grid", _) => { 
+            // As many in a row as make the most edges join neighbours; among equals the nearest to a square
+            let even = (1..=n).find(|w| w * w >= n).unwrap_or(1);
+            let near = |w: usize| g.e.iter().filter(|e| { let (a, b) = (e.0.min(e.1), e.0.max(e.1)); b == a + w || b == a + 1 && b % w != 0 }).count();
+            let w = (1..=n).max_by_key(|w| (near(*w), std::cmp::Reverse(w.abs_diff(even)))).unwrap_or(even);
+            (0..n).map(|k| [(k % w) as f64, -((k / w) as f64)]).collect() }
         ("Sides", Some(s)) => columns(&s),
         ("Sides", None) => return cx.refuse(No::Input, "This graph has a ring with an odd number of edges, so it does not have two sides"),
         ("Automatic", _) if full || n > 200 => ring(n),
@@ -352,7 +357,7 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
             for (rank, c) in [[0.0, r + 5.5], [0.0, -r - 5.5], [r + 3.5 + half, 0.0], [-r - 3.5 - half, 0.0]].into_iter().enumerate() {
                 let c = [p[k][0] + c[0], p[k][1] + c[1]];
                 let free = |q: P| (0..n).filter(|j| *j != k).map(|j| away(q, p[j]) - size[j]).fold(8.0, f64::min).min(g.e.iter().filter(|e| e.0 != e.1 && g.e.len() <= 200).map(|e| off(p[e.0], p[e.1], q)).fold(4.0, f64::min));
-                let score = [-1.0, -0.5, 0.0, 0.5, 1.0].map(|f| free([c[0] + f * half, c[1]])).into_iter().fold(f64::MAX, f64::min) - 0.6 * rank as f64 - (c[0].abs() + half - 110.0).max(0.0);
+                let score = (-12..=12).map(|f| free([c[0] + f as f64 / 12.0 * half, c[1]])).fold(f64::MAX, f64::min) - 0.6 * rank as f64 - (c[0].abs() + half - 110.0).max(0.0);
                 if score > best.0 { best = (score, c) }
             }
             s = s.text([best.1[0].clamp(half.min(110.0) - 110.0, (110.0 - half).max(0.0)), best.1[1] - 2.5], t.clone(), "ink", 0);
