@@ -2,7 +2,7 @@
 from fractions import Fraction as Q
 from .compare import KINDS, Result, Side, compare, has_decimal
 from .drivers import Failed, Judge, Missing
-from .values import Call, Num, Sym, Unreadable, read, show, solutions
+from .values import SPECIAL, Call, Num, Sym, Unreadable, read, show, solutions
 
 VERDICTS = ('agree', 'quod-refused', 'disagree', 'judges-disagree', 'not-comparable', 'skipped')
 
@@ -69,6 +69,21 @@ class Row:
         self.case, self.answer, self.verdict, self.why, self.judges = case, answer, verdict, why, judges
         self.coarse, self.skipped, self.value = coarse, list(skipped), value
 
+def without_number(text):
+    """A function or name left in the answer to N[..], or None. Rules, lists and the signs of arithmetic are no such thing."""
+    def go(v):
+        if isinstance(v, list):
+            return next(filter(None, map(go, v)), None)
+        if isinstance(v, Call) and v.head in ('Rule', 'Equal'):
+            return go(v.args[1])
+        if isinstance(v, Call):
+            return None if v.head in ('Quantity', 'Interval', 'Around', 'Findings', 'Piecewise') else show(v)[:80]
+        return v.name if isinstance(v, Sym) and v.name not in SPECIAL else None
+    try:
+        return go(read(text))
+    except Unreadable:
+        return None
+
 def settle(case, quod):
     a = quod.ask(case.ask, case.page, case.timeout)
     if a.crash:
@@ -77,6 +92,10 @@ def settle(case, quod):
         return Row(case, a, 'quod-refused', why)
     if case.reading is not None and case.reading.split() != a.reading.split():
         return Row(case, a, 'disagree', f'read as "{a.reading}" instead of "{case.reading}"')
+    if case.kind in ('number', 'digits', 'list', 'set') and case.ask.startswith('N[') and (left := without_number(a.text)):
+        # the frame could work such a formula out by itself, and would count that as Quod's answer
+        why = f'N gave no number: {left} is still there'
+        return Row(case, a, 'disagree' if a.grade in ('proved', 'exact', 'certified') else 'quod-refused', f'{why}, graded {a.grade}')
     try:
         v = case.quod_side(a)
     except Unreadable as e:

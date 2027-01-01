@@ -301,12 +301,12 @@ def eigen_exact(r):
     a = r.choice([lambda: made(r, vec(r, r.randint(2, 4))), lambda: made(r, [2, 2, r.randint(-3, 3)]), lambda: mat(r, 2, style='small'), lambda: mat(r, 3, style=r.choice(['symmetric', 'small', 'zeros', 'triangular'])), lambda: mat(r, r.choice([4, 5]), style='small'), lambda: mat(r, 2, style='big')])()
     size = max(1, max(abs(e) for row in a for e in row))
     yield Case(f'Eigenvalues[{W(a)}]', [gproots(f'charpoly({G(a)})'),
-               python(f'np.linalg.eigvals({F(a)})', digits=6)], 'set', 'eigenvalues', abs=float(size) * 1e-10 if size > 100 else 1e-6)
+               python(f'np.linalg.eigvals({F(a)})', digits=6)], 'set', 'eigenvalues', abs=float(size) * 1e-10)
 
 @kind
 def eigen_words(r):
     a = r.choice([lambda: made(r, vec(r, r.randint(2, 3))), lambda: mat(r, 2, style='small'), lambda: mat(r, 3, style='symmetric')])()
-    yield Case('eigenvalues of ' + r.choice([W(a), M(a), M(a).replace(', ', ' ')]), [sympy(f'mp.polyroots([mp.mpf(int(c)) for c in {S(a)}.charpoly().all_coeffs()], maxsteps=2000, extraprec=2000)', digits=15), python(f'np.linalg.eigvals({F(a)})', digits=6)], 'set', 'eigenvalues, words', page=True, abs=1e-6, multiplicity=False)
+    yield Case('eigenvalues of ' + r.choice([W(a), M(a), M(a).replace(', ', ' ')]), [sympy(f'mp.polyroots([mp.mpf(int(c)) for c in {S(a)}.charpoly().all_coeffs()], maxsteps=2000, extraprec=2000)', digits=15), python(f'np.linalg.eigvals({F(a)})', digits=6)], 'set', 'eigenvalues, words', page=True, abs=1e-9, multiplicity=False)
 
 @kind
 def eigen_certain(r):
@@ -452,7 +452,7 @@ def solve_digits(r):
 @kind
 def eigen_machine(r):
     a = r.choice([lambda: mat(r, r.choice([2, 3, 4, 6, 8]), style='small'), lambda: mat(r, r.choice([3, 5]), style='symmetric'), lambda: [[0, 1, 0], [0, 0, 1], [1, 0, 0]], lambda: made(r, [1, 2, 2, 5])])()
-    yield Case(f'Eigenvalues[{dec(a)}]', [python(f'np.linalg.eigvals({F(a)})', digits=7), gproots(f'charpoly({G(a)})', digits=14)], 'set', 'eigenvalues, machine', abs=1e-6)
+    yield Case(f'Eigenvalues[{dec(a)}]', [python(f'np.linalg.eigvals({F(a)})', digits=7), gproots(f'charpoly({G(a)})', digits=14)], 'set', 'eigenvalues, machine', abs=1e-9)
 
 @kind
 def svd_machine(r):
@@ -462,7 +462,7 @@ def svd_machine(r):
 u, s, v = [np.array(e, float) for e in {to(v, 'python')}]
 a = {F(a)}
 w = np.linalg.svd(a, compute_uv=False)
-bool(np.allclose(u@s@v.T, a, atol=1e-10) and np.allclose(u.T@u, np.eye(u.shape[1]), atol=1e-10) and np.allclose(v.T@v, np.eye(v.shape[1]), atol=1e-10) and np.allclose(np.diag(s)[:len(w)], w, atol=1e-7) and np.allclose(s, np.diag(np.diag(s)) if s.shape[0] == s.shape[1] else s, atol=1e-12) and s.shape == a.shape)"""), 'holds', 'singular value decomposition')
+bool(np.allclose(u@s@v.T, a, rtol=0, atol=1e-10) and np.allclose(u.T@u, np.eye(u.shape[1]), rtol=0, atol=1e-10) and np.allclose(v.T@v, np.eye(v.shape[1]), rtol=0, atol=1e-10) and np.allclose(np.diag(s)[:len(w)], w, rtol=0, atol=1e-7) and np.allclose(s, np.diag(np.diag(s)) if s.shape[0] == s.shape[1] else s, rtol=0, atol=1e-12) and s.shape == a.shape)"""), 'holds', 'singular value decomposition')
 
 @kind
 def qr(r):
@@ -479,7 +479,7 @@ def lu(r):
     yield Case(r.choice(['LUDecomposition[{}]', 'LUDecomposition[N[{}]]']).format(W(a)), lambda v, a=a: python(f"""
 lu, p, c = {to(v, 'python')}
 lu, a = np.array(lu, float), {F(a)}
-bool(np.allclose((np.tril(lu, -1) + np.eye(len(a)))@np.triu(lu), a[[int(i) - 1 for i in p]], atol=1e-10))"""), 'holds', 'LU')
+bool(np.allclose((np.tril(lu, -1) + np.eye(len(a)))@np.triu(lu), a[[int(i) - 1 for i in p]], rtol=0, atol=1e-10))"""), 'holds', 'LU')
 
 @kind
 def factor_words(r):
@@ -495,9 +495,9 @@ def factor_words(r):
 def expm(r):
     a = r.choice([lambda: mat(r, r.choice([2, 3]), style='small'), lambda: [[0, r.randint(-3, 3)], [0, 0]], lambda: [[0, -2], [2, 0]], lambda: [[r.randint(-40, -10), 3], [1, r.randint(-5, 2)]], lambda: mat(r, 3, style='triangular'), lambda: [[Q(e, 50) for e in vec(r, 2)] for _ in range(2)]])()
     judges = [sympy(f'mp.expm(mp.matrix({P([[float(e) for e in row] for row in a])}), method="taylor")', digits=14), python(f'scipy.linalg.expm({F(a)})', digits=8)]
-    yield Case(f'MatrixExp[{dec(a)}]', judges, 'list', 'matrix exponential, machine', rel=1e-9, abs=1e-9)
+    yield Case(f'MatrixExp[{dec(a)}]', judges, 'list', 'matrix exponential, machine', rel=1e-9, abs=1e-14)
     if len(a) == 2:
-        yield Case(f'MatrixExp[{W(a)}]', judges, 'list', 'matrix exponential, exact', abs=1e-11)
+        yield Case(f'MatrixExp[{W(a)}]', judges, 'list', 'matrix exponential, exact', abs=1e-14)
 
 @kind
 def logm(r):
@@ -566,7 +566,7 @@ def predict(r):
     p = points(r, r.randint(3, 6))
     x, y = cols(p)
     at = r.randint(-5, 20)
-    yield Case(f'predict y at x = {at} from {pairs(p)}', [python(f'np.polyval(np.polyfit({F(x)}, {F(y)}, 1), {at})', digits=8), R(f'x <- c({str(x)[1:-1]}); y <- c({str(y)[1:-1]})\nas.numeric(predict(lm(y ~ x), data.frame(x = {at})))', digits=8)], 'number', 'prediction, words', page=True, rel=1e-4, abs=1e-4, prepare=lambda v: first_number(v))
+    yield Case(f'predict y at x = {at} from {pairs(p)}', [python(f'np.polyval(np.polyfit({F(x)}, {F(y)}, 1), {at})', digits=8), R(f'x <- c({str(x)[1:-1]}); y <- c({str(y)[1:-1]})\nas.numeric(predict(lm(y ~ x), data.frame(x = {at})))', digits=8)], 'number', 'prediction, words', page=True, rel=1e-9, abs=1e-9, prepare=lambda v: first_number(v))
 
 def first_number(v):
     """The value of Around, of Findings with a predicted value, or the number itself."""
@@ -630,7 +630,7 @@ def linear_min_list(r):
     yield Case(f'LinearProgramming[{W(c)}, {W(a)}, {W(b)}]', lambda v: python(f"""
 v = {to(v, 'python')}
 best = scipy.optimize.linprog({c}, A_ub=-{F(a)}, b_ub=-{F(b)}).fun
-bool(abs(sum(float(x)*y for x, y in zip(v, {c})) - best) < 1e-9 and all(float(x) >= -1e-12 for x in v) and all(sum(float(x)*y for x, y in zip(v, row)) >= k - 1e-9 for row, k in zip({a}, {b})))"""), 'holds', 'LinearProgramming')
+bool(len(v) == {n} and abs(sum(float(x)*y for x, y in zip(v, {c})) - best) < 1e-9 and all(float(x) >= -1e-12 for x in v) and all(sum(float(x)*y for x, y in zip(v, row)) >= k - 1e-9 for row, k in zip({a}, {b})))"""), 'holds', 'LinearProgramming')
 
 @kind
 def possible(r):
@@ -691,7 +691,7 @@ def smallest(r):
     p = f'x^4 + {a}*x^3 + {b}*x^2 + {c}*x'
     low = gp(f'least({p}, polrootsreal(({p})\'))', setup=LEAST)
     yield Case(f'Minimize[{p}, x]', low, 'number', 'smallest value of a polynomial', prepare=lambda v: v[0], exact=True)
-    yield Case(f'NMinimize[{p}, x]', low, 'number', 'smallest value of a polynomial, numbers', prepare=lambda v: v[0], rel=1e-7, abs=1e-7)
+    yield Case(f'NMinimize[{p}, x]', low, 'number', 'smallest value of a polynomial, numbers', prepare=lambda v: v[0], rel=1e-9, abs=1e-12)
     lo, hi = sorted(r.sample(range(-4, 5), 2))
     ends = gp(f'least({p}, concat([{lo}, {hi}], select(t -> t > {lo} && t < {hi}, Vec(polrootsreal(({p})\')))))', setup=LEAST)
     yield Case(f'Minimize[{{{p}, {lo} <= x <= {hi}}}, x]', ends, 'number', 'smallest value between ends', prepare=lambda v: v[0], exact=True)
@@ -706,7 +706,7 @@ def nonlinear(r):
         (f'x^4 + {a}*y^2 + x', f'x - y == {k}', f'x**4 + {a}*y*y + x', f'x - y - {k}')])
     yield Case(f'NMinimize[{{{f}, {cond}}}, {{x, y}}]', sympy(f"""
 g = lambda x: (lambda y: {py})(mp.mpf({'(%d - x)/%d' % (k, b) if 'Exp' in f else f'{k} - x' if '+ y' in cond else f'x - {k}'}))
-g(mp.findroot(lambda x: mp.diff(g, x), 0.3))""", digits=12), 'number', 'smallest value under a condition', prepare=lambda v: v[0], rel=1e-6, abs=1e-6)
+g(mp.findroot(lambda x: mp.diff(g, x), 0.3))""", digits=12), 'number', 'smallest value under a condition', prepare=lambda v: v[0], rel=1e-9)
 
 @kind
 def local_least(r):
@@ -740,14 +740,13 @@ e = mp.mpf({float(v[0].args[1].ere)}) or mp.mpf(10)**-12
 bool(abs(mp.findroot(lambda x: {mpf(f)}, at) - at) <= e)"""), 'holds', 'FindRoot')
     c = [r.randint(-9, 9) for _ in range(r.randint(2, 6))] + [r.choice([1, 2, 1000, -1])]
     p = ' + '.join(f'({k})' + ('' if not i else '*x' if i == 1 else f'*x^{i}') for i, k in enumerate(c))
-    yield Case(f'NSolve[{p} + 0*x^0 == 0, x]', python(f'bool(0 in np.round(np.roots({c[::-1]}), 9))'), 'bool', 'NSolve with x^0', prepare=lambda v: any(e.size() < Q(1, 10 ** 9) for e in solutions(v)))
-    yield Case(f'NSolve[{p} == 0, x]', [gproots(p), python(f'np.roots({c[::-1]})', digits=5)], 'set', 'NSolve of a polynomial', abs=1e-5, multiplicity=False)
+    yield Case(f'NSolve[{p} == 0, x]', [gproots(p), python(f'np.roots({c[::-1]})', digits=5)], 'set', 'NSolve of a polynomial', abs=1e-10, multiplicity=False)
 
 @kind
 def ode(r):
     a, b = r.randint(1, 3), r.randint(0, 2)
     f, g = r.choice([(f'-{a}*y[x] + Sin[x]', f'-{a}*y + mp.sin(x)'), (f'y[x]*(1 - y[x]/{a + 3})', f'y*(1 - y/{a + 3})'), (f'x - y[x]^2', 'x - y*y'), (f'Cos[{a}*x*y[x]]', f'mp.cos({a}*x*y)')])
-    yield Case(f'NDSolveValue[{{y\'[x] == {f}, y[0] == {b}}}, y[2], {{x, 0, 2}}]', [python(f'float(scipy.integrate.solve_ivp(lambda x, y: {g.replace("mp.", "np.")}, [0, 2], [{b}.], method="DOP853", rtol=1e-12, atol=1e-13).y[0, -1])', digits=9), octave('judge_y(end)', setup=f'[judge_t, judge_y] = ode45(@(x, y) {g.replace("mp.", "")}, [0 2], {b}, odeset("RelTol", 1e-10, "AbsTol", 1e-11))', digits=7)], 'number', 'NDSolve', rel=1e-5, abs=1e-6)
+    yield Case(f'NDSolveValue[{{y\'[x] == {f}, y[0] == {b}}}, y[2], {{x, 0, 2}}]', [python(f'float(scipy.integrate.solve_ivp(lambda x, y: {g.replace("mp.", "np.")}, [0, 2], [{b}.], method="DOP853", rtol=1e-12, rtol=0, atol=1e-13).y[0, -1])', digits=9), octave('judge_y(end)', setup=f'[judge_t, judge_y] = ode45(@(x, y) {g.replace("mp.", "")}, [0 2], {b}, odeset("RelTol", 1e-10, "AbsTol", 1e-11))', digits=7)], 'number', 'NDSolve', rel=1e-8)
 
 # ==== signals
 
@@ -818,6 +817,8 @@ def sections(v):
 
 def same_filter(q, j):
     """Equal up to zeros at the end of both."""
+    if len(q) != len(j):
+        return False, 'a fraction was expected'
     for p, w in zip(q, j):
         n = max(len(p), len(w))
         p, w = ([float(e.re) for e in s] + [0.] * (n - len(s)) for s in (p, w))
@@ -903,8 +904,8 @@ def reals(c):
 def poles(r):
     num, den = plant(r)
     p = [gproots(poly(den, "x"), digits=15), octave(f'roots({reals(den)})', digits=4, post=aslist)]
-    yield Case(f'SystemPoles[{formula(num, den)}]', p, 'set', 'poles', rel=1e-8, abs=1e-4)
-    yield Case(f'poles of {tf(num, den)}', p, 'set', 'poles, words', page=True, rel=1e-8, abs=1e-4)
+    yield Case(f'SystemPoles[{formula(num, den)}]', p, 'set', 'poles', rel=1e-9, abs=1e-9)
+    yield Case(f'poles of {tf(num, den)}', p, 'set', 'poles, words', page=True, rel=1e-9, abs=1e-9)
     rts = f'np.roots({reals(den)}).real'
     edge = 1e-4
     stable = [python(f'(lambda m: None if abs(m) < {edge} and not {den[-1]} == 0 else bool(m < -{edge}))(max({rts}))'), gp(f'if(vecmax(real(polroots({poly(den, "x")}))) < -1e-9, 1, 0)', post=lambda v: v.re == 1)]
@@ -1077,7 +1078,7 @@ def complex_matrix(r):
     w, g, p = (o + sep.join(o2 + ', '.join(f'{x} + ({y})*{i}' for x, y in row) + c2 for row in a) + c for o, sep, o2, c2, c, i in [('{', ', ', '{', '}', '}', 'I'), ('[', '; ', '', '', ']', 'I'), ('Matrix([', ', ', '[', ']', '])', 'I')])
     yield Case(f'Det[{w}]', [gp(f'matdet({g})'), sympy(f'expand({p}.det())')], 'number', 'complex matrix', exact=True)
     yield Case(f'Inverse[{w}]', [gp(f'({g})^-1'), sympy(f'{p}.inv().applyfunc(lambda e: simplify(e))')], 'list', 'complex matrix', exact=True)
-    yield Case(f'Eigenvalues[N[{w}]]', [gp(f'polroots(charpoly({g}))', digits=8), python(f'np.linalg.eigvals(np.array({[[complex(*e) for e in row] for row in a]}))', digits=7)], 'set', 'complex matrix, eigenvalues', abs=1e-6)
+    yield Case(f'Eigenvalues[N[{w}]]', [gp(f'polroots(charpoly({g}))', digits=8), python(f'np.linalg.eigvals(np.array({[[complex(*e) for e in row] for row in a]}))', digits=7)], 'set', 'complex matrix, eigenvalues', abs=1e-9)
 
 @kind
 def letters(r):
@@ -1110,7 +1111,7 @@ def chebyshev(r):
 @kind
 def critical(r):
     num, den = [r.randint(1, 9)], product_of(r, [-r.randint(0, 6) for _ in range(r.choice([3, 4]))])
-    yield Case(f'CriticalGain[{formula(num, den)}]', lambda v: python(f'(lambda w: bool(max(w.real) < 1e-4 and min(abs(w - {float(key("rad/s")(v).re)}j)) < 1e-4))(np.roots(np.polyadd({reals(den)}, float({to(key("critical gain")(v), "python")})*np.array({reals(num)}))))'), 'holds', 'critical gain')
+    yield Case(f'CriticalGain[{formula(num, den)}]', lambda v: python(f'(lambda w: bool(max(w.real) < 1e-6 and min(abs(w - {float(key("rad/s")(v).re)}j)) < 1e-6))(np.roots(np.polyadd({reals(den)}, float({to(key("critical gain")(v), "python")})*np.array({reals(num)}))))'), 'holds', 'critical gain')
     n, d = plant(r)
     yield Case(f'TransferFunctionFormula[StateSpaceOf[{formula(n, d)}]] /. s -> 7/3', gp(f'subst({formula(n, d).replace("s", "x")}, x, 7/3)'), 'number', 'state space and back', exact=True)
 

@@ -714,7 +714,19 @@ def fits(k):
     yield Case(f'ChromaticNumber[{G}]', python('next(k for k in range(1, 20) if fits(k))', brute), 'number', 'graph, ChromaticNumber')
     if len(chosen) > 1:
         yield Case(f'how many colours do I need for {plain}', python('next(k for k in range(1, 20) if fits(k))', brute), 'number', 'graph, words', page=True)
-    yield Case(f'ChromaticPolynomial[{G}, x]', sympy(f'[sum(1 for c in itertools.product(range(k), repeat={len(seen)}) if all(c[{seen}.index(a)]!=c[{seen}.index(b)] for a,b in {chosen})) for k in range(1,{5 if len(seen) < 7 else 4})]', 'import itertools'), 'function', 'graph, ChromaticPolynomial', points=['1', '2', '3', '4'][:4 if len(seen) < 7 else 3])
+    # Counted from the ways to split the corners into groups without a line inside: few colours alone would only give zeros
+    split = f"""bad={{frozenset(e) for e in {chosen}}}
+ways=[0]*{len(seen) + 1}
+def go(rest,groups):
+    if not rest:
+        ways[len(groups)]+=1
+        return
+    for w in range(len(groups)):
+        if all(frozenset((rest[0],b)) not in bad for b in groups[w]):
+            go(rest[1:],[*groups[:w],[*groups[w],rest[0]],*groups[w+1:]])
+    go(rest[1:],[*groups,[rest[0]]])
+go({list(seen)},[])"""
+    yield Case(f'ChromaticPolynomial[{G}, x]', python('[sum(w*math.perm(k,i) for i,w in enumerate(ways)) for k in (1,2,3,4,6,7,9,12)]', 'import math\n' + split), 'function', 'graph, ChromaticPolynomial', points=['1', '2', '3', '4', '6', '7', '9', '12'])
     yield Case(f'FindClique[{G}]', python('[max(map(len,nx.find_cliques(g))), [sorted(t) for t in g.edges]]', NX), 'check', 'graph, FindClique', check=lambda v, j: len(v) == int(j[0].re) and all(sorted((int(a.re), int(b.re))) in [[int(x.re) for x in t] for t in j[1]] for i, a in enumerate(v) for b in v[:i]))
     yield Case(f'FindVertexCover[{G}]', python(f'min(len(c) for k in range({n}+1) for c in itertools.combinations({seen},k) if all(a in c or b in c for a,b in {chosen}))', 'import itertools'), 'check', 'graph, FindVertexCover', check=lambda v, j: len(v) == int(j.re) and all(a in [int(t.re) for t in v] or b in [int(t.re) for t in v] for a, b in chosen))
     lap = f'm=matrix({n},{n});' + ''.join(f'm[{a},{b}]-=1;m[{b},{a}]-=1;m[{a},{a}]+=1;m[{b},{b}]+=1;' for a, b in chosen)
@@ -1005,7 +1017,7 @@ def money(r):
     yield Case(f'net present value of {", ".join(map(str, flow))} at {d(rate)}%', python(f'sum(c/(1+{e(i)})**k for k,c in enumerate({flow}))'), 'number', 'cash, NPV', page=True)
     yield Case(f'internal rate of return of {", ".join(map(str, flow))}', [sympy(f'mp.findroot(lambda t: sum(c/(1+t)**k for k,c in enumerate({flow})),(mpf(-999)/1000,mpf(50)),solver="anderson",tol=1e-60,maxsteps=500)', digits=20), R(f'uniroot(function(t) sum(c({",".join(map(str, flow))})/(1+t)^(0:{len(flow) - 1})),c(-.9,50),tol=1e-14)$root', digits=9)], 'number', 'cash, IRR', page=True, prepare=percent, rel=1e-9, abs=1e-11)
     cost, sell = F(r.randint(1, 90)), F(r.randint(91, 200))
-    yield Case(f'buy at {cost} sell at {sell} margin and markup', constant([(sell - cost) / sell, (sell - cost) / cost]), 'check', 'cash, margin', page=True, check=lambda v, j: all(shown(a, b, F(1, 10 ** 4)) for a, b in zip(v, j)), prepare=lambda v: [percent(t) for t in at('margin', 'markup')(v)])
+    yield Case(f'buy at {cost} sell at {sell} margin and markup', constant([(sell - cost) / sell, (sell - cost) / cost]), 'check', 'cash, margin', page=True, check=lambda v, j: len(v) == 2 and all(shown(a, b, F(1, 10 ** 4)) for a, b in zip(v, j)), prepare=lambda v: [percent(t) for t in at('margin', 'markup')(v)])
 
 # ---- belief, reliability, control charts, more of tests and lines
 

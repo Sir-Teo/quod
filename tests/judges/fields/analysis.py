@@ -338,7 +338,7 @@ def solves(equation, order, conditions=(), names=('y',), var='x', at=('1/3', '4/
                 return constant(False)
             lines = [f'{n}S = sympify({rules[n]})' for n in names]
             tests.append(lines)
-        setup = ['c1, c2, c3, c4, c5 = symbols("c1:6")', 'good = []', 'most = 0', 'val = {c1: Rational(3,7), c2: Rational(5,4), c3: Rational(2,3), c4: Rational(1,5), c5: 1}']
+        setup = ['c1, c2, c3, c4, c5 = symbols("c1:6")', 'good = []', 'most = 0', f'free = {not order}', 'val = {c1: Rational(3,7), c2: Rational(5,4), c3: Rational(2,3), c4: Rational(1,5), c5: 1}']
         for lines in tests:
             setup += lines
             setup += ['FF = lambda e, w: abs(N(e.subs(val).subs(%s, w), 50, maxn=400))' % var]
@@ -348,7 +348,11 @@ def solves(equation, order, conditions=(), names=('y',), var='x', at=('1/3', '4/
             for e, want in conditions:
                 setup += [f'good.append(bool(abs(N(sympify({e}).subs(val) - ({want}), 50)) < 1e-35))']
             setup += [f'most = max(most, len(({" + ".join(f"sympify({n}S)" for n in names)}).free_symbols & set(val)) if {len(names)} == 1 else len(set().union(*[sympify(e).free_symbols for e in [{", ".join(n + "S" for n in names)}]]) & set(val)))']
-        return sympy(f'good + [most == {order}]', setup='\n'.join(setup), timeout=60)
+            if order:  # the constants have to be independent: c1*exp(x) + c2*exp(x) is no general solution
+                rows = [f'diff(sympify({names[0]}S),{var},{i})' for i in range(order)] if len(names) == 1 else [f'sympify({n}S)' for n in names]
+                setup += [f'rows = [{", ".join(rows)}]', 'cs = sorted(set().union(*[e.free_symbols for e in rows]) & set(val), key=str)',
+                          f'free = free or bool(len(cs) == len(rows) and abs(N(Matrix([[e.diff(c).subs(val).subs({var}, Rational("{at[0]}")) for c in cs] for e in rows]).det(), 30)) > Float("1e-25"))']
+        return sympy(f'good + [most == {order}, bool(free)]', setup='\n'.join(setup), timeout=60)
     return ask
 
 def equations(r):
@@ -611,7 +615,7 @@ def transforms(r):
     fz, n0 = (g(f), 0) if 'UnitStep' not in f else ('1', b)
     yield Case(f'ZTransform[{f}, n, z]', gp(f'(W={z0};vector(#W,i,suminf(n={n0},1.*({fz})*W[i]^(-n))))', digits=30), 'function', 'Z transform', points=[{'z': w} for w in z0], vars={'z': (9, 20)})
     f = r.choice([f'z/(z - {a})', f'z/(z - {a})^2', f'z^2/((z - {a})*(z - {a + b}))', f'z/(z^2 + {a * a})', f'1/(z - {a})', f'z/(z^2 - z - 1)', f'1/z^{b}', f'z^2/(z^2 + z + 1)', f'(z + 1)/(z^2 - {a * a})'])
-    yield Case(f'InverseZTransform[{f}, z, n]', gp(f'(S={g(f.replace("z", "(1/u)")) };S=S+O(u^12);[polcoef(S,0,u),polcoef(S,1,u),polcoef(S,2,u),polcoef(S,5,u),polcoef(S,8,u)])'), 'function', 'inverse Z transform', prepare=delta, points=[{'n': w} for w in (0, 1, 2, 5, 8)], vars={'n': (0, 9)})
+    yield Case(f'InverseZTransform[{f}, z, n]', gp(f'(S={g(f.replace("z", "(1/u)")) };S=S+O(u^12);vector(10,i,polcoef(S,i-1,u)))'), 'function', 'inverse Z transform', prepare=delta, points=[{'n': w} for w in range(10)], vars={'n': (0, 9)})
     f, at, e = r.choice([(f'1/(x^2 + {a * a})', f'{a}*I', f'1/(2*{a}*I)'), (f'Exp[{a}*x]/x^{n}', '0', f'{a}^({n}-1)/({n}-1)!'), (f'1/Sin[x]', 'Pi', '-1'), (f'x^{n}/(x - {a})^2', f'{a}', f'{n}*{a}^({n}-1)'), (f'1/(x^2*(x + {a}))', '0', f'-1/{a}^2'), (f'Cot[{a}*x]', '0', f'1/{a}'), (f'Gamma[x]', f'-{n}', f'(-1)^{n}/{n}!'), (f'1/(1 - Cos[x])', '0', '0'), (f'Exp[1/x]', '0', '1'), (f'1/(x^4 + 4)', '1 + I', '1/(4*(1+I)^3)'), (f'Zeta[x]', '1', '1'), (f'x^2 + {a}', '0', '0'), (f'Log[1 + x]/x^{n + 1}', '0', f'(-1)^({n}+1)/{n}'), (f'1/(Exp[x] - 1)^2', '0', '-1')])
     yield Case(f'Residue[{f}, {{x, {at}}}]', gp(e), 'number', 'residue')
     K = r.randint(2, 5)
@@ -706,7 +710,7 @@ def applications(r):
     if w != 1 or d != 'Pi':
         yield Case(f"DSolve[{{y''[x] + {w * w}*y[x] == 0, y[0] == {u}, y[{d}] == {v}}}, y[x], x]", solves([(f'diff(yS,x,2)+{w * w}*yS', '0')], 0, [('sympify(yS).subs(x,0)', u), (f'sympify(yS).subs(x,{s(d)})', v)]), 'holds', 'values at both ends')
     else:
-        yield Case(f"DSolve[{{y''[x] + y[x] == 0, y[0] == {u}, y[Pi] == {v}}}, y[x], x]", constant('none' if u != -v else 'many'), 'check', 'values at both ends', check=lambda q, j: (q == [] if j == 'none' else q != [], 'the number of solutions is wrong'))
+        yield Case(f"DSolve[{{y''[x] + y[x] == 0, y[0] == {u}, y[Pi] == {v}}}, y[x], x]", *((constant('none'), 'check') if u != -v else (solves([('diff(yS,x,2)+yS', '0')], 1, [('sympify(yS).subs(x,0)', u), ('sympify(yS).subs(x,pi)', v)]), 'holds')), 'values at both ends', check=lambda q, j: (q == [], 'there is no solution'))
     yield diverges(f"NDSolveValue[{{y'[x] == y[x]^2, y[0] == {a}}}, y[{a + 1}], {{x, 0, {a + 1}}}]", 'beyond a pole of the solution')
     f = r.choice([f'InverseLaplaceTransform[s^2/(s^2 + {a}), s, t]', f'InverseLaplaceTransform[(s + {a})/(s + {b + 5}), s, t]'])
     yield Case(f, maxima(f'ilt(ratsimp({m(f.split("[")[1].split(",")[0])}-1),s,t)'), 'function', 'inverse Laplace with an impulse', prepare=lambda v: subs(v, {'DiracDelta[t]': '0'}), vars={'t': (0, 3)})

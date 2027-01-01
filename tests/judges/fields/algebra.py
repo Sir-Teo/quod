@@ -256,7 +256,9 @@ def _(r):
 @kind('gcd with its factors')
 def _(r):
     a, b = (some(r, [0, 1, -6, 240, 46, 2 ** 60], lambda: r.choice([1, -1]) * big(r, r.choice([6, 12, 50]))) for _ in range(2))
-    return Case(f'ExtendedGCD[{a}, {b}]', [lambda v: gp(f'({to(v, "gp")})[2]*[{a},{b}]~-gcd({a},{b})'), lambda v: gp(f'({to(v, "gp")})[1]-gcd({a},{b})')], 'holds', exact=True)
+    def two(f):  # PARI fills up a row that is too short, so the shape is looked at first
+        return lambda v: f(v) if isinstance(v, list) and len(v) == 2 and isinstance(v[1], list) and len(v[1]) == 2 else constant(False)
+    return Case(f'ExtendedGCD[{a}, {b}]', [two(lambda v: gp(f'({to(v, "gp")})[2]*[{a},{b}]~-gcd({a},{b})')), two(lambda v: gp(f'({to(v, "gp")})[1]-gcd({a},{b})'))], 'holds', exact=True)
 
 @kind('remainders')
 def _(r):
@@ -452,6 +454,8 @@ def linear(e, k):
     if isinstance(e, Num):
         return e.re
     if isinstance(e, Call) and e.head == 'C':
+        if e.args[0] != Num(1):
+            raise ValueError('x and y have to hang on the same whole number')
         return Q(k)
     a = [linear(x, k) for x in e.args]
     return sum(a) if e.head == 'Plus' else math.prod(a)
@@ -704,8 +708,8 @@ def _(r):
                    lambda: [1, -10 ** 6, 1], lambda: [1, -10 ** 8, 0, 1], lambda: [Q(1, 10 ** 6), 0, -3, 1], lambda: product([[1000, -1001, 1000], [-1, 1000]])])()
     p = poly(cs)
     if r.random() < .25:
-        return Case(f'NSolve[{p} == 0, x, Reals]', gp(f'(p={p}; concat(apply(f->polrootsreal(f)~,factor(p)[,1]~)))', digits=40), 'set', multiplicity=False, rel=1e-9, abs=1e-9)
-    return Case(f'NSolve[{p} == 0, x]', gp(f'(p={p}; concat(apply(f->polroots(f)~,factor(p)[,1]~)))', digits=40), 'set', multiplicity=False, rel=1e-9, abs=1e-9)
+        return Case(f'NSolve[{p} == 0, x, Reals]', gp(f'(p={p}; concat(apply(f->polrootsreal(f)~,factor(p)[,1]~)))', digits=40), 'set', multiplicity=False, rel=1e-9, abs=1e-14)
+    return Case(f'NSolve[{p} == 0, x]', gp(f'(p={p}; concat(apply(f->polroots(f)~,factor(p)[,1]~)))', digits=40), 'set', multiplicity=False, rel=1e-9, abs=1e-14)
 
 @kind('digits of roots')
 def _(r):
@@ -756,8 +760,24 @@ def _(r):
         j = smt(v)
         j.post = lambda t: [not t]
         return j
+    def counted(v):
+        """Z3 looks for another solution only beside fractions, so PARI counts the solutions where they are roots."""
+        p, keep = {'root': (f'({c}*x+{d})^2-({a}*x+{b})', f'{c}*t+{d}>=0'), 'bar': (f'({a}*x+{b}-({c}*x+{d}))*({a}*x+{b}+({c}*x+{d}))', f'{c}*t+{d}>=0'),
+                   'over2': (f'{c}*(x^2-{a * a})-2*x', f'abs(abs(t)-{a})>1e-30')}[lhs]
+        return gp(f'(p={p}; if(p==0,error("every x"),#select(t->{keep},if(poldegree(p)<1,[],concat(apply(f->polrootsreal(f)~,factor(p)[,1]~)))))-{len(v)})')
     words = r.random() < .3
-    return Case('solve ' + q.replace('==', '=').replace('Sqrt[', 'sqrt(').replace('Abs[', 'abs(').replace(']', ')') + ' for real x' if words else f'Solve[{q}, x, Reals]', [both, fits], 'holds', page=words, prepare=lambda v: solutions(v) if isinstance(v, list) and v and isinstance(v[0], list) else v)
+    return Case('solve ' + q.replace('==', '=').replace('Sqrt[', 'sqrt(').replace('Abs[', 'abs(').replace(']', ')') + ' for real x' if words else f'Solve[{q}, x, Reals]', [both, fits] + [counted] * (lhs in ('root', 'bar', 'over2')), 'holds', page=words, prepare=lambda v: solutions(v) if isinstance(v, list) and v and isinstance(v[0], list) else v)
+
+def exactly(e, at):
+    """A formula of sums and products at fractions."""
+    if isinstance(e, Num) and not e.im and not e.dec:
+        return e.re
+    if isinstance(e, Sym):
+        return at[e.name]
+    if isinstance(e, Call) and e.head in ('Plus', 'Times'):
+        a = [exactly(x, at) for x in e.args]
+        return sum(a) if e.head == 'Plus' else math.prod(a)
+    raise ValueError(f'no sum of products: {show(e)}')
 
 @kind('linear systems', 1.5)
 def _(r):
@@ -771,15 +791,23 @@ def _(r):
     names = 'xyzw'[:n]
     eqs = [' + '.join(f'({c})*{v}' for c, v in zip(row, names)) + f' == {e}' for row, e in zip(m, b)]
     def same(v, j):
-        det, got = j
+        det, got = j[:2]
         det = plain(det)
         if det:
             return isinstance(v, list) and len(v) == 1 and plain([e.args[1] for e in sorted(v[0], key=lambda e: names.index(e.args[0].name))]) == plain(got)
         if got is False or got == []:
             return v == [] or v is False
-        return isinstance(v, list) and len(v) == 1 and len(v[0]) < n, 'a family of solutions was expected'
+        if not isinstance(v, list) or len(v) != 1 or len(v[0]) != whole(j[2]):
+            return False, 'a family of solutions was expected, with as many names bound as the matrix has rank'
+        rules = {e.args[0].name: e.args[1] for e in v[0]}
+        for t in (Q(0), Q(1), Q(-7, 3)):
+            at = {x: t * (i + 2) + i for i, x in enumerate(names) if x not in rules}
+            at |= {x: exactly(e, at) for x, e in rules.items()}
+            if any(sum(c * at[x] for c, x in zip(row, names)) != e for row, e in zip(m, b)):
+                return False, f'the family does not fit at {at}'
+        return True
     A = value(m)
-    code = f'(a={to(A, "gp")}; b={to(value(b), "gp")}~; d=matdet(a); if(d,[d,(matsolve(a,b))~],[0,if(#matinverseimage(a,b),[1],[])]))'
+    code = f'(a={to(A, "gp")}; b={to(value(b), "gp")}~; d=matdet(a); if(d,[d,(matsolve(a,b))~],[0,if(#matinverseimage(a,b),[1],[]),matrank(a)]))'
     return Case(f'Solve[{{{", ".join(eqs)}}}, {{{", ".join(names)}}}]', gp(code), 'check', check=same)
 
 @kind('systems with curves', 1.5)
@@ -811,7 +839,7 @@ def fits_all(v, F):
     for s in v:
         env = {e.args[0].name: complex(float(e.args[1].re), float(e.args[1].im)) for e in s}
         for f in F:
-            if abs(eval(f.replace('^', '**'), {}, env)) > 1e-5 * (1 + max(abs(t) for t in env.values()) ** 3):
+            if abs(eval(f.replace('^', '**'), {}, env)) > 1e-10 * (1 + max(abs(t) for t in env.values()) ** 3):
                 return False, f'{f} is not 0 at {env}'
     return True
 
@@ -863,7 +891,8 @@ def _(r):
             return False
     truth = [by_hand(p) for p in pts]
     def same(v, j):
-        for p, t in zip(pts, truth):
+        own = ends(v)
+        for p, t in zip(pts + own, truth + [by_hand(p) for p in own]):
             got = holds_at(v, p)
             if got != t:
                 return False, f'at x = {p} it is {t}, and the answer says {got}'
@@ -871,6 +900,27 @@ def _(r):
     if r.random() < .25 and 'Expand' not in q:
         return Case('solve ' + q.replace('Sqrt[', 'sqrt(').replace('Abs[', 'abs(').replace(']', ')'), constant(0), 'check', check=same, page=True)
     return Case(f'Reduce[{q}, x{r.choice([", Reals", ""])}]', constant(0), 'check', check=same)
+
+def ends(v):
+    """Places where a wrong answer shows: every fraction that stands in it, and both sides of every end that is no fraction."""
+    out = set()
+    def go(e):
+        if isinstance(e, list):
+            [go(a) for a in e]
+        elif isinstance(e, Num) and not e.im:
+            out.add(Q(e.re))
+        elif isinstance(e, Call):
+            if e.head in ('Less', 'LessEqual', 'Greater', 'GreaterEqual', 'Equal', 'Unequal'):
+                for a in e.args:
+                    try:
+                        t = Q(number_at(a, {}, '')) if isinstance(a, Call) else None
+                    except (Unreadable, ArithmeticError, ValueError):
+                        t = None
+                    if t is not None and abs(t) < 10 ** 20:
+                        out.update(t + s * Q(1, 10 ** 9) for s in (1, -1))
+            [go(a) for a in e.args]
+    go(v)
+    return sorted(out)
 
 def holds_at(v, p, name='x'):
     """A condition at an exact point, a number for `name` or {name: number, ..}. Irrational ends are compared with 50 digits."""
@@ -948,7 +998,7 @@ def _(r):
     a, c = r.randint(1, 5), r.randint(-9, 9)
     q, f = r.choice([(f'Exists[x, {a} x^2 + b x + {c} == 0]', lambda b: b * b - 4 * a * c >= 0), (f'ForAll[x, {a} x^2 + b x + {c} > 0]', lambda b: b * b - 4 * a * c < 0), (f'Exists[x, b x == {c}]', lambda b: b != 0 or c == 0), (f'Exists[x, x^2 + b < {c}]', lambda b: b < c)])
     pts = [Q(k, 7) for k in range(-140, 141, 3)] + [Q(k) for k in range(-20, 21)]
-    return Case(f'Reduce[{q}, Reals]', constant(0), 'check', check=lambda v, j: next(((False, f'at b = {p}') for p in pts if holds_at(v, p, 'b') != f(p)), True))
+    return Case(f'Reduce[{q}, Reals]', constant(0), 'check', check=lambda v, j: next(((False, f'at b = {p}') for p in pts + ends(v) if holds_at(v, p, 'b') != f(p)), True))
 
 @kind('conditions with letters', 1.5)
 def _(r):
@@ -963,7 +1013,7 @@ def _(r):
     grid = [Q(k, 2) for k in range(-12, 13)]
     pts = [(a, x) for a in grid for x in grid] + [(a, a * s + t) for a in grid for s in (1, -1) for t in (0, d, -d, Q(1, 1000), Q(-1, 1000))] + [(a, Q(c) / a) for a in grid if a] + [(a, a / d) for a in grid] + [(a, (a - c) / (a - d)) for a in grid if a != d]
     def same(v, j):
-        for a, x in pts:
+        for a, x in pts + [(a, x) for a in ends(v) for x in grid] + [(a, x) for a in grid for x in ends(v)]:
             got = holds_at(v, {'a': a, 'x': x})
             if got != f(a, x):
                 return False, f'at a = {a}, x = {x} it is {f(a, x)}, and the answer says {got}'
@@ -977,8 +1027,9 @@ def _(r):
     grid = [Q(k, 2) for k in range(-12, 13)]
     truth = _read(q)
     def same(v, j):
-        for x in grid:
-            for y in grid:
+        more = sorted(set(grid) | set(ends(v)))
+        for x in more:
+            for y in more:
                 want, got = holds_at(truth, {'x': x, 'y': y}), holds_at(v, {'x': x, 'y': y})
                 if want != got:
                     return False, f'at x = {x}, y = {y} it is {want}, and the answer says {got}'
