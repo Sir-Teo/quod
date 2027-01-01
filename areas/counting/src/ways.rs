@@ -472,6 +472,20 @@ pub fn share_different(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(if each { say!("The things are all different. If somebody may get nothing there are {o}", o = Expr::int(free.clone())) } else { say!("The things are all different. If everybody has to get something there are {o}", o = Expr::int(onto.clone())) });
     told(cx, if each { onto } else { free })
 }
+/// Boxes that are all alike: heaps. Of things that differ these are the partitions of a set, of things that are alike those of
+/// a number.
+pub fn same_boxes(cx: &mut Cx, a: &[Expr]) -> R {
+    let (n, k) = (whole(cx, &a[0], 0, 2000, MANY)?, whole(cx, &a[1], 1, 2000, "How many boxes there are")?);
+    let (alike, filled) = (a[2].is_sym("True"), a[3].is_sym("True"));
+    cx.spend((n * k.min(n)) as u64 * 40)?;
+    let heaps = |j: i64| if alike { crate::parts::partitions(n, crate::parts::Wish::Exactly(j)) } else { stirling(n, j) };
+    let most = k.min(n);
+    let (full, free) = (heaps(k), (0..=most).fold(Int::ZERO, |s, j| &s + &heaps(j)));
+    if !filled { for j in (1..=most).take(8) { cx.step("HeapsFirst", text(format!("{j} of the boxes used, none of them empty")), Expr::int(heaps(j))) } }
+    cx.note(if alike { "The things are all alike and so are the boxes: only how many lie together counts" } else { "The boxes are all alike: only what lies together counts, and not in which box" });
+    cx.note(if filled { say!("If boxes may stay empty there are {o}", o = Expr::int(free.clone())) } else { say!("Boxes may stay empty. If none is empty there are {o}", o = Expr::int(full.clone())) });
+    told(cx, if filled { full } else { free })
+}
 /// Whether the things are alike was not said.
 pub fn share_either(cx: &mut Cx, a: &[Expr]) -> R {
     let (n, k) = (whole(cx, &a[0], 0, 2000, MANY)?, whole(cx, &a[1], 1, 2000, "How many get something")?);
