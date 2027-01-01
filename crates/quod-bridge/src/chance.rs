@@ -226,12 +226,25 @@ fn is(cx: &mut Cx, a: &Expr, h: Sym, b: &Expr) -> Option<bool> {
     }
     cx.decide(&Expr::fn2(h, a.clone(), b.clone()))
 }
+/// A distribution that is not in this file, or the state of a process at one time: `HypergeometricDistribution[4, 6, 15]`,
+/// `WienerProcess[2, 3][5]`.
+fn is_foreign(e: &Expr) -> bool {
+    !e.is_list() && (e.head_name().is_some_and(|h| h.ends_with("Distribution") || h.ends_with("Process")) || e.len() == 1 && e.head().head_name().is_some_and(|h| h.ends_with("Process")))
+}
+/// The areas bring more distributions and more figures of them. Where there are no areas, nothing is asked.
+pub(crate) fn elsewhere(cx: &Cx, name: &str, a: &[Expr]) -> Option<Out> {
+    let h = Sym::new("DistributionMeasure");
+    cx.is_built_in(h).then(|| Out::Eval(Expr::of(h, [vec![Expr::str(name)], a.to_vec()].concat())))
+}
+pub(crate) fn figure(cx: &Cx, name: &str, a: &[Expr]) -> R {
+    Ok(if is_foreign(&a[0]) { elsewhere(cx, name, a) } else { None }.unwrap_or(Out::Same))
+}
 fn undistributed(cx: &Cx, e: &Expr, name: &str) -> R {
     if cx.is_open(e) || e.head_sym().is_some_and(|h| !e.is_list() && h.name().ends_with("Distribution")) { Ok(Out::Same) } else { cx.refuse(Kind::Input, format!("{name} needs a distribution, such as NormalDistribution[0, 1]")) }
 }
 /// The same for each element of a list, and as a function where no place is given.
 fn spread(cx: &mut Cx, name: &str, a: &[Expr], f: fn(&mut Cx, &Dist, &Expr) -> R) -> R {
-    let Some(d) = Dist::read(cx, &a[0])? else { return undistributed(cx, &a[0], name) };
+    let Some(d) = Dist::read(cx, &a[0])? else { return match figure(cx, name, a)? { Out::Same => undistributed(cx, &a[0], name), r => Ok(r) } };
     let Some(x) = a.get(1) else {
         return Ok(Out::Done(Expr::fn1(sym::FUNCTION, Expr::call(name, vec![a[0].clone(), Expr::fn1(sym::SLOT, n(1))]))));
     };
@@ -325,7 +338,7 @@ fn side(cx: &mut Cx, d: &Dist, x: &Expr, up: bool) -> R {
     Ok(Out::Eval(cases(v, f(d, &x))))
 }
 fn moment(cx: &mut Cx, a: &[Expr], pick: fn(&Law) -> (&'static str, &'static str), what: &str) -> R {
-    let Some(d) = Dist::read(cx, &a[0])? else { return Ok(Out::Same) };
+    let Some(d) = Dist::read(cx, &a[0])? else { return figure(cx, if what == "average" { "Mean" } else { "Variance" }, a) };
     let (when, v) = pick(d.law);
     if !when.is_empty() {
         let c = d.put(when, None);
@@ -338,7 +351,7 @@ fn moment(cx: &mut Cx, a: &[Expr], pick: fn(&Law) -> (&'static str, &'static str
     Ok(Out::Eval(d.put(v, None)))
 }
 fn deviation(cx: &mut Cx, a: &[Expr]) -> R {
-    let Some(d) = Dist::read(cx, &a[0])? else { return Ok(Out::Same) };
+    let Some(d) = Dist::read(cx, &a[0])? else { return figure(cx, "StandardDeviation", a) };
     if d.law.name == "NormalDistribution" {
         return Ok(Out::Done(d.p[1].clone()));
     }
@@ -347,7 +360,7 @@ fn deviation(cx: &mut Cx, a: &[Expr]) -> R {
 
 // ---------- which value a given part stays below ----------
 fn quantile(cx: &mut Cx, a: &[Expr]) -> R {
-    let Some(d) = Dist::read(cx, &a[0])? else { return Ok(Out::Same) };
+    let Some(d) = Dist::read(cx, &a[0])? else { return figure(cx, "Quantile", a) };
     let q = &a[1];
     if let Some(v) = elements(q) {
         cx.spend(8 * v.len() as u64)?;
@@ -489,6 +502,15 @@ fn searched(cx: &mut Cx, d: &Dist, q: &Expr) -> R {
 }
 
 // ---------- chances and expected values ----------
+/// Several random numbers, one under a condition, or one of a distribution that is not in this file.
+fn several(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Option<Out>, Stop> {
+    let one = match a[1].args_of("Distributed") {
+        Some([x, d]) if !x.is_list() && a[0].head_name() != Some("Conditioned") => { let d = cx.value(d)?; !is_foreign(&d) || Dist::read(cx, &d)?.is_some() }
+        Some(_) => false,
+        None => !(a[1].is_list() && !a[1].is_empty() && a[1].args().iter().all(|r| r.args_of("Distributed").is_some())),
+    };
+    Ok(if one { None } else { elsewhere(cx, name, a) })
+}
 /// `x \[Distributed] d`
 fn drawn(cx: &mut Cx, e: &Expr, name: &str) -> Result<Option<(Expr, Expr)>, Stop> {
     if let Some([x, d]) = e.args_of("Distributed") {
@@ -582,6 +604,9 @@ fn event(cx: &mut Cx, e: &Expr, x: &Expr, d: &Expr, whole: bool) -> Result<Optio
     Ok(Some(if above { plus(&call("SurvivalFunction", &lo), minus(call("SurvivalFunction", &hi))) } else { plus(&call("CDF", &hi), minus(call("CDF", &lo))) }))
 }
 fn probability(cx: &mut Cx, a: &[Expr]) -> R {
+    if let Some(r) = several(cx, "Probability", a)? {
+        return Ok(r);
+    }
     let Some((x, d)) = drawn(cx, &a[1], "Probability")? else { return Ok(Out::Same) };
     let Some(law) = Dist::read(cx, &d)? else { return undistributed(cx, &d, "Probability") };
     let whole = law.law.whole;
@@ -699,6 +724,9 @@ fn power_mean(cx: &mut Cx, d: &Dist, k: i64) -> Result<Option<Expr>, Stop> {
     }))
 }
 fn expectation(cx: &mut Cx, a: &[Expr]) -> R {
+    if let Some(r) = several(cx, "Expectation", a)? {
+        return Ok(r);
+    }
     let Some((x, e)) = drawn(cx, &a[1], "Expectation")? else { return Ok(Out::Same) };
     let Some(d) = Dist::read(cx, &e)? else { return undistributed(cx, &e, "Expectation") };
     let Some(f) = d.over(cx, &a[0], &x)? else {
@@ -812,7 +840,7 @@ fn table(cx: &Cx, middle: f64, wide: f64, top: f64, ratio: impl Fn(f64) -> f64) 
     Ok((from, p))
 }
 fn variate(cx: &mut Cx, a: &[Expr]) -> R {
-    let Some(d) = Dist::read(cx, &a[0])? else { return undistributed(cx, &a[0], "RandomVariate") };
+    let Some(d) = Dist::read(cx, &a[0])? else { return match figure(cx, "RandomVariate", a)? { Out::Same => undistributed(cx, &a[0], "RandomVariate"), r => Ok(r) } };
     let shape: Vec<usize> = match a.get(1) {
         None => vec![],
         Some(s) => match elements(s).unwrap_or_else(|| vec![s.clone()]).iter().map(|k| k.as_i64().and_then(|k| usize::try_from(k).ok())).collect() {
@@ -939,7 +967,7 @@ pub const FUNCTIONS: &[Function] = &[
     f("Mean", "Mean[d] is the average of a distribution", 1, 1).run(Taught, |cx, a| moment(cx, a, |l| l.mean, "average")).examples(&[("Mean[BinomialDistribution[10,1/5]]", "2")]),
     f("Variance", "Variance[d] is the average square of the distance from the average", 1, 1).run(Taught, |cx, a| moment(cx, a, |l| l.variance, "variance")).examples(&[("Variance[UniformDistribution[{0,6}]]", "3")]),
     f("StandardDeviation", "StandardDeviation[d] is the square root of the variance of a distribution", 1, 1).run(Taught, deviation).examples(&[("StandardDeviation[BinomialDistribution[100,1/2]]", "5")]),
-    f("Median", "Median[d] is the value that half of a distribution stays below", 1, 1).run(Taught, |cx, a| if Dist::read(cx, &a[0])?.is_none() { Ok(Out::Same) } else { Ok(Out::Eval(Expr::call("Quantile", vec![a[0].clone(), Expr::frac(1, 2)]))) })
+    f("Median", "Median[d] is the value that half of a distribution stays below", 1, 1).run(Taught, |cx, a| if Dist::read(cx, &a[0])?.is_none() { figure(cx, "Median", a) } else { Ok(Out::Eval(Expr::call("Quantile", vec![a[0].clone(), Expr::frac(1, 2)]))) })
         .examples(&[("Median[ExponentialDistribution[1]]", "Log[2]")]),
     f("Quantile", "Quantile[d, q] is the least value x of a distribution whose CDF is at least q", 2, 2).run(Taught, quantile)
         .examples(&[("Quantile[ExponentialDistribution[1],1/2]", "Log[2]"), ("Quantile[BinomialDistribution[10,1/2],1/2]", "5")]),
@@ -951,6 +979,13 @@ pub const FUNCTIONS: &[Function] = &[
         .examples(&[("Expectation[x^2,Distributed[x,NormalDistribution[1,2]]]", "5"), ("Expectation[x (x-1),Distributed[x,PoissonDistribution[3]]]", "9")]),
     f("RandomVariate", "RandomVariate[d, n] is a list of n random numbers with the distribution d", 1, 2).run(Taught, variate)
         .examples(&[("Length[RandomVariate[NormalDistribution[0,1],5]]", "5"), ("RandomVariate[DiscreteUniformDistribution[{3,3}]]", "3")]),
+    f("Moment", "Moment[d, k] is the average of x^k for a distribution", 2, 2).run(Taught, |cx, a| figure(cx, "Moment", a)),
+    f("CentralMoment", "CentralMoment[d, k] is the average of (x - Mean[d])^k for a distribution", 2, 2).run(Taught, |cx, a| figure(cx, "CentralMoment", a)),
+    f("Skewness", "Skewness[d] says how far a distribution leans to one side", 1, 1).run(Taught, |cx, a| figure(cx, "Skewness", a)),
+    f("Kurtosis", "Kurtosis[d] says how heavy the ends of a distribution are", 1, 1).run(Taught, |cx, a| figure(cx, "Kurtosis", a)),
+    f("InterquartileRange", "InterquartileRange[d] is the distance from the first to the third quartile of a distribution", 1, 1).run(Taught, |cx, a| figure(cx, "InterquartileRange", a)),
+    f("Covariance", "Covariance[d] is the table of variances of a distribution of several numbers", 1, 1).run(Taught, |cx, a| figure(cx, "Covariance", a)),
+    f("Correlation", "Correlation[d] is the table of correlations of a distribution of several numbers", 1, 1).run(Taught, |cx, a| figure(cx, "Correlation", a)),
     f("InverseErf", "InverseErf[x] is the number whose Erf is x", 1, 1).attrs(LISTABLE).numeric(&INVERSE_ERF).derivative(&["Sqrt[Pi]/2 Exp[InverseErf[#]^2]&"]).domain("-1 < # < 1 &").run(Taught, |cx, a| inverse(cx, &a[0], "InverseErf", [(-1, "-Infinity"), (0, "0"), (1, "Infinity")]))
         .examples(&[("InverseErf[0]", "0"), ("Round[1000 InverseErf[1/2]]", "477")]),
     f("InverseErfc", "InverseErfc[x] is the number whose Erfc is x", 1, 1).attrs(LISTABLE).numeric(&INVERSE_ERFC).derivative(&["-Sqrt[Pi]/2 Exp[InverseErfc[#]^2]&"]).domain("0 < # < 2 &").run(Taught, |cx, a| inverse(cx, &a[0], "InverseErfc", [(2, "-Infinity"), (1, "0"), (0, "Infinity")]))
