@@ -761,20 +761,25 @@ struct Reduced {
     rows: Vec<Vec<Int>>,
     pivots: Vec<usize>,
     last: Int,
-    /// The rows were exchanged an odd number of times.
-    odd: bool,
 }
 /// Bareiss' elimination: every division leaves no remainder, so the numbers stay as short as they can. Pivots are looked for
 /// in the first `wide` columns.
 fn eliminate(cx: &Cx, mut a: Vec<Vec<Int>>, wide: usize) -> Result<Reduced, Stop> {
-    let (mut pivots, mut last, mut odd) = (vec![], Int::from(1), false);
+    if a.len().min(wide) > 8 {
+        // Modulo primes, with a proof. A leading one behind `wide` stands for a row that is 0 in front of it.
+        let r = cx.afford(quod_poly::linear::reduced_whole(&a))?;
+        let (many, full) = (a.len(), a[0].len());
+        let mut rows = r.rows;
+        rows.resize(many, vec![Int::ZERO; full]);
+        return Ok(Reduced { rows, pivots: r.leads.into_iter().filter(|c| *c < wide).collect(), last: r.over });
+    }
+    let (mut pivots, mut last) = (vec![], Int::from(1));
     for c in 0..wide {
         let r = pivots.len();
         // The shortest one that is not 0.
         let Some(p) = (r..a.len()).filter(|i| !a[*i][c].is_zero()).min_by_key(|i| a[*i][c].bits()) else { continue };
         if p != r {
             a.swap(p, r);
-            odd = !odd;
         }
         let row = a[r].clone();
         let d = &row[c];
@@ -796,7 +801,7 @@ fn eliminate(cx: &Cx, mut a: Vec<Vec<Int>>, wide: usize) -> Result<Reduced, Stop
             break;
         }
     }
-    Ok(Reduced { rows: a, pivots, last, odd })
+    Ok(Reduced { rows: a, pivots, last })
 }
 fn reduced(cx: &mut Cx, e: &Expr, name: &str) -> Result<Option<(Reduced, usize)>, Stop> {
     let Some(m) = matrix(cx, e, name)? else { return Ok(None) };
@@ -862,15 +867,12 @@ fn det(cx: &mut Cx, a: &[Expr]) -> R {
         defined(cx, &m)?;
         return Ok(Out::Eval(terms(cx, &m.rows, None)?));
     };
-    let r = eliminate(cx, rows, m.wide)?;
-    if r.pivots.len() < m.wide {
-        return Ok(Out::Done(Expr::from(0)));
-    }
+    let whole = cx.afford(quod_poly::linear::determinant_whole(&rows))?;
     let mut d = Int::from(1);
     for x in &by {
         d = cx.afford(d.try_mul(x))?;
     }
-    Ok(Out::Done(Expr::rat(cx.afford(Rat::try_new(if r.odd { -r.last } else { r.last }, d))?)))
+    Ok(Out::Done(Expr::rat(cx.afford(Rat::try_new(whole, d))?)))
 }
 /// The `x` with `m . x == b`; without `b` the inverse. The second part of `b`: it is a matrix and not one column.
 fn solve(cx: &mut Cx, m: &Rows, b: Option<(Rows, bool)>) -> R {

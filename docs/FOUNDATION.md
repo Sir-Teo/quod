@@ -115,7 +115,6 @@ The meter is the only state outside values that can influence a computation, and
 | `quod-expr/src/expr.rs` | expressions waiting to be dropped | for good |
 | `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | the one session of a page, and the buffers to talk to it | for good |
 | `quod-unpack/src/wire.rs` | the one file that is being unpacked | as long as the module lives, which is for that file |
-| `quod-reals/src/modp.rs` | a table of primes | for good |
 | `quod-engine/src/integrate.rs` | the last eight definite integrals, because each is asked for twice: when it is found, and when it is tested. One that ran out of budget is not kept | for good |
 | `quod-prove/src/sheet.rs` | verdicts on lines of a proof that is being written, so that a new line does not work out the older ones again; each depends only on the line and what stands above it | for good |
 | `quod-work/src/real.rs` | the budget of one report and signs already found; both are reset when a report starts | M8 |

@@ -570,7 +570,7 @@ pub(super) fn apart(cx: &mut Cx, e: &Expr, x: Option<&Expr>) -> Result<Expr, Sto
     let below = without.iter().fold(Poly::constant(c), |a, (p, k)| a.mul(&p.pow(*k)));
     let (top, deg) = (n.degree(x) as usize, with.iter().map(|(p, k)| p.degree(x) as usize * *k as usize).sum::<usize>());
     let size = deg.max(top + 1);
-    if size > 60 {
+    if size > 200 {
         return cx.refuse(Kind::Unsupported, "The denominator has too high a degree for partial fractions");
     }
     // Unknown coefficients: those of the polynomial part, then those over every power of every factor.
@@ -631,6 +631,17 @@ pub(super) fn apart(cx: &mut Cx, e: &Expr, x: Option<&Expr>) -> Result<Expr, Sto
 /// Solutions of a square system in the last column, over the common denominator that comes with them.
 fn solve(mut m: Vec<Vec<Poly>>) -> Option<(Vec<Poly>, Poly)> {
     let n = m.len();
+    if m.iter().flatten().all(|p| p.as_constant().is_some()) {
+        // Numbers only: modulo primes
+        let rows: Vec<Vec<quod_num::Int>> = m.iter().map(|r| {
+            let r: Vec<Rat> = r.iter().filter_map(Poly::as_constant).collect();
+            let l = r.iter().fold(quod_num::Int::ONE, |l, x| l.lcm(x.den()));
+            r.iter().map(|x| x.num() * &(&l / x.den())).collect()
+        }).collect();
+        let r = quod_poly::linear::reduced_whole(&rows)?;
+        let p = |x: &quod_num::Int| Poly::constant(x.clone().into());
+        return r.leads.iter().copied().eq(0..n).then(|| (r.rows.iter().map(|r| p(&r[n])).collect(), p(&r.over)));
+    }
     let mut last = Poly::one();
     for k in 0..n {
         let r = (k..n).find(|r| !m[*r][k].is_zero())?;

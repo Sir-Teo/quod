@@ -3,7 +3,7 @@ use crate::arith::*;
 use crate::simplify::*;
 use crate::solve;
 use quod_expr::Expr;
-use quod_num::work;
+use quod_num::{work, Int, Rat};
 
 /// Closed form of sum_{k=lo}^{n} f(k).
 pub fn sum(f0: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Expr> {
@@ -304,6 +304,17 @@ pub fn char_poly(m: &Mat, x: &Expr) -> Expr {
     let a: Mat = (0..n).map(|r| (0..n).map(|c| if r == c { sub(&m[r][c], x) } else { m[r][c].clone() }).collect()).collect();
     if n <= 6 {
         return expand(&leibniz(&a));
+    }
+    // Numbers: m = w/l with whole w, and det(m - x) = (-1)^n det(l x - w)/l^n
+    if let Some(rows) = m.iter().map(|r| r.iter().map(Expr::as_rat).collect::<Option<Vec<_>>>()).collect::<Option<Vec<_>>>() {
+        let l = rows.iter().flatten().fold(Int::ONE, |l, r| l.lcm(r.den()));
+        let w = rows.iter().map(|r| r.iter().map(|x| x.num() * &(&l / x.den())).collect()).collect();
+        if let Some(p) = quod_poly::linear::characteristic_whole(&w) {
+            let sign = Int::from(if n % 2 == 0 { 1 } else { -1 });
+            let mut over = l.pow(n as u64);
+            let c: Vec<Expr> = p.iter().map(|c| { let r = Rat::new(c * &sign, over.clone()); over = &over / &l; Expr::rat(r) }).collect();
+            return expand(&from_coeffs(&c, x));
+        }
     }
     if let Some(p) = det_rational(&a) {
         return expand(&p);

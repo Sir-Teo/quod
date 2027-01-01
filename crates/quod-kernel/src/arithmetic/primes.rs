@@ -12,19 +12,16 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("FactorInteger", "the prime factors and their exponents; FactorInteger[z, GaussianIntegers -> True] those among the numbers a + b I").attrs(LISTABLE).args(1, 2).search(factor, |a, v, claim| *claim == Expr::fn2(sym::EQUAL, Expr::call("FactorInteger", a.to_vec()), v.clone())).examples(&[("FactorInteger[12]", "{{2,2},{3,1}}"), ("FactorInteger[-6/7]", "{{-1,1},{2,1},{3,1},{7,-1}}")]),
     f("Prime", "Prime[n] is the n-th prime number").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| {
         let Some(n) = whole(cx, "Prime", &a[0])? else { return Ok(Out::Same) };
-        let Some(k) = n.to_i64().filter(|k| *k > 0) else { return if n.signum() > 0 { far(cx) } else { cx.refuse(Kind::Undefined, "The prime numbers are counted from 1") } };
-        if k > 2_000_000 { return far(cx) }
-        // The k-th prime is below k (ln k + ln ln k) from the sixth on
-        let l = (k as f64).ln();
-        let all = sieve(cx, (k as f64 * (l + l.max(1.0).ln()) + 20.0) as usize)?;
-        Ok(Out::Done(Expr::from(all[k as usize - 1] as i64)))
+        if n.signum() <= 0 { return cx.refuse(Kind::Undefined, "The prime numbers are counted from 1") }
+        let Some(k) = n.to_u64().filter(|k| *k <= MOST_COUNTED) else { return far(cx) };
+        Ok(Out::Done(Expr::from(cx.afford(prime::nth_prime(k))? as i64)))
     }).examples(&[("Prime[10]", "29"), ("Prime[{1,2,3}]", "{2,3,5}")]),
     f("PrimePi", "how many prime numbers there are up to x").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| {
         let floor = Expr::call("Floor", vec![a[0].clone()]);
         let Some(n) = cx.value(&floor)?.as_int().cloned() else { return Ok(Out::Same) };
         if n.signum() <= 0 { return Ok(Out::Done(0.into())) }
-        let Some(n) = n.to_i64().filter(|n| *n <= 50_000_000) else { return far(cx) };
-        Ok(Out::Done(Expr::from(sieve(cx, n as usize)?.len() as i64)))
+        let Some(n) = n.to_u64().filter(|n| *n <= 100_000_000_000_000) else { return far(cx) };
+        Ok(Out::Done(Expr::from(cx.afford(prime::prime_count(n))? as i64)))
     }).examples(&[("PrimePi[100]", "25")]),
     f("NextPrime", "NextPrime[n] is the next prime number after n, NextPrime[n, k] the k-th after it, or before it for a k below 0").attrs(LISTABLE).args(1, 2).run(Exact, |cx, a| {
         let (Some(x), Some(k)) = (a[0].as_rat(), a.get(1).map_or(Some(1), Expr::as_i64)) else { return Ok(Out::Same) };
@@ -78,10 +75,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("PowerMod", "PowerMod[a, b, m] is the remainder of a^b on division by m").attrs(LISTABLE).args(3, 3).run(Exact, |cx, a| {
         let [Some(b), Some(e), Some(m)] = [&a[0], &a[1], &a[2]].map(|x| x.as_int().cloned()) else { return Ok(Out::Same) };
         if m.signum() <= 0 { return Ok(Out::Same) }
-        if !e.is_neg() { return Ok(Out::Done(Expr::int(b.modpow(&e, &m)))) }
+        if !e.is_neg() { return Ok(Out::Done(Expr::int(cx.afford(b.try_modpow(&e, &m))?))) }
         let (g, x, _) = b.xgcd(&m);
         if !g.is_one() { return cx.refuse(Kind::Undefined, format!("{b} has no inverse modulo {m}, because both are divisible by {g}")) }
-        Ok(Out::Done(Expr::int(x.modpow(&-e, &m))))
+        Ok(Out::Done(Expr::int(cx.afford(x.try_modpow(&-e, &m))?)))
     }).examples(&[("PowerMod[2,10,7]", "2"), ("PowerMod[3,-1,7]", "5")]),
     f("Divisible", "Divisible[n, m]: is n a multiple of m?").attrs(LISTABLE).args(2, 2).run(Exact, |_, a| {
         let (Some(n), Some(m)) = (a[0].as_rat(), a[1].as_rat().filter(|m| !m.is_zero())) else { return Ok(Out::Same) };
@@ -104,8 +101,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
         Ok(Out::Done(Expr::int(if n < 0 && n % 2 == 0 { -v } else { v })))
     }).examples(&[("Fibonacci[10]", "55"), ("Fibonacci[-2]", "-1")]),
 ];
+/// pi(10^14)
+const MOST_COUNTED: u64 = 3_204_941_750_802;
 fn far<T>(cx: &Cx) -> Result<T, Stop> {
-    cx.refuse(Kind::Budget, "The prime numbers are only counted up to 50 million here, which are the first two million of them")
+    cx.refuse(Kind::Budget, "The prime numbers are only counted up to 10^14 here, which are the first 3 204 941 750 802 of them")
 }
 /// The whole number, nothing where a name may still become one, and a refusal for other numbers.
 fn whole(cx: &Cx, h: &str, x: &Expr) -> Result<Option<Int>, Stop> {
@@ -253,19 +252,6 @@ fn factors(cx: &mut Cx, h: &str, x: &Expr) -> Result<Option<Vec<(Int, u32)>>, St
     let v = parted(cx, &n.abs())?;
     v.iter().for_each(|(p, _)| sure(cx, p));
     Ok(Some(v))
-}
-/// All prime numbers up to n.
-fn sieve(cx: &Cx, n: usize) -> Result<Vec<u32>, Stop> {
-    cx.spend(1 + n as u64 / 8)?;
-    let _room = cx.reserve(n as u64 + 1)?;
-    let (mut left, mut v) = (vec![true; n + 1], vec![]);
-    for p in 2..=n {
-        if left[p] {
-            v.push(p as u32);
-            if p <= n / p { (p * p..=n).step_by(p).for_each(|j| left[j] = false) }
-        }
-    }
-    Ok(v)
 }
 /// Two that follow each other, doubling the index each time.
 fn fibonacci(n: u64) -> (Int, Int) {

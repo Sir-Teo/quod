@@ -242,6 +242,12 @@ pub(super) fn quotient(cx: &mut Cx, a: &[Expr]) -> R {
     if a[1].is_int(0) {
         return Ok(Out::Done(Expr::symbol(if a[0].is_int(0) { sym::INDETERMINATE } else { sym::COMPLEX_INFINITY })));
     }
+    if let [Some(m), Some(n)] = [&a[0], &a[1]].map(Expr::as_int).as_slice() {
+        if a.len() == 2 {
+            cx.spend(Int::mul_cost(m.bits() as u64 / 64 + 1, n.bits() as u64 / 64 + 1).saturating_mul(4))?;
+            return Ok(Out::Done(Expr::int(m.div_floor(n).0)));
+        }
+    }
     let x = if a.len() == 3 { Expr::fn2(sym::PLUS, a[0].clone(), Expr::fn2(sym::TIMES, Expr::from(-1), a[2].clone())) } else { a[0].clone() };
     if !a.iter().all(|x| digits::is_constant(cx, x)) {
         return Ok(Out::Same);
@@ -431,7 +437,8 @@ pub(super) fn factorial(cx: &mut Cx, a: &[Expr], shift: i64) -> R {
             return Ok(Out::Done(Expr::symbol(sym::COMPLEX_INFINITY)));
         }
         let Some(n) = r.num().to_u64().filter(|n| *n <= LARGEST) else { return cx.refuse(Kind::Budget, "This factorial is too large to write down") };
-        return Ok(Out::Done(Expr::int(product(cx, n, 1)?)));
+        let _room = cx.reserve(n.saturating_mul(64 - n.leading_zeros() as u64) / 8)?;
+        return Ok(Out::Done(Expr::int(cx.afford(Int::try_factorial(n))?)));
     }
     if *r.den() != Int::from(2) {
         return Ok(Out::Same);
@@ -466,12 +473,7 @@ pub(super) fn binomial(cx: &mut Cx, a: &[Expr]) -> R {
             let Some(j) = (if other < *j { other } else { j.clone() }).to_u64().filter(|j| *j <= LARGEST) else { return cx.refuse(Kind::Budget, "This binomial coefficient is too large to write down") };
             let bits = j.saturating_mul(m.bits() as u64);
             let _room = cx.reserve(bits / 8)?;
-            let mut r = Int::ONE;
-            for i in 0..j {
-                cx.spend(4 + r.bits() as u64 / 16)?;
-                r = &(&r * &(m - &Int::from(i as i64))) / &Int::from(i as i64 + 1);
-            }
-            return Ok(Out::Done(Expr::int(r)));
+            return Ok(Out::Done(Expr::int(cx.afford(Int::try_binomial(m, j))?)));
         }
         if j.is_neg() {
             // Binomial[n, k] = Binomial[n, n - k] is what is left of the definition here.

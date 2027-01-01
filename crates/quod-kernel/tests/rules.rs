@@ -48,7 +48,6 @@ fn no_second_kernel_and_no_hidden_state() {
         ("quod-expr/src/expr.rs", "expressions waiting to be dropped"),
         ("quod-engine/src/integrate.rs", "the last few definite integrals, which are asked for twice: found, then tested"),
         ("quod-wasm/src/wire.rs", "the one session of a page"),
-        ("quod-reals/src/modp.rs", "a table of primes"),
         ("quod-notebook/src/wire.rs", "the one session of a page"),
         ("quod-unpack/src/wire.rs", "the one file that is being unpacked"),
         ("quod-prove/src/sheet.rs", "verdicts on the lines of a proof that is being written: a pure function of the line and what stands above it"),
