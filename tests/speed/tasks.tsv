@@ -1,190 +1,191 @@
 #The columns: name, size, milliseconds when it was written down, the calculation. See crates/quod-bridge/examples/speed.rs
-product of integers	small	-	Mod[(3^20000 + 1) (7^20000 + 5), 10^9 + 7]
-product of integers	middle	-	Mod[(3^200000 + 1) (7^200000 + 5), 10^9 + 7]
-product of integers	large	-	Mod[(3^2000000 + 1) (7^2000000 + 5), 10^9 + 7]
-power written out	small	-	StringLength[ToString[7^10000]]
-power written out	middle	-	StringLength[ToString[7^100000]]
-power written out	large	-	StringLength[ToString[7^1000000]]
-factorial	small	-	IntegerLength[2000!]
-factorial	middle	-	IntegerLength[20000!]
-factorial	large	-	IntegerLength[200000!]
-binomial	small	-	IntegerLength[Binomial[2 2000, 2000]]
-binomial	middle	-	IntegerLength[Binomial[2 20000, 20000]]
-binomial	large	-	IntegerLength[Binomial[2 200000, 200000]]
-fibonacci	small	-	Mod[Fibonacci[20000], 10^12]
-fibonacci	middle	-	Mod[Fibonacci[200000], 10^12]
-fibonacci	large	-	Mod[Fibonacci[2000000], 10^12]
-quotient	small	-	Mod[Quotient[3^(2 10000), 7^10000], 10^12]
-quotient	middle	-	Mod[Quotient[3^(2 100000), 7^100000], 10^12]
-quotient	large	-	Mod[Quotient[3^(2 1000000), 7^1000000], 10^12]
-greatest divisor	small	-	GCD[3^3000 - 1, 5^(2 3000) - 1, 7^3000 - 1]
-greatest divisor	middle	-	GCD[3^30000 - 1, 5^(2 30000) - 1, 7^30000 - 1]
-greatest divisor	large	-	GCD[3^200000 - 1, 5^(2 200000) - 1, 7^200000 - 1]
-sum of fractions	small	-	IntegerLength[Denominator[Sum[1/k, {k, 1, 500}]]]
-sum of fractions	middle	-	IntegerLength[Denominator[Sum[1/k, {k, 1, 3000}]]]
-sum of fractions	large	-	IntegerLength[Denominator[Sum[1/k, {k, 1, 20000}]]]
-digits of pi	small	-	StringLength[ToString[N[Pi, 1000]]]
-digits of pi	middle	-	StringLength[ToString[N[Pi, 10000]]]
-digits of pi	large	-	StringLength[ToString[N[Pi, 100000]]]
-digits of e to root 2	small	-	N[E^Sqrt[2], 300] > 4
-digits of e to root 2	middle	-	N[E^Sqrt[2], 2000] > 4
-digits of e to root 2	large	-	N[E^Sqrt[2], 10000] > 4
-digits of zeta	small	-	N[Zeta[3] + Log[7] + Sin[1], 200] > 2
-digits of zeta	middle	-	N[Zeta[3] + Log[7] + Sin[1], 1000] > 2
-digits of zeta	large	-	N[Zeta[3] + Log[7] + Sin[1], 4000] > 2
-factor an integer	small	-	FactorInteger[NextPrime[10^9] NextPrime[2 10^9]]
-factor an integer	middle	-	FactorInteger[NextPrime[10^14] NextPrime[3 10^14]]
-factor an integer	large	-	FactorInteger[NextPrime[10^19] NextPrime[3 10^19]]
-primes	small	-	PrimePi[10^5]
-primes	middle	-	PrimePi[10^7]
-primes	large	-	PrimePi[10^9]
-next prime	small	-	NextPrime[10^30] - 10^30
-next prime	middle	-	NextPrime[10^120] - 10^120
-next prime	large	-	NextPrime[10^300] - 10^300
-primes in a list	small	-	Total[Select[Range[3000], PrimeQ]]
-primes in a list	middle	-	Total[Select[Range[30000], PrimeQ]]
-primes in a list	large	-	Total[Select[Range[200000], PrimeQ]]
-power modulo	small	-	PowerMod[3, 10^50 + 7, 10^50 + 9]
-power modulo	middle	-	PowerMod[3, 10^300 + 7, 10^300 + 9]
-power modulo	large	-	PowerMod[3, 10^1000 + 7, 10^1000 + 9]
-expand a power	small	-	Length[Expand[(x + 2 y + 3 z + 1)^8]]
-expand a power	middle	-	Length[Expand[(x + 2 y + 3 z + 1)^20]]
-expand a power	large	-	Length[Expand[(x + 2 y + 3 z + 1)^40]]
-expand and collect	small	-	Expand[(x + y)^20 - (x - y)^20] == 0
-expand and collect	middle	-	Expand[(x + y)^60 - (x - y)^60] == 0
-expand and collect	large	-	Expand[(x + y)^200 - (x - y)^200] == 0
-coefficient	small	-	Coefficient[Expand[(1 + x + x^2)^30], x, 30]
-coefficient	middle	-	Coefficient[Expand[(1 + x + x^2)^150], x, 150]
-coefficient	large	-	Coefficient[Expand[(1 + x + x^2)^600], x, 600]
-factor in one variable	small	-	Length[Factor[x^60 - 1]]
-factor in one variable	middle	-	Length[Factor[x^210 - 1]]
-factor in one variable	large	-	Length[Factor[x^840 - 1]]
-factor a product	small	-	Factor[Expand[Product[(x^3 + k x + 1), {k, 1, 4}]]]
-factor a product	middle	-	Factor[Expand[Product[(x^3 + k x + 1), {k, 1, 12}]]]
-factor a product	large	-	Factor[Expand[Product[(x^3 + k x + 1), {k, 1, 30}]]]
-factor dense	small	-	Factor[Expand[(Sum[(k^2 + 1) x^k, {k, 0, 8}]) (Sum[(3 k + 2) x^k, {k, 0, 8}])]]
-factor dense	middle	-	Factor[Expand[(Sum[(k^2 + 1) x^k, {k, 0, 24}]) (Sum[(3 k + 2) x^k, {k, 0, 24}])]]
-factor dense	large	-	Factor[Expand[(Sum[(k^2 + 1) x^k, {k, 0, 60}]) (Sum[(3 k + 2) x^k, {k, 0, 60}])]]
-factor in two variables	small	-	Factor[Expand[(x^3 + y^2 + x y + 1) (x^2 - 3 y^3 + x + 2)]]
-factor in two variables	middle	-	Factor[Expand[(x^6 + y^2 + x y + 1) (x^2 - 3 y^6 + x + 2)]]
-factor in two variables	large	-	Factor[Expand[(x^12 + y^2 + x y + 1) (x^2 - 3 y^12 + x + 2)]]
-factor in three variables	small	-	Factor[Expand[(x + y + z + 1)^1 (x y - z^2 + 3) (x^2 - y z + 2)]]
-factor in three variables	middle	-	Factor[Expand[(x + y + z + 1)^3 (x y - z^2 + 3) (x^2 - y z + 2)]]
-factor in three variables	large	-	Factor[Expand[(x + y + z + 1)^6 (x y - z^2 + 3) (x^2 - y z + 2)]]
-gcd of polynomials	small	-	PolynomialGCD[Expand[(x + 2)^5 (x^2 + 3 x + 1)^5], Expand[(x + 2)^5 (x^3 - x - 1)^5]] =!= 1
-gcd of polynomials	middle	-	PolynomialGCD[Expand[(x + 2)^20 (x^2 + 3 x + 1)^20], Expand[(x + 2)^20 (x^3 - x - 1)^20]] =!= 1
-gcd of polynomials	large	-	PolynomialGCD[Expand[(x + 2)^60 (x^2 + 3 x + 1)^60], Expand[(x + 2)^60 (x^3 - x - 1)^60]] =!= 1
-gcd in three variables	small	-	PolynomialGCD[Expand[(x + y + z)^2 (x - 2 y + 1)^2], Expand[(x + y + z)^2 (z^2 + x + 3)^2]] =!= 1
-gcd in three variables	middle	-	PolynomialGCD[Expand[(x + y + z)^5 (x - 2 y + 1)^5], Expand[(x + y + z)^5 (z^2 + x + 3)^5]] =!= 1
-gcd in three variables	large	-	PolynomialGCD[Expand[(x + y + z)^9 (x - 2 y + 1)^9], Expand[(x + y + z)^9 (z^2 + x + 3)^9]] =!= 1
-together	small	-	Together[Sum[1/(x + k), {k, 1, 6}]] =!= 0
-together	middle	-	Together[Sum[1/(x + k), {k, 1, 20}]] =!= 0
-together	large	-	Together[Sum[1/(x + k), {k, 1, 60}]] =!= 0
-apart	small	-	Length[Apart[1/Product[x + k^2, {k, 1, 5}]]]
-apart	middle	-	Length[Apart[1/Product[x + k^2, {k, 1, 15}]]]
-apart	large	-	Length[Apart[1/Product[x + k^2, {k, 1, 40}]]]
-resultant	small	-	Exponent[Resultant[x^5 + y x^2 + 1, x^3 + y^2 x + 5, x], y]
-resultant	middle	-	Exponent[Resultant[x^12 + y x^2 + 1, x^3 + y^2 x + 12, x], y]
-resultant	large	-	Exponent[Resultant[x^30 + y x^2 + 1, x^3 + y^2 x + 30, x], y]
-groebner basis	small	-	Length[GroebnerBasis[{x^2 + y^2 + z^2 - 1, x y - z, x + y + z^2}, {x, y, z}]]
-groebner basis	middle	-	Length[GroebnerBasis[{x + y + z + w, x y + y z + z w + w x, x y z + y z w + z w x + w x y, x y z w - 1}, {x, y, z, w}]]
-groebner basis	large	-	Length[GroebnerBasis[{x^3 + y^2 z - 2, y^3 + x z^2 - 3, z^3 + x^2 y - 5}, {x, y, z}]]
-exact determinant	small	-	IntegerLength[Det[Table[Mod[i^2 j + 7 i + 3 j^3 + i j, 101] - 50, {i, 10}, {j, 10}]] + 10^999]
-exact determinant	middle	-	IntegerLength[Det[Table[Mod[i^2 j + 7 i + 3 j^3 + i j, 101] - 50, {i, 40}, {j, 40}]] + 10^999]
-exact determinant	large	-	IntegerLength[Det[Table[Mod[i^2 j + 7 i + 3 j^3 + i j, 101] - 50, {i, 120}, {j, 120}]] + 10^999]
-determinant with letters	small	-	Length[Expand[Det[Table[If[i == j, x + i, If[Abs[i - j] == 1, y, 1]], {i, 4}, {j, 4}]]]]
-determinant with letters	middle	-	Length[Expand[Det[Table[If[i == j, x + i, If[Abs[i - j] == 1, y, 1]], {i, 7}, {j, 7}]]]]
-determinant with letters	large	-	Length[Expand[Det[Table[If[i == j, x + i, If[Abs[i - j] == 1, y, 1]], {i, 12}, {j, 12}]]]]
-exact inverse	small	-	Tr[Inverse[Table[1/(i + j - 1), {i, 6}, {j, 6}]]]
-exact inverse	middle	-	Tr[Inverse[Table[1/(i + j - 1), {i, 20}, {j, 20}]]]
-exact inverse	large	-	Tr[Inverse[Table[1/(i + j - 1), {i, 60}, {j, 60}]]]
-exact row reduction	small	-	MatrixRank[Table[Mod[i^3 + 5 i j + j^2, 97], {i, 10}, {j, 2 10}]]
-exact row reduction	middle	-	MatrixRank[Table[Mod[i^3 + 5 i j + j^2, 97], {i, 40}, {j, 2 40}]]
-exact row reduction	large	-	MatrixRank[Table[Mod[i^3 + 5 i j + j^2, 97], {i, 100}, {j, 2 100}]]
-machine determinant	small	-	Det[Table[N[Sin[i j]], {i, 30}, {j, 30}]] != 0
-machine determinant	middle	-	Det[Table[N[Sin[i j]], {i, 120}, {j, 120}]] != 0
-machine determinant	large	-	Det[Table[N[Sin[i j]], {i, 400}, {j, 400}]] != 0
-machine inverse	small	-	Total[Inverse[Table[N[Cos[i + 2 j^2]], {i, 30}, {j, 30}]], 2] != 0
-machine inverse	middle	-	Total[Inverse[Table[N[Cos[i + 2 j^2]], {i, 100}, {j, 100}]], 2] != 0
-machine inverse	large	-	Total[Inverse[Table[N[Cos[i + 2 j^2]], {i, 300}, {j, 300}]], 2] != 0
-machine eigenvalues	small	-	Length[Eigenvalues[Table[N[Sin[i j]], {i, 20}, {j, 20}]]]
-machine eigenvalues	middle	-	Length[Eigenvalues[Table[N[Sin[i j]], {i, 60}, {j, 60}]]]
-machine eigenvalues	large	-	Length[Eigenvalues[Table[N[Sin[i j]], {i, 200}, {j, 200}]]]
-exact eigenvalues	small	-	Length[Eigenvalues[Table[Min[i, j] + If[i == j, 1, 0], {i, 3}, {j, 3}]]]
-exact eigenvalues	middle	-	Length[Eigenvalues[Table[Min[i, j] + If[i == j, 1, 0], {i, 5}, {j, 5}]]]
-exact eigenvalues	large	-	Length[Eigenvalues[Table[Min[i, j] + If[i == j, 1, 0], {i, 8}, {j, 8}]]]
-characteristic polynomial	small	-	Exponent[CharacteristicPolynomial[Table[Mod[3 i + 5 j^2, 11], {i, 8}, {j, 8}], x], x]
-characteristic polynomial	middle	-	Exponent[CharacteristicPolynomial[Table[Mod[3 i + 5 j^2, 11], {i, 24}, {j, 24}], x], x]
-characteristic polynomial	large	-	Exponent[CharacteristicPolynomial[Table[Mod[3 i + 5 j^2, 11], {i, 60}, {j, 60}], x], x]
-integral of a polynomial	small	-	Integrate[Expand[(x^2 + 3 x + 1)^5], x] =!= 0
-integral of a polynomial	middle	-	Integrate[Expand[(x^2 + 3 x + 1)^30], x] =!= 0
-integral of a polynomial	large	-	Integrate[Expand[(x^2 + 3 x + 1)^120], x] =!= 0
-integral of a fraction	small	-	Integrate[1/(x^3 + 1), x]
-integral of a fraction	middle	-	Integrate[1/(x^6 + 1), x]
-integral of a fraction	large	-	Integrate[1/(x^10 + 1), x]
-integral with exponentials	small	-	Integrate[x^2 E^x Sin[x], x] =!= 0
-integral with exponentials	middle	-	Integrate[x^6 E^x Sin[x], x] =!= 0
-integral with exponentials	large	-	Integrate[x^12 E^x Sin[x], x] =!= 0
-integral by substitution	small	-	Integrate[Sin[x]^3 Cos[x]^2, x] =!= 0
-integral by substitution	middle	-	Integrate[Sin[x]^8 Cos[x]^2, x] =!= 0
-integral by substitution	large	-	Integrate[Sin[x]^16 Cos[x]^2, x] =!= 0
-sum in closed form	small	-	Sum[k^3, {k, 1, m}]
-sum in closed form	middle	-	Sum[k^12, {k, 1, m}]
-sum in closed form	large	-	Sum[k^40, {k, 1, m}]
-sum of binomials	small	-	Sum[Binomial[n, k] k^1, {k, 0, n}]
-sum of binomials	middle	-	Sum[Binomial[n, k] k^3, {k, 0, n}]
-sum of binomials	large	-	Sum[Binomial[n, k] k^5, {k, 0, n}]
-series	small	-	Length[Series[Exp[Sin[x]], {x, 0, 8}] // Normal]
-series	middle	-	Length[Series[Exp[Sin[x]], {x, 0, 24}] // Normal]
-series	large	-	Length[Series[Exp[Sin[x]], {x, 0, 60}] // Normal]
-series of a quotient	small	-	Length[Normal[Series[x/(E^x - 1), {x, 0, 10}]]]
-series of a quotient	middle	-	Length[Normal[Series[x/(E^x - 1), {x, 0, 40}]]]
-series of a quotient	large	-	Length[Normal[Series[x/(E^x - 1), {x, 0, 120}]]]
-limit	small	-	Limit[(Sin[x] - Sum[(-1)^k x^(2 k + 1)/(2 k + 1)!, {k, 0, 1}])/x^(2 1 + 3), x -> 0]
-limit	middle	-	Limit[(Sin[x] - Sum[(-1)^k x^(2 k + 1)/(2 k + 1)!, {k, 0, 3}])/x^(2 3 + 3), x -> 0]
-limit	large	-	Limit[(Sin[x] - Sum[(-1)^k x^(2 k + 1)/(2 k + 1)!, {k, 0, 6}])/x^(2 6 + 3), x -> 0]
-roots by decimals	small	-	Length[NSolve[Sum[(k + 1) x^k, {k, 0, 8}] == 0, x]]
-roots by decimals	middle	-	Length[NSolve[Sum[(k + 1) x^k, {k, 0, 30}] == 0, x]]
-roots by decimals	large	-	Length[NSolve[Sum[(k + 1) x^k, {k, 0, 80}] == 0, x]]
-solve	small	-	Length[Solve[Product[x^2 - k, {k, 2, 3}] == 0, x]]
-solve	middle	-	Length[Solve[Product[x^2 - k, {k, 2, 8}] == 0, x]]
-solve	large	-	Length[Solve[Product[x^2 - k, {k, 2, 20}] == 0, x]]
-integral by decimals	small	-	NIntegrate[Exp[-x^2] Cos[1 x], {x, 0, 10}] < 1
-integral by decimals	middle	-	NIntegrate[Exp[-x^2] Cos[10 x], {x, 0, 10}] < 1
-integral by decimals	large	-	NIntegrate[Exp[-x^2] Cos[100 x], {x, 0, 10}] < 1
-differential equation by decimals	small	-	y[5] /. First[NDSolve[{y''[x] + Sin[y[x]] == 0, y[0] == 1, y'[0] == 0}, y, {x, 0, 5}]]
-differential equation by decimals	middle	-	y[40] /. First[NDSolve[{y''[x] + Sin[y[x]] == 0, y[0] == 1, y'[0] == 0}, y, {x, 0, 40}]]
-differential equation by decimals	large	-	y[200] /. First[NDSolve[{y''[x] + Sin[y[x]] == 0, y[0] == 1, y'[0] == 0}, y, {x, 0, 200}]]
-sorting	small	-	First[Sort[Table[Mod[k^2 + 7 k, 100003], {k, 3000}]]]
-sorting	middle	-	First[Sort[Table[Mod[k^2 + 7 k, 100003], {k, 30000}]]]
-sorting	large	-	First[Sort[Table[Mod[k^2 + 7 k, 100003], {k, 200000}]]]
-table of a formula	small	-	Total[Table[k^2 + 3 k - Mod[k, 7], {k, 3000}]]
-table of a formula	middle	-	Total[Table[k^2 + 3 k - Mod[k, 7], {k, 30000}]]
-table of a formula	large	-	Total[Table[k^2 + 3 k - Mod[k, 7], {k, 200000}]]
-loop	small	-	Module[{s = 0}, Do[s = s + k^2, {k, 3000}]; s]
-loop	middle	-	Module[{s = 0}, Do[s = s + k^2, {k, 30000}]; s]
-loop	large	-	Module[{s = 0}, Do[s = s + k^2, {k, 200000}]; s]
-while loop	small	-	Module[{a = 27, c = 0}, While[a != 1, a = If[EvenQ[a], a/2, 3 a + 1]; c++]; c]
-while loop	middle	-	Module[{a = 837799, c = 0}, While[a != 1, a = If[EvenQ[a], a/2, 3 a + 1]; c++]; c]
-while loop	large	-	Module[{a = 2^200 + 27, c = 0}, While[a != 1, a = If[EvenQ[a], a/2, 3 a + 1]; c++]; c]
-recursion	small	-	f[0] = 0; f[1] = 1; f[n_] := f[n - 1] + f[n - 2]; f[10]
-recursion	middle	-	f[0] = 0; f[1] = 1; f[n_] := f[n - 1] + f[n - 2]; f[16]
-recursion	large	-	f[0] = 0; f[1] = 1; f[n_] := f[n - 1] + f[n - 2]; f[22]
-counting	small	-	Length[Tally[Table[Mod[k^3, 1009], {k, 3000}]]]
-counting	middle	-	Length[Tally[Table[Mod[k^3, 1009], {k, 30000}]]]
-counting	large	-	Length[Tally[Table[Mod[k^3, 1009], {k, 200000}]]]
-nested lists	small	-	Total[Flatten[Table[i j, {i, 30}, {j, 30}]]]
-nested lists	middle	-	Total[Flatten[Table[i j, {i, 120}, {j, 120}]]]
-nested lists	large	-	Total[Flatten[Table[i j, {i, 400}, {j, 400}]]]
-text	small	-	StringLength[StringReplace[StringJoin[Table[ToString[k], {k, 1000}]], "1" -> "one"]]
-text	middle	-	StringLength[StringReplace[StringJoin[Table[ToString[k], {k, 10000}]], "1" -> "one"]]
-text	large	-	StringLength[StringReplace[StringJoin[Table[ToString[k], {k, 100000}]], "1" -> "one"]]
-simplify	small	-	Simplify[Sum[Sin[k x]^2 + Cos[k x]^2, {k, 1, 2}]]
-simplify	middle	-	Simplify[Sum[Sin[k x]^2 + Cos[k x]^2, {k, 1, 6}]]
-simplify	large	-	Simplify[Sum[Sin[k x]^2 + Cos[k x]^2, {k, 1, 12}]]
-derivative	small	-	LeafCount[D[Exp[Sin[x]] Log[x + 1], {x, 3}]] > 0
-derivative	middle	-	LeafCount[D[Exp[Sin[x]] Log[x + 1], {x, 8}]] > 0
-derivative	large	-	LeafCount[D[Exp[Sin[x]] Log[x + 1], {x, 14}]] > 0
-machine product of matrices	small	-	Total[Table[N[Sin[i j]], {i, 30}, {j, 30}] . Table[N[i + j], {i, 30}, {j, 30}], 2] != 0
-machine product of matrices	middle	-	Total[Table[N[Sin[i j]], {i, 120}, {j, 120}] . Table[N[i + j], {i, 120}, {j, 120}], 2] != 0
-machine product of matrices	large	-	Total[Table[N[Sin[i j]], {i, 400}, {j, 400}] . Table[N[i + j], {i, 400}, {j, 400}], 2] != 0
+#pace	3.24
+product of integers	small	0.3	Mod[(3^20000 + 1) (7^20000 + 5), 10^9 + 7]
+product of integers	middle	6.4	Mod[(3^200000 + 1) (7^200000 + 5), 10^9 + 7]
+product of integers	large	107.3	Mod[(3^2000000 + 1) (7^2000000 + 5), 10^9 + 7]
+power written out	small	0.2	StringLength[ToString[7^10000]]
+power written out	middle	10.2	StringLength[ToString[7^100000]]
+power written out	large	152.8	StringLength[ToString[7^1000000]]
+factorial	small	0.3	IntegerLength[2000!]
+factorial	middle	10.4	IntegerLength[20000!]
+factorial	large	312.3	IntegerLength[200000!]
+binomial	small	1.0	IntegerLength[Binomial[2 2000, 2000]]
+binomial	middle	64.0	IntegerLength[Binomial[2 20000, 20000]]
+binomial	large	6405.4	IntegerLength[Binomial[2 200000, 200000]]
+fibonacci	small	0.0	Mod[Fibonacci[20000], 10^12]
+fibonacci	middle	1.0	Mod[Fibonacci[200000], 10^12]
+fibonacci	large	0.0	Mod[Fibonacci[2000000], 10^12]
+quotient	small	0.7	Mod[Quotient[3^(2 10000), 7^10000], 10^12]
+quotient	middle	36.2	Mod[Quotient[3^(2 100000), 7^100000], 10^12]
+quotient	large	1035.8	Mod[Quotient[3^(2 1000000), 7^1000000], 10^12]
+greatest divisor	small	0.1	GCD[3^3000 - 1, 5^(2 3000) - 1, 7^3000 - 1]
+greatest divisor	middle	2.7	GCD[3^30000 - 1, 5^(2 30000) - 1, 7^30000 - 1]
+greatest divisor	large	56.0	GCD[3^200000 - 1, 5^(2 200000) - 1, 7^200000 - 1]
+sum of fractions	small	0.8	IntegerLength[Denominator[Sum[1/k, {k, 1, 500}]]]
+sum of fractions	middle	7.3	IntegerLength[Denominator[Sum[1/k, {k, 1, 3000}]]]
+sum of fractions	large	118.5	IntegerLength[Denominator[Sum[1/k, {k, 1, 20000}]]]
+digits of pi	small	0.1	StringLength[ToString[N[Pi, 1000]]]
+digits of pi	middle	2.1	StringLength[ToString[N[Pi, 10000]]]
+digits of pi	large	75.5	StringLength[ToString[N[Pi, 100000]]]
+digits of e to root 2	small	0.1	N[E^Sqrt[2], 300] > 4
+digits of e to root 2	middle	1.1	N[E^Sqrt[2], 2000] > 4
+digits of e to root 2	large	10.1	N[E^Sqrt[2], 10000] > 4
+digits of zeta	small	0.1	N[Zeta[3] + Log[7] + Sin[1], 200] > 2
+digits of zeta	middle	0.8	N[Zeta[3] + Log[7] + Sin[1], 1000] > 2
+digits of zeta	large	6.6	N[Zeta[3] + Log[7] + Sin[1], 4000] > 2
+factor an integer	small	0.7	FactorInteger[NextPrime[10^9] NextPrime[2 10^9]]
+factor an integer	middle	139.7	FactorInteger[NextPrime[10^14] NextPrime[3 10^14]]
+factor an integer	large	230.7	FactorInteger[NextPrime[10^19] NextPrime[3 10^19]]
+primes	small	0.4	PrimePi[10^5]
+primes	middle	71.6	PrimePi[10^7]
+primes	large	0.0	PrimePi[10^9]
+next prime	small	0.9	NextPrime[10^30] - 10^30
+next prime	middle	1.2	NextPrime[10^120] - 10^120
+next prime	large	24.0	NextPrime[10^300] - 10^300
+primes in a list	small	1.2	Total[Select[Range[3000], PrimeQ]]
+primes in a list	middle	13.3	Total[Select[Range[30000], PrimeQ]]
+primes in a list	large	99.7	Total[Select[Range[200000], PrimeQ]]
+power modulo	small	0.0	PowerMod[3, 10^50 + 7, 10^50 + 9]
+power modulo	middle	0.4	PowerMod[3, 10^300 + 7, 10^300 + 9]
+power modulo	large	12.1	PowerMod[3, 10^1000 + 7, 10^1000 + 9]
+expand a power	small	0.2	Length[Expand[(x + 2 y + 3 z + 1)^8]]
+expand a power	middle	2.7	Length[Expand[(x + 2 y + 3 z + 1)^20]]
+expand a power	large	116.6	Length[Expand[(x + 2 y + 3 z + 1)^40]]
+expand and collect	small	0.1	Expand[(x + y)^20 - (x - y)^20] == 0
+expand and collect	middle	0.2	Expand[(x + y)^60 - (x - y)^60] == 0
+expand and collect	large	2.8	Expand[(x + y)^200 - (x - y)^200] == 0
+coefficient	small	0.1	Coefficient[Expand[(1 + x + x^2)^30], x, 30]
+coefficient	middle	2.7	Coefficient[Expand[(1 + x + x^2)^150], x, 150]
+coefficient	large	56.0	Coefficient[Expand[(1 + x + x^2)^600], x, 600]
+factor in one variable	small	0.1	Length[Factor[x^60 - 1]]
+factor in one variable	middle	0.3	Length[Factor[x^210 - 1]]
+factor in one variable	large	0.8	Length[Factor[x^840 - 1]]
+factor a product	small	0.3	Factor[Expand[Product[(x^3 + k x + 1), {k, 1, 4}]]]
+factor a product	middle	2.6	Factor[Expand[Product[(x^3 + k x + 1), {k, 1, 12}]]]
+factor a product	large	20.6	Factor[Expand[Product[(x^3 + k x + 1), {k, 1, 30}]]]
+factor dense	small	0.6	Factor[Expand[(Sum[(k^2 + 1) x^k, {k, 0, 8}]) (Sum[(3 k + 2) x^k, {k, 0, 8}])]]
+factor dense	middle	4.7	Factor[Expand[(Sum[(k^2 + 1) x^k, {k, 0, 24}]) (Sum[(3 k + 2) x^k, {k, 0, 24}])]]
+factor dense	large	36.4	Factor[Expand[(Sum[(k^2 + 1) x^k, {k, 0, 60}]) (Sum[(3 k + 2) x^k, {k, 0, 60}])]]
+factor in two variables	small	0.2	Factor[Expand[(x^3 + y^2 + x y + 1) (x^2 - 3 y^3 + x + 2)]]
+factor in two variables	middle	0.3	Factor[Expand[(x^6 + y^2 + x y + 1) (x^2 - 3 y^6 + x + 2)]]
+factor in two variables	large	0.6	Factor[Expand[(x^12 + y^2 + x y + 1) (x^2 - 3 y^12 + x + 2)]]
+factor in three variables	small	0.6	Factor[Expand[(x + y + z + 1)^1 (x y - z^2 + 3) (x^2 - y z + 2)]]
+factor in three variables	middle	1.3	Factor[Expand[(x + y + z + 1)^3 (x y - z^2 + 3) (x^2 - y z + 2)]]
+factor in three variables	large	4.1	Factor[Expand[(x + y + z + 1)^6 (x y - z^2 + 3) (x^2 - y z + 2)]]
+gcd of polynomials	small	0.2	PolynomialGCD[Expand[(x + 2)^5 (x^2 + 3 x + 1)^5], Expand[(x + 2)^5 (x^3 - x - 1)^5]] =!= 1
+gcd of polynomials	middle	0.8	PolynomialGCD[Expand[(x + 2)^20 (x^2 + 3 x + 1)^20], Expand[(x + 2)^20 (x^3 - x - 1)^20]] =!= 1
+gcd of polynomials	large	6.3	PolynomialGCD[Expand[(x + 2)^60 (x^2 + 3 x + 1)^60], Expand[(x + 2)^60 (x^3 - x - 1)^60]] =!= 1
+gcd in three variables	small	0.4	PolynomialGCD[Expand[(x + y + z)^2 (x - 2 y + 1)^2], Expand[(x + y + z)^2 (z^2 + x + 3)^2]] =!= 1
+gcd in three variables	middle	4.4	PolynomialGCD[Expand[(x + y + z)^5 (x - 2 y + 1)^5], Expand[(x + y + z)^5 (z^2 + x + 3)^5]] =!= 1
+gcd in three variables	large	23.0	PolynomialGCD[Expand[(x + y + z)^9 (x - 2 y + 1)^9], Expand[(x + y + z)^9 (z^2 + x + 3)^9]] =!= 1
+together	small	0.2	Together[Sum[1/(x + k), {k, 1, 6}]] =!= 0
+together	middle	1.0	Together[Sum[1/(x + k), {k, 1, 20}]] =!= 0
+together	large	10.2	Together[Sum[1/(x + k), {k, 1, 60}]] =!= 0
+apart	small	0.2	Length[Apart[1/Product[x + k^2, {k, 1, 5}]]]
+apart	middle	3.3	Length[Apart[1/Product[x + k^2, {k, 1, 15}]]]
+apart	large	671.8	Length[Apart[1/Product[x + k^2, {k, 1, 40}]]]
+resultant	small	0.1	Exponent[Resultant[x^5 + y x^2 + 1, x^3 + y^2 x + 5, x], y]
+resultant	middle	0.4	Exponent[Resultant[x^12 + y x^2 + 1, x^3 + y^2 x + 12, x], y]
+resultant	large	4.8	Exponent[Resultant[x^30 + y x^2 + 1, x^3 + y^2 x + 30, x], y]
+groebner basis	small	0.1	Length[GroebnerBasis[{x^2 + y^2 + z^2 - 1, x y - z, x + y + z^2}, {x, y, z}]]
+groebner basis	middle	0.2	Length[GroebnerBasis[{x + y + z + w, x y + y z + z w + w x, x y z + y z w + z w x + w x y, x y z w - 1}, {x, y, z, w}]]
+groebner basis	large	2.9	Length[GroebnerBasis[{x^3 + y^2 z - 2, y^3 + x z^2 - 3, z^3 + x^2 y - 5}, {x, y, z}]]
+exact determinant	small	0.3	IntegerLength[Det[Table[Mod[i^2 j + 7 i + 3 j^3 + i j, 101] - 50, {i, 10}, {j, 10}]] + 10^999]
+exact determinant	middle	10.1	IntegerLength[Det[Table[Mod[i^2 j + 7 i + 3 j^3 + i j, 101] - 50, {i, 40}, {j, 40}]] + 10^999]
+exact determinant	large	237.8	IntegerLength[Det[Table[Mod[i^2 j + 7 i + 3 j^3 + i j, 101] - 50, {i, 120}, {j, 120}]] + 10^999]
+determinant with letters	small	0.2	Length[Expand[Det[Table[If[i == j, x + i, If[Abs[i - j] == 1, y, 1]], {i, 4}, {j, 4}]]]]
+determinant with letters	middle	20.9	Length[Expand[Det[Table[If[i == j, x + i, If[Abs[i - j] == 1, y, 1]], {i, 7}, {j, 7}]]]]
+determinant with letters	large	2.9	Length[Expand[Det[Table[If[i == j, x + i, If[Abs[i - j] == 1, y, 1]], {i, 12}, {j, 12}]]]]
+exact inverse	small	0.1	Tr[Inverse[Table[1/(i + j - 1), {i, 6}, {j, 6}]]]
+exact inverse	middle	3.1	Tr[Inverse[Table[1/(i + j - 1), {i, 20}, {j, 20}]]]
+exact inverse	large	408.1	Tr[Inverse[Table[1/(i + j - 1), {i, 60}, {j, 60}]]]
+exact row reduction	small	0.7	MatrixRank[Table[Mod[i^3 + 5 i j + j^2, 97], {i, 10}, {j, 2 10}]]
+exact row reduction	middle	28.4	MatrixRank[Table[Mod[i^3 + 5 i j + j^2, 97], {i, 40}, {j, 2 40}]]
+exact row reduction	large	371.9	MatrixRank[Table[Mod[i^3 + 5 i j + j^2, 97], {i, 100}, {j, 2 100}]]
+machine determinant	small	6.7	Det[Table[N[Sin[i j]], {i, 30}, {j, 30}]] != 0
+machine determinant	middle	106.0	Det[Table[N[Sin[i j]], {i, 120}, {j, 120}]] != 0
+machine determinant	large	1187.7	Det[Table[N[Sin[i j]], {i, 400}, {j, 400}]] != 0
+machine inverse	small	7.4	Total[Inverse[Table[N[Cos[i + 2 j^2]], {i, 30}, {j, 30}]], 2] != 0
+machine inverse	middle	80.0	Total[Inverse[Table[N[Cos[i + 2 j^2]], {i, 100}, {j, 100}]], 2] != 0
+machine inverse	large	657.7	Total[Inverse[Table[N[Cos[i + 2 j^2]], {i, 300}, {j, 300}]], 2] != 0
+machine eigenvalues	small	2.4	Length[Eigenvalues[Table[N[Sin[i j]], {i, 20}, {j, 20}]]]
+machine eigenvalues	middle	24.0	Length[Eigenvalues[Table[N[Sin[i j]], {i, 60}, {j, 60}]]]
+machine eigenvalues	large	263.9	Length[Eigenvalues[Table[N[Sin[i j]], {i, 200}, {j, 200}]]]
+exact eigenvalues	small	0.2	Length[Eigenvalues[Table[Min[i, j] + If[i == j, 1, 0], {i, 3}, {j, 3}]]]
+exact eigenvalues	middle	1.8	Length[Eigenvalues[Table[Min[i, j] + If[i == j, 1, 0], {i, 5}, {j, 5}]]]
+exact eigenvalues	large	2.2	Length[Eigenvalues[Table[Min[i, j] + If[i == j, 1, 0], {i, 8}, {j, 8}]]]
+characteristic polynomial	small	0.6	Exponent[CharacteristicPolynomial[Table[Mod[3 i + 5 j^2, 11], {i, 8}, {j, 8}], x], x]
+characteristic polynomial	middle	19.6	Exponent[CharacteristicPolynomial[Table[Mod[3 i + 5 j^2, 11], {i, 24}, {j, 24}], x], x]
+characteristic polynomial	large	416.5	Exponent[CharacteristicPolynomial[Table[Mod[3 i + 5 j^2, 11], {i, 60}, {j, 60}], x], x]
+integral of a polynomial	small	0.4	Integrate[Expand[(x^2 + 3 x + 1)^5], x] =!= 0
+integral of a polynomial	middle	3.6	Integrate[Expand[(x^2 + 3 x + 1)^30], x] =!= 0
+integral of a polynomial	large	39.0	Integrate[Expand[(x^2 + 3 x + 1)^120], x] =!= 0
+integral of a fraction	small	8.3	Integrate[1/(x^3 + 1), x]
+integral of a fraction	middle	14.3	Integrate[1/(x^6 + 1), x]
+integral of a fraction	large	2.1	Integrate[1/(x^10 + 1), x]
+integral with exponentials	small	2.7	Integrate[x^2 E^x Sin[x], x] =!= 0
+integral with exponentials	middle	67.5	Integrate[x^6 E^x Sin[x], x] =!= 0
+integral with exponentials	large	155.3	Integrate[x^12 E^x Sin[x], x] =!= 0
+integral by substitution	small	2.2	Integrate[Sin[x]^3 Cos[x]^2, x] =!= 0
+integral by substitution	middle	75.7	Integrate[Sin[x]^8 Cos[x]^2, x] =!= 0
+integral by substitution	large	63.3	Integrate[Sin[x]^16 Cos[x]^2, x] =!= 0
+sum in closed form	small	1.1	Sum[k^3, {k, 1, m}]
+sum in closed form	middle	13.8	Sum[k^12, {k, 1, m}]
+sum in closed form	large	212.0	Sum[k^40, {k, 1, m}]
+sum of binomials	small	1.0	Sum[Binomial[n, k] k^1, {k, 0, n}]
+sum of binomials	middle	2.1	Sum[Binomial[n, k] k^3, {k, 0, n}]
+sum of binomials	large	3.7	Sum[Binomial[n, k] k^5, {k, 0, n}]
+series	small	0.1	Length[Series[Exp[Sin[x]], {x, 0, 8}] // Normal]
+series	middle	0.9	Length[Series[Exp[Sin[x]], {x, 0, 24}] // Normal]
+series	large	19.8	Length[Series[Exp[Sin[x]], {x, 0, 60}] // Normal]
+series of a quotient	small	0.5	Length[Normal[Series[x/(E^x - 1), {x, 0, 10}]]]
+series of a quotient	middle	39.9	Length[Normal[Series[x/(E^x - 1), {x, 0, 40}]]]
+series of a quotient	large	0.3	Length[Normal[Series[x/(E^x - 1), {x, 0, 120}]]]
+limit	small	11.8	Limit[(Sin[x] - Sum[(-1)^k x^(2 k + 1)/(2 k + 1)!, {k, 0, 1}])/x^(2 1 + 3), x -> 0]
+limit	middle	35.3	Limit[(Sin[x] - Sum[(-1)^k x^(2 k + 1)/(2 k + 1)!, {k, 0, 3}])/x^(2 3 + 3), x -> 0]
+limit	large	8.7	Limit[(Sin[x] - Sum[(-1)^k x^(2 k + 1)/(2 k + 1)!, {k, 0, 6}])/x^(2 6 + 3), x -> 0]
+roots by decimals	small	3.0	Length[NSolve[Sum[(k + 1) x^k, {k, 0, 8}] == 0, x]]
+roots by decimals	middle	24.9	Length[NSolve[Sum[(k + 1) x^k, {k, 0, 30}] == 0, x]]
+roots by decimals	large	178.1	Length[NSolve[Sum[(k + 1) x^k, {k, 0, 80}] == 0, x]]
+solve	small	3.0	Length[Solve[Product[x^2 - k, {k, 2, 3}] == 0, x]]
+solve	middle	22.4	Length[Solve[Product[x^2 - k, {k, 2, 8}] == 0, x]]
+solve	large	159.0	Length[Solve[Product[x^2 - k, {k, 2, 20}] == 0, x]]
+integral by decimals	small	3.7	NIntegrate[Exp[-x^2] Cos[1 x], {x, 0, 10}] < 1
+integral by decimals	middle	21.8	NIntegrate[Exp[-x^2] Cos[10 x], {x, 0, 10}] < 1
+integral by decimals	large	83.9	NIntegrate[Exp[-x^2] Cos[100 x], {x, 0, 10}] < 1
+differential equation by decimals	small	6.1	y[5] /. First[NDSolve[{y''[x] + Sin[y[x]] == 0, y[0] == 1, y'[0] == 0}, y, {x, 0, 5}]]
+differential equation by decimals	middle	27.9	y[40] /. First[NDSolve[{y''[x] + Sin[y[x]] == 0, y[0] == 1, y'[0] == 0}, y, {x, 0, 40}]]
+differential equation by decimals	large	95.8	y[200] /. First[NDSolve[{y''[x] + Sin[y[x]] == 0, y[0] == 1, y'[0] == 0}, y, {x, 0, 200}]]
+sorting	small	2.2	First[Sort[Table[Mod[k^2 + 7 k, 100003], {k, 3000}]]]
+sorting	middle	25.9	First[Sort[Table[Mod[k^2 + 7 k, 100003], {k, 30000}]]]
+sorting	large	173.4	First[Sort[Table[Mod[k^2 + 7 k, 100003], {k, 200000}]]]
+table of a formula	small	4.9	Total[Table[k^2 + 3 k - Mod[k, 7], {k, 3000}]]
+table of a formula	middle	43.9	Total[Table[k^2 + 3 k - Mod[k, 7], {k, 30000}]]
+table of a formula	large	328.7	Total[Table[k^2 + 3 k - Mod[k, 7], {k, 200000}]]
+loop	small	2.6	Module[{s = 0}, Do[s = s + k^2, {k, 3000}]; s]
+loop	middle	26.4	Module[{s = 0}, Do[s = s + k^2, {k, 30000}]; s]
+loop	large	174.0	Module[{s = 0}, Do[s = s + k^2, {k, 200000}]; s]
+while loop	small	0.3	Module[{a = 27, c = 0}, While[a != 1, a = If[EvenQ[a], a/2, 3 a + 1]; c++]; c]
+while loop	middle	1.2	Module[{a = 837799, c = 0}, While[a != 1, a = If[EvenQ[a], a/2, 3 a + 1]; c++]; c]
+while loop	large	3.8	Module[{a = 2^200 + 27, c = 0}, While[a != 1, a = If[EvenQ[a], a/2, 3 a + 1]; c++]; c]
+recursion	small	0.1	f[0] = 0; f[1] = 1; f[n_] := f[n - 1] + f[n - 2]; f[10]
+recursion	middle	1.1	f[0] = 0; f[1] = 1; f[n_] := f[n - 1] + f[n - 2]; f[16]
+recursion	large	20.3	f[0] = 0; f[1] = 1; f[n_] := f[n - 1] + f[n - 2]; f[22]
+counting	small	2.1	Length[Tally[Table[Mod[k^3, 1009], {k, 3000}]]]
+counting	middle	20.2	Length[Tally[Table[Mod[k^3, 1009], {k, 30000}]]]
+counting	large	138.4	Length[Tally[Table[Mod[k^3, 1009], {k, 200000}]]]
+nested lists	small	0.2	Total[Flatten[Table[i j, {i, 30}, {j, 30}]]]
+nested lists	middle	3.1	Total[Flatten[Table[i j, {i, 120}, {j, 120}]]]
+nested lists	large	34.3	Total[Flatten[Table[i j, {i, 400}, {j, 400}]]]
+text	small	0.6	StringLength[StringReplace[StringJoin[Table[ToString[k], {k, 1000}]], "1" -> "one"]]
+text	middle	6.1	StringLength[StringReplace[StringJoin[Table[ToString[k], {k, 10000}]], "1" -> "one"]]
+text	large	64.0	StringLength[StringReplace[StringJoin[Table[ToString[k], {k, 100000}]], "1" -> "one"]]
+simplify	small	27.1	Simplify[Sum[Sin[k x]^2 + Cos[k x]^2, {k, 1, 2}]]
+simplify	middle	129.3	Simplify[Sum[Sin[k x]^2 + Cos[k x]^2, {k, 1, 6}]]
+simplify	large	307.5	Simplify[Sum[Sin[k x]^2 + Cos[k x]^2, {k, 1, 12}]]
+derivative	small	1.0	LeafCount[D[Exp[Sin[x]] Log[x + 1], {x, 3}]] > 0
+derivative	middle	12.0	LeafCount[D[Exp[Sin[x]] Log[x + 1], {x, 8}]] > 0
+derivative	large	75.7	LeafCount[D[Exp[Sin[x]] Log[x + 1], {x, 14}]] > 0
+machine product of matrices	small	7.7	Total[Table[N[Sin[i j]], {i, 30}, {j, 30}] . Table[N[i + j], {i, 30}, {j, 30}], 2] != 0
+machine product of matrices	middle	113.8	Total[Table[N[Sin[i j]], {i, 120}, {j, 120}] . Table[N[i + j], {i, 120}, {j, 120}], 2] != 0
+machine product of matrices	large	1319.6	Total[Table[N[Sin[i j]], {i, 400}, {j, 400}] . Table[N[i + j], {i, 400}, {j, 400}], 2] != 0
