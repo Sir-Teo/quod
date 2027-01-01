@@ -3,7 +3,7 @@
 
 /// The text with the usual signs, if it had others.
 pub(super) fn usual(raw: &str) -> Option<String> {
-    let all: [fn(&str) -> Option<String>; 12] = [modules, arrows, vectors, named, indices, dots, semicolons, domain, dollar, ode, choice, builder];
+    let all: [fn(&str) -> Option<String>; 15] = [sums, digits, maps, modules, arrows, vectors, named, indices, dots, semicolons, domain, dollar, ode, choice, builder];
     let mut t = raw.to_string();
     for f in all { if let Some(x) = f(&t) { t = x } }
     (t != raw).then_some(t)
@@ -16,6 +16,32 @@ fn closing(t: &str, k: usize) -> Option<usize> {
         match c { '(' | '[' | '{' => d += 1, ')' | ']' | '}' => { d -= 1; if d == 0 { return Some(k + i) } } _ => {} }
     }
     None
+}
+/// `Σ_{k=1}^{5} k` and `sum_(k=1)^5 k`: a sum as it is typeset.
+fn sums(raw: &str) -> Option<String> {
+    let (k, w, name) = [("Σ_", "sum"), ("∑_", "sum"), ("∏_", "prod"), ("Π_", "prod"), ("sum_", "sum"), ("prod_", "prod")].into_iter().find_map(|(w, n)| raw.find(w).filter(|k| !raw[..*k].ends_with(|c: char| word(c) || c == '\\')).map(|k| (k, w, n)))?;
+    let open = k + w.len();
+    if !raw[open..].starts_with(['(', '{']) { return None }
+    let end = closing(raw, open)?;
+    let (from, rest) = (&raw[open + 1..end], raw[end + 1..].trim_start().strip_prefix('^')?);
+    if !from.contains('=') { return None }
+    let (to, rest) = if rest.starts_with(['(', '{']) { let e = closing(rest, 0)?; (&rest[1..e], &rest[e + 1..]) } else { let e = rest.find(|c: char| !c.is_alphanumeric()).unwrap_or(rest.len()); rest.split_at(e) };
+    Some(format!("{}\\{name}_{{{from}}}^{{{to}}} {}", &raw[..k], rest.trim_start()))
+}
+/// 1_000_000 of Python
+fn digits(raw: &str) -> Option<String> {
+    let b = raw.as_bytes();
+    let digit = |k: Option<&u8>| k.is_some_and(u8::is_ascii_digit);
+    let three = |k: usize| (1..4).all(|i| digit(b.get(k + i))) && !digit(b.get(k + 4));
+    let t: String = raw.char_indices().filter(|(k, c)| !(*c == '_' && *k > 0 && digit(b.get(k - 1)) && three(*k))).map(|x| x.1).collect();
+    (t != raw).then_some(t)
+}
+/// `f: x -> x^2`
+fn maps(raw: &str) -> Option<String> {
+    let (f, r) = raw.split_once(':')?;
+    let (x, e) = r.split_once("->").or_else(|| r.split_once('↦')).or_else(|| r.split_once('→'))?;
+    let (f, x) = (f.trim(), x.trim());
+    (f.len() == 1 && x.len() == 1 && [f, x].iter().all(|w| w.starts_with(|c: char| c.is_ascii_lowercase())) && !e.contains([',', ';', '>', ':'])).then(|| format!("{f}({x}) = {}", e.trim()))
 }
 /// sympy.factor(...), math.sqrt(...), np.linalg.inv(...): the module says only where the name lives.
 fn modules(raw: &str) -> Option<String> {

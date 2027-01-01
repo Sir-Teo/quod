@@ -184,6 +184,8 @@ seq|sequence(f, x = a..b)	Table[f, {x, a, b}]
 seq(a, b, by = c)	Range[a, b, c]
 seq(a, b)	Range[a, b]
 rep(a, n)	ConstantArray[a, n]
+atan2|arctan2(a, b)	ArcTan[b, a]
+primes(n)	~ primes up to {n}
 choose(n, m)	Binomial[n, m]
 len|length|numel|np.size(L)	Length[L]
 plot(L, L)	ListLinePlot[Transpose[{L, L2}]]
@@ -296,6 +298,8 @@ Extremum|Extrema(f)	~ extrema of {f}
 Inflection|InflectionPoint(f)	~ inflection points of {f}
 Asymptote(f)	~ asymptotes of {f}
 TangentLine(f, a)	~ tangent to {f} at x = {a}
+dot|Dot(P, Q)	~ dot product of {P} and {Q}
+cross|Cross(P, Q)	~ cross product of {P} and {Q}
 Vector|vector(P, Q)	~ vector from {P} to {Q}
 FitLine|linregress(P, Q, R)	~ line of best fit through {P}, {Q}, {R}
 FitLine|linregress(P, Q, R, W)	~ line of best fit through {P}, {Q}, {R}, {W}

@@ -172,6 +172,15 @@ impl Work {
     fn place(&mut self, name: &str, v: &T, a: &[T], first: i64) -> R<T> {
         let all = values(v).ok_or(No::Quiet)?;
         let [one] = a else { return Err(No::Quiet) };
+        // x[1:3] leaves the last one out in Python and has it in R and Julia
+        if let (T::Range(r, _), 0) = (one, first) {
+            let at = |t: &T| number(t).and_then(|n| n.parse::<usize>().ok());
+            if let ([Some(a), Some(b)], 2) = (&r.iter().map(at).collect::<Vec<_>>()[..], r.len()) {
+                let list = format!("{{{}}}", all.iter().map(T::text).collect::<Vec<_>>().join(", "));
+                if a < b && *b <= all.len() { let q = format!("{list}[[{} ;; {b}]]", a + 1); return stop(format!("Programs cut lists in two ways: counted from 0 and without the last one, as in Python, [{a}:{b}] is {q} in Quod; counted from 1 and with both ends it is {list}[[{} ;; {b}]].", a.max(&1)), Some(q)) }
+            }
+            return Err(No::Quiet);
+        }
         let k: i64 = match letter(one) { Some("end") if first == 1 => all.len() as i64, _ => number(one).and_then(|n| n.parse().ok()).ok_or(No::Quiet)? };
         self.foreign = true;
         let n = all.len() as i64;
@@ -206,6 +215,7 @@ impl Work {
             T::Rows(r, _) => { self.foreign = true; if r.iter().any(|x| x.len() != r[0].len()) { return stop("The rows of this matrix do not have the same length.", None) } Ok(Expr::list(r.iter().map(|r| list(self, r)).collect::<R<_>>()?)) }
             T::Group(v) | T::Braces(v) => list(self, v),
             T::Text(s) => Ok(Expr::str(s)),
+            T::Range(v, _) if matches!(v[0], T::Text(_)) => Err(No::Quiet),
             T::Range(v, _) => {
                 self.foreign = true;
                 let v: Vec<Expr> = v.iter().map(|x| self.expr(x)).collect::<R<_>>()?;
@@ -497,7 +507,7 @@ fn arrays(t: &T) -> bool {
         T::Rows(r, s) => r.len() > 1 || *s,
         T::Two(o, ..) => matches!(o.as_str(), ".*" | "./" | ".^" | "\\" | ".\\"),
         T::Behind(a, o) => o != "!" && !matches!(&**a, T::Name(n) if n.starts_with(|c: char| c.is_lowercase())),
-        T::Range(_, dots) => !dots,
+        T::Range(v, dots) => !dots && !matches!(v[0], T::Text(_)),
         T::Makes(..) => false,
         T::All => true,
         T::Name(n) => n == "end",
@@ -539,11 +549,13 @@ pub fn notation(text: &str) -> Option<Notation> {
     // fzero(@cos, 1)
     if !raw.to_lowercase().contains("matlab") && raw.match_indices('@').any(|(k, _)| raw[k + 1..].starts_with(|c: char| c.is_alphabetic())) && ["fzero(", "integral(", "arrayfun(", "cellfun(", "quad("].iter().any(|f| raw.contains(f)) { return Some(Notation::To(Said { text: format!("matlab code\n{raw}"), notes: vec!["Read as a program in the notation of MATLAB".into()], ..Said::default() }.by("notation", "function"))) }
     // Most questions are sentences, and have none of these
-    if !raw.contains(['(', '[', '{', '%', '#', '\\', ':', '&', '|', '\'']) && !raw.contains("//") && !raw.contains("->") && !raw.contains(".*") && !raw.contains("./") && !raw.contains(".^") { return None }
+    if !raw.contains(['(', '[', '{', '%', '#', '\\', ':', '&', '|', '\'']) && !raw.contains("//") && !raw.contains("->") && !raw.contains(".*") && !raw.contains("./") && !raw.contains(".^") && !raw.contains("\" +") { return None }
     let code = raw.contains("[[") && !raw.contains("([[") && !raw.starts_with("[[") || raw.contains(":=") && raw.contains("_") || raw.contains("/.") && !raw.contains("./.") || raw.contains("=>") || raw.contains("<->");
     // N behind // is the language, and a word before a colon is a word: "mean: 3, 4, 5"
     let code = code || raw.split("//").skip(1).any(|r| r.trim_start().starts_with(|c: char| c.is_ascii_uppercase()));
     let code = code || raw.match_indices(": ").any(|(k, _)| { let w = raw[..k].rsplit(|c: char| !c.is_alphabetic()).next().unwrap_or(""); w.chars().count() > 2 && !raw.contains("lambda") && !raw.contains(['{', ';']) && !raw.contains(":=") });
+    // x\cdot y is LaTeX, and A\b is not
+    let code = code || raw.match_indices('\\').any(|(k, _)| { let w: String = raw[k + 1..].chars().take_while(|c| c.is_ascii_alphabetic()).collect(); w.len() > 1 && "cdot times div pm mp frac dfrac tfrac sqrt sum prod int lim le ge leq geq neq ne sin cos tan cot sec csc ln log exp arcsin arccos arctan sinh cosh tanh left right begin binom infty pi theta alpha beta gamma lambda mu sigma omega phi circ to text mathrm mathbb operatorname overline vec hat bar partial nabla cup cap in".split(' ').any(|x| x == w) });
     // "A = {1,2,3}, B = {2,4}: union", and a list of names with words: "anna: mon, tue; ben: wed"
     let code = code || raw.rsplit_once(": ").is_some_and(|(a, b)| !raw.contains("lambda") && !a.ends_with("range") && b.len() > 2 && b.chars().all(|c| c.is_lowercase() || c == ' '));
     let code = code || raw.contains(": ") && !raw.contains(['(', '[', '{', '=', '\'', '\\']) && !raw.contains("lambda");
@@ -609,14 +621,14 @@ pub fn notation(text: &str) -> Option<Notation> {
         // L = [1, 2, 3] says what L is, and is no equation
         Ok(q) if lines.len() == 1 && matches!(last, Line::Set(_, v) if matches!(v, T::Rows(r, _) if r.len() == 1 && !r[0].is_empty() && r[0].iter().all(|x| number(x).is_some())) || matches!(v, T::Braces(v) if !v.is_empty() && v.iter().all(|x| number(x).is_some()))) => if let Line::Set(n, _) = last { return said(q, vec![format!("{n} is this list. What is to be done with it can stand behind a semicolon, as in \"{}; mean({n})\"", t.trim_end_matches(';'))]) },
         Ok(q) if w.foreign && lines.len() == 1 => if let Line::Set(n, _) = last { return said(if q.contains("Solve[") { q } else { format!("{n} = {q}") }, w.notes) },
-        Err(No::Stop(..)) if array && free.is_empty() || steps => return program(),
+        Err(No::Stop(..)) if !py && (array && free.is_empty() || steps) => return program(),
         Err(No::Stop(why, form)) => return Some(Notation::Stop(why, form)),
         Err(No::Quiet) if array || list && value => {
             // x(1:3) without an x
             if free.is_empty() && !all.iter().any(|t| python(t)) { return program() }
             let list = all.iter().any(|t| t.any(&is_list));
             let one = |n: &String| n.starts_with(|c: char| c.is_uppercase());
-            if list || free.iter().any(one) || all.iter().any(|t| t.any(&|t| matches!(t, T::Range(..) | T::All) || matches!(t, T::Two(o, ..) if o.contains('\\')) || letter(t) == Some("end"))) {
+            if !free.is_empty() && (list || free.iter().any(one) || all.iter().any(|t| t.any(&|t| matches!(t, T::Range(..) | T::All) || matches!(t, T::Two(o, ..) if o.contains('\\')) || letter(t) == Some("end")))) {
                 let give = free.iter().take(2).enumerate().map(|(k, n)| format!("{n} = {}", if all.iter().any(|t| t.any(&|t| matches!(t, T::Two(o, _, b) if o == "\\" && letter(b) == Some(n)))) { "[3; 5]" } else if one(n) { ["[2 1; 1 3]", "[1 0; 2 1]"][k] } else { ["[4 7 9]", "[1 2 3]"][k] })).collect::<Vec<_>>().join("; ");
                 let form = format!("{give}; {t}");
                 return Some(Notation::Stop(format!("This is the notation of MATLAB, and {} {} no value here. Give the values in the same question, as in \"{form}\".", counted(&free), if free.len() == 1 { "has" } else { "have" }), Some(form)));
@@ -658,9 +670,13 @@ fn valued(lines: &[Line]) -> Option<Notation> {
     let pair = |t: &T| if let T::Chain(c, o) = t { if let ([a, b], [eq]) = (&c[..], &o[..]) { if eq == "=" { return Some((letter(a)?.to_string(), b.clone())) } } None } else { None };
     let (y, f) = pair(v.first()?)?;
     let given: Vec<(String, T)> = v[1..].iter().map(pair).collect::<Option<_>>()?;
-    if y != "y" || given.is_empty() || !given.iter().all(|(n, t)| n != "x" && n != "y" && number(t).is_some() && f.any(&|t| letter(t) == Some(n))) || !f.any(&|t| letter(t) == Some("x")) { return None }
-    let mut w = Work { names: given.iter().map(|(n, t)| (n.clone(), Val::Is(t.clone()))).collect(), foreign: false, notes: vec![], holes: vec![] };
-    let e = w.settle(&f).and_then(|t| w.expr(&t)).ok()?;
+    if y != "y" || given.is_empty() || !given.iter().all(|(n, t)| n != "x" && n != "y" && number(t).is_some()) { return None }
+    let whole = words::math(&f.text())?;
+    let has = |n: &str| whole.variables().iter().any(|v| v.is_sym(n));
+    if !has("x") || !given.iter().all(|(n, _)| has(n)) { return None }
+    let mut w = Work { names: vec![], foreign: false, notes: vec![], holes: vec![] };
+    let mut e = whole.clone();
+    for (n, t) in &given { e = e.subst_raw(&Expr::sym(n), &w.expr(t).ok()?) }
     let notes = vec![format!("With {}", given.iter().map(|(n, t)| format!("{n} = {}", t.text())).collect::<Vec<_>>().join(", "))];
     Some(Notation::To(Said { text: format!("y = {e}"), notes, ..Said::default() }.by("notation", "values")))
 }
@@ -674,6 +690,8 @@ fn strange(t: &T) -> Option<Notation> {
         T::Two(o, a, b) if matches!(o.as_str(), "\\" | ".\\") => no(format!("In MATLAB \\ solves the equations {} x = {}. In Quod that is LinearSolve, as in \"LinearSolve[{{{{2, 1}}, {{1, 3}}}}, {{3, 5}}]\".", a.text(), b.text()), Some("LinearSolve[{{2, 1}, {1, 3}}, {3, 5}]".into())),
         T::Two(o, a, b) if matches!(o.as_str(), "&" | "|") && letter(a).is_some() && letter(b).is_some() => { let q = format!("truth table of {} {} {}", a.text(), if o == "&" { "and" } else { "or" }, b.text()); no(format!("The sign {o} joins two statements in programs. What works is \"{q}\"."), Some(q)) }
         T::Two(o, a, b) if (o == "+" || o == "*") && [a, b].iter().any(|t| matches!(***t, T::Text(_)) || matches!(&***t, T::Rows(r, _) if r.iter().flatten().any(|x| matches!(x, T::Text(_))))) => { let q = match (&**a, &**b) { (T::Text(a), T::Text(b)) => Some(format!("StringJoin[\"{a}\", \"{b}\"]")), (T::Rows(r, _), T::Text(b)) if r.len() == 1 => Some(format!("Map[StringJoin[#, \"{b}\"] &, {}]", T::Rows(r.clone(), false).text())), _ => None }; no(match &q { Some(q) => format!("Texts are not added here. What works is {q}."), None => "Texts are not added or multiplied here.".into() }, q) }
+        // {"a": 1, "b": 2}
+        T::Braces(v) | T::Group(v) if !v.is_empty() && v.iter().all(|t| matches!(t, T::Range(r, _) if r.len() == 2 && matches!(r[0], T::Text(_)))) => { let q = format!("<|{}|>", v.iter().map(|t| if let T::Range(r, _) = t { format!("{} -> {}", r[0].text(), r[1].text()) } else { String::new() }).collect::<Vec<_>>().join(", ")); no(format!("A list with names is written with arrows here, as in {q}."), Some(q)) }
         T::Where(_, v) if v.iter().any(relation) => no("The braces behind a formula are its range in Desmos. They are understood with one letter between two numbers, as in \"y = 2x + 1 {0 < x < 3}\".".into(), Some("y = 2x + 1 {0 < x < 3}".into())),
         T::Call(n, a) if a.len() > 1 && a.iter().any(|t| matches!(t, T::Range(..))) => no(format!("A range with a colon was not understood in the brackets of {n}."), None),
         _ => None,
@@ -728,6 +746,8 @@ fn drawing(lines: &[Line]) -> Option<Notation> {
         T::Chain(a, o) => match a.split_last() { Some((T::Where(f, v), a)) => { let c = T::Chain([a, &[(**f).clone()]].concat(), o.clone()); return region(&mut w, &c, v) } _ => return None },
         _ => return None,
     };
+    // y = ax^2 + bx + c {a = 1, b = 2, c = 3}: the letters get their values
+    if let (Line::Set(n, _), true) = (l, v.iter().all(|t| matches!(t, T::Chain(c, o) if o.len() == 1 && o[0] == "=" && number(&c[1]).is_some()))) { return valued(&[Line::Value([vec![T::Chain(vec![T::Name(n.clone()), f.clone()], vec!["=".into()])], v.clone()].concat())]) }
     let typed = T::Where(f.clone().into(), v.clone()).text();
     // flatten {1, {2, 3}}
     if !v.iter().any(relation) && letter(f).is_some_and(|f| f.chars().count() > 1) { return None }

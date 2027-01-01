@@ -131,7 +131,7 @@ round(2.5)	-
 bitand(12,10)	-
 log(10)	-
 log10(1000)	-
-atan2(1,-1)	-
+atan2(1,-1)	= ArcTan[-1, 1]
 sind(30)	-
 5/0	-
 0/0	-
@@ -306,7 +306,7 @@ gamma(5)	-
 besselj(0,1)	-
 factorial(5)	-
 nchoosek(5,2)	-
-primes(20)	-
+primes(20)	= primes up to 20
 gcd(12,18)	-
 cross([1 0 0],[0 1 0])	= matlab code\ncross([1 0 0],[0 1 0])
 dot([1 2 3],[4 5 6])	= {1, 2, 3} . {4, 5, 6}
@@ -317,7 +317,7 @@ numel([1 2;3 4])	= matlab code\nnumel([1 2;3 4])
 any([0 0 1])	= matlab code\nany([0 0 1])
 x != 3	-
 [1 2 3] == [1 5 3]	-
-[1 2 3](2)	= matlab code\n[1 2 3](2)
+[1 2 3](2)	! {1, 2, 3}[[2]]
 1:3 + 1	= Range[1, 3 + 1]
 sum(1:100)	= Total[Range[1, 100]]
 prod(1:5)	= Apply[Times, Range[1, 5]]
@@ -1175,3 +1175,90 @@ sd(c(2,4,9))	= sample standard deviation of 2, 4, 9
 ROUND(3.14159,2)	= Sign[314159/100000]*Floor[10^2*Abs[314159/100000] + 1/2]/10^2
 Round(2.567, 1)	= Sign[2567/1000]*Floor[10^1*Abs[2567/1000] + 1/2]/10^1
 1.5 + ROUND(3.14159;2)	= 3/2 + Sign[314159/100000]*Floor[10^2*Abs[314159/100000] + 1/2]/10^2
+x = linspace(0, 2*pi, 5); y = sin(x)	-
+interp1([1 2 3],[4 5 6],2.5)	= matlab code\ninterp1([1 2 3],[4 5 6],2.5)
+A=[1,2;3,4]; B=[5,6;7,8]; A*B	= {{1, 2}, {3, 4}} . {{5, 6}, {7, 8}}
+A=[1,2;3,4]; B=[5,6;7,8]; A.*B	= matlab code\nA=[1,2;3,4]; B=[5,6;7,8]; A.*B
+A=[1,2;3,4]; A'	= Transpose[{{1, 2}, {3, 4}}]
+numel([1 2 3; 4 5 6])	= matlab code\nnumel([1 2 3; 4 5 6])
+size([1 2 3; 4 5 6])	= matlab code\nsize([1 2 3; 4 5 6])
+-7 mod 3	-
+floor(-2.5)	-
+sign(-3)	-
+atan2(1,1)	= ArcTan[1, 1]
+ln(e^2)	-
+sum(sum([1 2;3 4]))	= matlab code\nsum(sum([1 2;3 4]))
+prod([1 2 3 4])	= Apply[Times, {1, 2, 3, 4}]
+factor(12)	-
+isprime(7)	= PrimeQ[7]
+lcm(4,6)	-
+all([1 1 0])	= matlab code\nall([1 1 0])
+[1 2 3](end)	= matlab code\n[1 2 3](end)
+x = 1:5; x(end)	= matlab code\nx = 1:5; x(end)
+x = 1:5; x(2:3)	= matlab code\nx = 1:5; x(2:3)
+x = [1,2,3,4,5]; x[1:3]	! {1, 2, 3, 4, 5}[[2 ;; 3]]
+x = [1,2,3]; x[-1]	= 3
+x = [1,2,3]; x.append(4)	-
+len([1,2,3])	= Length[{1, 2, 3}]
+sorted([3,1,2])	= Sort[{3, 1, 2}]
+max([3,1,2])	= Max[{3, 1, 2}]
+{"a": 1, "b": 2}	! <|"a" -> 1, "b" -> 2|>
+d = {"a": 1}; d["a"]	! <|"a" -> 1|>
+"ab" + "cd"	! StringJoin["ab", "cd"]
+'ab' * 3	! 
+[1,2] + [3]	! 
+(1,2,3)	-
+(1+2j)*(3-4j)	-
+abs(3+4j)	-
+complex(1,2)	-
+1j**2	-
+3+4i	-
+x^2+y^2=1 {y>0}	= ContourPlot[x^2 + y^2 == 1, {x, -10, 10}, {y, -10, 10}, RegionFunction -> Function[{x, y}, y > 0]]
+y<2x+1 {x>0}	= RegionPlot[y < 2*x + 1 && x > 0, {x, -10, 10}, {y, -10, 10}]
+f(x)=sin(x){0<x<pi}	= Plot[Sin[x], {x, 0, Pi}]
+y=|x|	-
+|x-2|<3	-
+(x-1)^2+(y-2)^2=9	-
+x=y^2	-
+y=mx+b	-
+y=ax^2+bx+c {a=1,b=2,c=3}	= y = x^2 + 2*x + 3
+y-3=2(x-1)	-
+P=(2,3)	= scatter plot of (2, 3)
+P(2,3)	-
+A(1,2), B(3,4)	-
+A(1,2), B(3,4): distance	-
+a=(1,2), b=(3,4), a.b	-
+a=(1,2,3); b=(4,5,6); cross(a,b)	= cross product of (1, 2, 3) and (4, 5, 6)
+u=<1,2>, v=<3,4>, u.v	-
+||(3,4)||	-
+norm((3,4))	-
+dot((1,2),(3,4))	= dot product of (1, 2) and (3, 4)
+f'(x) for f(x)=x^3	-
+d/dx(x^3)	-
+d/dx x^3 at x=2	-
+∫x^2 dx	-
+∫_0^1 x^2 dx	-
+Σ_{k=1}^{5} k	= \sum_{k=1}^{5} k
+sum_(k=1)^5 k	= \sum_{k=1}^{5} k
+prod_(k=1)^5 k	= \prod_{k=1}^{5} k
+lim_(x->0) sin(x)/x	-
+x -> x^2	= f(x) = x^2
+f: x -> x^2	= f(x) = x^2
+\(x^2\)	-
+$x^2+1$	-
+x\cdot y	-
+3\times 4	-
+10\div 4	-
+5 \pm 2	-
+1/2x	-
+6/2(1+2)	-
+-3^2	-
+10e3	-
+0x1F	-
+0b101	-
+1_000_000 * 2	= 1000000 * 2
+∑_{i=1}^n i^2	= \sum_{i=1}^{n} i^2
+prod_(k=1)^5 k^2	= \prod_{k=1}^{5} k^2
+cross((1,2,3),(4,5,6))	= cross product of (1, 2, 3) and (4, 5, 6)
+A\beta	-
+x = [1 2 3]; cdot = [3; 5]; x\cdot	-
