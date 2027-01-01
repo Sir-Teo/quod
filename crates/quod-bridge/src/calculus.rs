@@ -69,7 +69,7 @@ fn slope(cx: &Cx, h: Sym, a: &[Expr], k: usize) -> Option<Expr> {
 }
 /// Has the engine no formula for the derivative of `h`? It has them for elementary functions and for Erf.
 fn no_old_slope(h: Sym) -> bool {
-    !quod_engine::names::known(h.name()) || h.name() == "Gamma"
+    !quod_engine::names::known(h.name()) || matches!(h.name(), "Gamma" | "Factorial" | "Binomial")
 }
 fn derive(cx: &mut Cx, a: &[Expr]) -> F {
     let body = match a.get(1).map(|s| range(s).map_or(s, |r| r.0)).filter(|x| x.as_sym().is_some()) {
