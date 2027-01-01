@@ -4,7 +4,8 @@
   teeth.py            all of it; ends with 1 if something is wrong
 The first part puts invented answers of Quod against known truths: the right one has to agree and
 each wrong one has to be found. The second part asks every judge that is installed something known,
-something impossible, and something that never ends, and then whether it still works.
+something impossible, and something that never ends, and then whether it still works. The third
+writes every function of names.py for every judge and compares its value with that of mpmath.
 """
 import os, sys
 
@@ -13,6 +14,7 @@ from frame import *  # noqa: E402,F403
 from frame.cases import settle  # noqa: E402
 from frame.compare import KINDS  # noqa: E402
 from frame.drivers import Failed, Missing, close_all, judge  # noqa: E402
+from frame.names import CONSTANTS, FUNCTIONS, WRITE  # noqa: E402
 from frame.quod import Answer  # noqa: E402
 
 class Liar:
@@ -132,14 +134,33 @@ def judges():
         count += 1
     return bad, count, missing
 
+SPECIMENS = {'Factorial': '[5]', 'Binomial': '[7, 3]', 'GCD': '[84, 36]', 'LCM': '[4, 6]', 'Mod': '[17, 5]', 'Max': '[2, 3]', 'Min': '[2, 3]', 'Sign': '[-3]', 'Floor': '[7/2]', 'Ceiling': '[7/2]', 'ArcCosh': '[3/2]',
+             'Re': '[2 + 3*I]', 'Im': '[2 + 3*I]', 'Arg': '[1 + 2*I]', 'Conjugate': '[1 + 2*I]', 'Abs': '[3 + 4*I]', 'PolyLog': '[2, 1/3]', 'PolyGamma': '[1, 5/2]', 'Zeta': '[3]', 'HarmonicNumber': '[4]', 'LegendreP': '[3, 2/5]',
+             'Beta': '[3/2, 5/2]', 'BesselJ': '[1, 3/2]', 'BesselY': '[1, 3/2]', 'BesselI': '[1, 3/2]', 'BesselK': '[1, 3/2]', 'HermiteH': '[3, 2/5]', 'LaguerreL': '[3, 2/5]', 'ChebyshevT': '[3, 2/5]', 'ChebyshevU': '[3, 2/5]', 'LogIntegral': '[3]'}
+
+def languages():
+    bad, count = [], 0
+    for first in (row.split()[0] for table in (FUNCTIONS, CONSTANTS) for row in table.strip().splitlines()):
+        f = first + SPECIMENS.get(first, '[2/5]') if first in FUNCTIONS.split() else first
+        for make, d, wrap in ((gp, 'gp', '{}'), (maxima, 'maxima', 'float({})'), (sympy, 'sympy', '{}'), (octave, 'octave', '{}'), (R, 'r', '{}'), (python, 'python', '{}')):
+            if first == 'Infinity' or first not in WRITE[d]:
+                continue
+            r = settle(Case('invented', make(wrap.format(to(f, d)))), Liar({'GCD[84, 36]': '12', 'LCM[4, 6]': '12'}.get(f, f)))
+            count += r.verdict != 'skipped'
+            if r.verdict not in ('agree', 'skipped'):
+                bad.append(f'{make.__name__}: {to(f, d)} for {f}: {r.verdict} {r.judges} {r.why}'[:300])
+    return bad, count
+
 def main():
     bad, n = comparisons()
     more, m = verdicts()
     worse, k, missing = judges()
+    last, w = languages()
+    worse += last
     close_all()
     for b in bad + more + worse:
         print('FAULT', b)
-    print(f'{n} comparisons, {m} verdicts, {k} questions to judges: {len(bad + more + worse)} faults')
+    print(f'{n} comparisons, {m} verdicts, {k} questions to judges, {w} functions written for them: {len(bad + more + worse)} faults')
     if missing:
         print('not installed: ' + ', '.join(missing))
     sys.exit(1 if bad + more + worse else 0)

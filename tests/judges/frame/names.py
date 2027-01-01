@@ -2,6 +2,7 @@
 
 The first column is Quod's own name, which the frame uses inside. "-" means: not there, so
 writing it raises an error. A text with {0} is a template for writing and is not read back.
+Maxima's share packages (orthogonal polynomials, lcm) are a separate package of Ubuntu and not used.
 """
 
 DIALECTS = ('quod', 'gp', 'maxima', 'sympy', 'octave', 'r', 'python', 'gap')
@@ -45,7 +46,7 @@ Gamma         gamma          gamma             gamma          gamma         gamm
 Erf           (1-erfc({0}))  erf               erf            erf           -             scipy.special.erf
 Erfc          erfc           erfc              erfc           erfc          -             scipy.special.erfc
 Erfi          -              erfi              erfi           erfi          -             scipy.special.erfi
-Beta          -              beta              beta           beta          beta          scipy.special.beta
+Beta          -              beta              (gamma({0})*gamma({1})/gamma({0}+{1}))  beta          beta          scipy.special.beta
 Zeta          zeta           zeta              zeta           -             -             scipy.special.zeta
 PolyLog       polylog        -                 polylog        -             -             -
 PolyGamma     -              -                 polygamma      -             -             scipy.special.polygamma
@@ -65,15 +66,15 @@ FresnelC      -              fresnel_c         fresnelc       -             -   
 EllipticK     -              elliptic_kc       elliptic_k     -             -             scipy.special.ellipk
 EllipticE     -              elliptic_ec       elliptic_e     -             -             scipy.special.ellipe
 HarmonicNumber -             -                 harmonic       -             -             -
-HeavisideTheta -             unit_step         Heaviside      -             -             -
-LegendreP     pollegendre    legendre_p        legendre       -             -             scipy.special.eval_legendre
-HermiteH      polhermite     hermite           hermite        -             -             scipy.special.eval_hermite
-LaguerreL     -              laguerre          laguerre       -             -             scipy.special.eval_laguerre
-ChebyshevT    -              chebyshev_t       chebyshevt     -             -             scipy.special.eval_chebyt
-ChebyshevU    -              chebyshev_u       chebyshevu     -             -             scipy.special.eval_chebyu
+HeavisideTheta -             -                 Heaviside      -             -             -
+LegendreP     pollegendre    -                 legendre       -             -             scipy.special.eval_legendre
+HermiteH      polhermite     -                 hermite        -             -             scipy.special.eval_hermite
+LaguerreL     -              -                 laguerre       -             -             scipy.special.eval_laguerre
+ChebyshevT    -              -                 chebyshevt     -             -             scipy.special.eval_chebyt
+ChebyshevU    -              -                 chebyshevu     -             -             scipy.special.eval_chebyu
 Mod           ({0})%({1})    mod               Mod            mod           ({0})%%({1})  np.mod
 GCD           gcd            gcd               gcd            gcd           -             np.gcd
-LCM           lcm            lcm               lcm            lcm           -             np.lcm
+LCM           lcm            -                 lcm            lcm           -             np.lcm
 '''
 
 CONSTANTS = '''
@@ -90,7 +91,7 @@ GoldenRatio   -              %phi              GoldenRatio    -             -   
 ALSO = {
     'gp': {'besselj': 'BesselJ'},
     'maxima': {'infinity': 'ComplexInfinity', 'und': 'Indeterminate', 'ind': 'Indeterminate', 'gamma_incomplete': 'Gamma', 'li': 'PolyLog'},
-    'sympy': {'zoo': 'ComplexInfinity', 'nan': 'Indeterminate', 'uppergamma': 'Gamma', 'ln': 'Log', 'binomial': 'Binomial', 'exp_polar': 'Exp'},
+    'sympy': {'zoo': 'ComplexInfinity', 'nan': 'Indeterminate', 'uppergamma': 'Gamma', 'beta': 'Beta', 'ln': 'Log', 'binomial': 'Binomial', 'exp_polar': 'Exp'},
     'octave': {'NaN': 'Indeterminate', 'NA': 'Indeterminate', 'I': 'I', 'Pi': 'Pi'},
     'r': {'NaN': 'Indeterminate', 'NA': 'Indeterminate', 'I': 'I', 'Pi': 'Pi'},
     'python': {'NaN': 'Indeterminate', 'I': 'I', 'Pi': 'Pi', 'Infinity': 'Infinity'},
