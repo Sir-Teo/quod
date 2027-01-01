@@ -636,8 +636,7 @@ fn one_limit(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr) -> F {
             cx.note(format!("For whole {x}: the even and the odd numbers lead to the same value."));
             return Ok(Found::Weak(ends[0].clone(), Basis::Certified));
         }
-        cx.note(format!("There is no limit: along the even numbers it goes to {}, along the odd ones to {}.", ends[0].text(60).0, ends[1].text(60).0));
-        return Ok(Found::Weak(Expr::symbol(sym::INDETERMINATE), Basis::Certified));
+        return cx.refuse(Kind::Undefined, format!("This limit does not exist: along the even numbers it goes to {}, along the odd ones to {}", ends[0].text(60).0, ends[1].text(60).0));
     }
     // What is left out is smaller than 1/u^9. If that much more changes nothing, the limit is the right one
     let mut ends = vec![];

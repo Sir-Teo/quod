@@ -114,13 +114,8 @@ pub fn more(cx: &mut Cx, a: &[Expr]) -> F {
     if v.head_name() == Some(area) {
         return Ok(Found::Nothing);
     }
-    // Solutions as curves are equations, and not rules
-    if v.args().iter().any(|s| !s.is_list()) {
-        return Ok(Found::Again(v));
-    }
-    Ok(Found::Again(if y.is_atom() {
-        Expr::list(v.args().iter().map(|s| Expr::list(s.args().iter().map(|r| match r.args_if(sym::RULE) { Some([l, f]) if *l.head() == n => rule(y, &Expr::fn2(sym::FUNCTION, x.clone(), f.clone())), _ => r.clone() }).collect())).collect())
-    } else { v }))
+    // Where no formula for y is found these are equations: what stays constant along each solution
+    Ok(Found::Again(v))
 }
 
 /// `If[x < 1, a, b]` and `Piecewise` with bounds of `x` alone, by UnitStep: the piece that holds furthest left, and at every

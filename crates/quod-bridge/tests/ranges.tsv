@@ -237,3 +237,6 @@ Limit[(a x^2+1)/(b x^2+b),x->Infinity]	a/b
 Limit[(a x^2+x)/(x+b),x->Infinity]	-
 Limit[(a x^2+x)/(x+b),x->Infinity,Assumptions->a<0]	-Infinity	a < 0
 Eigenvectors[{{a,1},{0,b}}]	{{-1/(a-b),1},{1,0}}	a - b != 0
+Limit[(-1)^n,n->Infinity]	!does not exist
+Limit[(-1)^n/n,n->Infinity]	0
+DSolve[{y'[x]==x y[x],y[0]==1},y[2],x]	{{y[2]->E^2}}
