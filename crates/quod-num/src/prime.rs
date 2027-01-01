@@ -385,6 +385,23 @@ pub fn is_prime(n: &Int) -> Option<bool> {
     }
     ring!(n, probable, big)
 }
+thread_local! {
+    static BELOW: std::cell::RefCell<Vec<u64>> = const { std::cell::RefCell::new(vec![]) };
+}
+/// The i-th prime number counting down from 2^31, beginning with 2^31 - 1: for calculations modulo many primes.
+pub fn below_2_31(i: usize) -> u64 {
+    BELOW.with(|c| {
+        let mut v = c.borrow_mut();
+        while v.len() <= i {
+            let mut q = v.last().map_or((1 << 31) - 1, |x| x - 2);
+            while !word_is_prime(q) {
+                q -= 2;
+            }
+            v.push(q);
+        }
+        v[i]
+    })
+}
 /// Miller's test with bases that leave no composite number of one word: 2, 3, 5 and 7 up to 3 215 031 751, with 11 and 13 up
 /// to 3 474 749 660 383, and the first twelve primes beyond that (Jaeschke 1993; Sorenson and Webster 2015).
 fn word_is_prime(n: u64) -> bool {
@@ -873,6 +890,7 @@ mod tests {
     }
     #[test]
     fn one_word_primes() {
+        assert_eq!([0, 1, 2].map(below_2_31), [2_147_483_647, 2_147_483_629, 2_147_483_587]);
         let mut sieve = vec![true; 200_000];
         for i in 2..450 {
             (i * i..200_000).step_by(i).for_each(|j| sieve[j] = false);

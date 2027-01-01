@@ -24,6 +24,8 @@ pub fn with_prec<T>(p: usize, f: impl FnOnce() -> T) -> T {
 fn charge(n: u64) {
     work::spend(n);
 }
+/// From so many words on an operation stops where the budget ends. What is left then is unknown.
+const LONG: u64 = 4096;
 /// Units for a product of numbers of so many words.
 fn product(a: u64, b: u64) -> u64 {
     if a * b <= 1024 { a * b } else { crate::mul::cost(a.max(b), a.min(b)) }
@@ -355,8 +357,13 @@ impl RealBall {
         s += (self.e - s) & 1;
         let t = self.m.shl(s as usize);
         let w = t.bits() as u64 / 128 + 1;
-        charge(1000 + 12 * product(w, w));
-        let q = t.root(2);
+        let q = if w > LONG {
+            let Some(q) = t.try_root(2) else { return RealBall::unknown() };
+            q
+        } else {
+            charge(1000 + 12 * product(w, w));
+            t.root(2)
+        };
         let e = (self.e - s) / 2;
         let exact = &q * &q == t;
         // |sqrt(m + d) - sqrt(m)| <= |d| / sqrt(m)
@@ -733,8 +740,13 @@ fn quotient(a: &Int, ea: i64, b: &Int, eb: i64) -> RealBall {
     }
     let s = (prec() as i64 + 4 + b.bits() as i64 - a.bits() as i64).max(0);
     let (la, lb) = ((a.bits() as u64 + s as u64) / 64 + 1, b.bits() as u64 / 64 + 1);
-    charge(200 + 2 * product(lb, la.saturating_sub(lb).max(1)));
-    let (q, r) = a.shl(s as usize).divrem(b);
+    let (q, r) = if la > LONG {
+        let Some(d) = a.shl(s as usize).try_divrem(b) else { return RealBall::unknown() };
+        d
+    } else {
+        charge(200 + 2 * product(lb, la.saturating_sub(lb).max(1)));
+        a.shl(s as usize).divrem(b)
+    };
     let e = ea - eb - s;
     if r.is_zero() {
         // Exact: undo the shift where possible so integers stay short.
@@ -797,13 +809,19 @@ impl Mul<&RealBall> for &RealBall {
             return if self.is_finite() && o.is_finite() { RealBall::zero() } else { RealBall::unknown() };
         }
         let (la, lb) = (self.m.bits() as u64 / 64 + 1, o.m.bits() as u64 / 64 + 1);
-        charge(150 + product(la, lb));
+        let m = if la.min(lb) > LONG {
+            let Some(m) = self.m.try_mul(&o.m) else { return RealBall::unknown() };
+            m
+        } else {
+            charge(150 + product(la, lb));
+            &self.m * &o.m
+        };
         let r = if self.r.is_zero() && o.r.is_zero() {
             Mag::ZERO
         } else {
             self.mid_up().mul(o.r).add(o.mid_up().mul(self.r)).add(self.r.mul(o.r))
         };
-        RealBall::new(&self.m * &o.m, self.e + o.e, r)
+        RealBall::new(m, self.e + o.e, r)
     }
 }
 impl Div<&RealBall> for &RealBall {

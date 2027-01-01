@@ -1,7 +1,6 @@
 //! Dense univariate polynomials modulo primes below 2^31, lowest degree first, trimmed.
 use crate::Poly;
 use quod_num::{prime, work, Int};
-use std::cell::RefCell;
 
 pub type P = Vec<u64>;
 
@@ -11,22 +10,9 @@ pub struct Fp {
     pub p: u64,
     inv: u64,
 }
-thread_local! {
-    static PRIMES: RefCell<Vec<u64>> = const { RefCell::new(vec![]) };
-}
 /// The i-th prime counting down from 2^31.
 pub fn big_prime(i: usize) -> Fp {
-    PRIMES.with(|c| {
-        let mut v = c.borrow_mut();
-        while v.len() <= i {
-            let mut q = v.last().map_or((1u64 << 31) - 1, |x| x - 2);
-            while !prime::is_prime(&Int::from(q)).expect("always known below 2^64") {
-                q -= 2;
-            }
-            v.push(q);
-        }
-        Fp::new(v[i])
-    })
+    Fp::new(prime::below_2_31(i))
 }
 pub fn trim(a: &mut P) {
     while a.last() == Some(&0) {
