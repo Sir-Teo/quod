@@ -224,3 +224,12 @@ A mixture is 3 parts water and 1 part syrup. How much syrup is in 2 litres?	text
 Length[NSolve[{x^2 + y^2 == 4, x^3 - y == 1}, {x, y}]]	value	6
 Length[NSolve[{x^2 + y^2 == 4, x^3 - y == 1}, {x, y}, Reals]]	value	2
 Length[NSolve[{x^2 + y^2 == 5, x*y == 2 + y}, {x, y}]]	value	4
+# --- What the page test found after the repairs of wave 12: a word in front of braces is a command, and the braces are no range of a curve
+solve {x+y=3, x-y=1}	has	x = 2, y = 1
+solve {2x+y=5; x-y=1}	has	x = 2, y = 1
+solve {x^2 > 4}	has	x < -2 or x > 2
+roots {x^2 = 4}	has	x = -2
+factor {x^2-1=0}	has	(x - 1)*(x + 1)
+plot {y = x^2, y = 2x}	plot	
+graph {y=x, y=-x}	plot	
+plot {x^2 + y^2 < 4}	plot	

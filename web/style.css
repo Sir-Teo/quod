@@ -1,24 +1,7 @@
-/* The Ask page and the credits. Colours are those of notebook.css. A page is set like an entry in a reference work:
+/* The Ask page and the credits. Colours and faces stand in cards.css. A page is set like an entry in a reference work:
    what each part is stands in the left margin, the part itself beside it, with hairlines and no boxes.
    Results are set in the book face next to the typeset mathematics; what the program says about them in the plain one. */
-:root {
-  color-scheme: light;
-  --page: #ffffff; --ink: #191919; --dim: #5f5f5f; --rule: #e7e7e7; --axis: #a8a8a8; --wash: #f4f5f5;
-  --proved: #006c10; --checked: #1b64be; --sourced: #4d6a94; --unverified: #8a5a00; --error: #b3261e;
-  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
-  --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --book: "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Bitstream Charter", Georgia, serif;
-  --code: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
-  --math: "STIX Two Math", "Latin Modern Math", "Cambria Math", "DejaVu Math TeX Gyre", FreeSerif, "Noto Sans Math", math, serif;
-  --margin: 148px; --measure: 740px; --beside: 232px;
-  --edge: color-mix(in srgb, var(--dim) 72%, var(--page)); /* where one types: 3 to 1 against the page */
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --page: #191919; --ink: #efefef; --dim: #a3a3a3; --rule: #303030; --axis: #6a6a6a; --wash: #222323;
-  --proved: #53c556; --checked: #6aabf1; --sourced: #92aed6; --unverified: #fbb315; --error: #f28b82;
-  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
-}
+:root { --margin: 148px; --measure: 740px; --beside: 232px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 /* What is reached with the keyboard does not lie below the box. While one types in it, the page stays where it is */
@@ -62,9 +45,16 @@ sup, sub { line-height: 0; font-size: .72em; }
 .keys #go:hover { background: var(--ink); color: var(--page); opacity: .85; }
 #go svg, #go .halt, #go.stop .ask { display: none; }
 #go.stop .halt { display: inline; fill: currentColor; }
-/* A keyboard on glass has no Shift and Enter: while one types, this stands below the box */
-#line { display: none; position: absolute; right: 16px; top: 100%; height: 44px; padding: 0 12px; border-radius: 8px; background: var(--page); color: var(--dim); font-size: 15px; }
-@media (hover: none) { #ask:focus-within:has(#q:not(:placeholder-shown)) #line { display: block; } #ask:focus-within:has(#q:not(:placeholder-shown)) ~ main #reading { padding-right: 90px; } }
+/* A keyboard on glass hides the signs of mathematics and has no Shift and Enter: while one types, they stand in a row above it */
+#pad { display: none; }
+@media (hover: none) {
+  #ask:focus-within #pad { position: fixed; z-index: 4; inset: auto 0 var(--keyboard, 0px); display: flex; height: 52px; border-top: 1px solid var(--rule); background: var(--page); }
+  #pad > div { flex: 1; display: flex; overflow-x: auto; scrollbar-width: none; padding-left: 6px; }
+  #pad button { flex: none; min-width: 44px; padding: 0 10px; font: 20px/51px var(--book); text-align: center; white-space: nowrap; }
+  #pad .word { font: 15px/51px var(--ui); }
+  #pad button:active { background: var(--wash); }
+  #pad #line { border-left: 1px solid var(--rule); font: 15px/51px var(--ui); color: var(--dim); padding: 0 14px; }
+}
 #ask kbd { color: var(--dim); border: 1px solid var(--rule); border-radius: 5px; font: 13px/22px var(--ui); width: 24px; text-align: center; margin-right: 4px; }
 .box:focus-within kbd, #q:not(:placeholder-shown) ~ .keys kbd { display: none; }
 /* Something is being worked out: a line runs along the lower edge of the box */
@@ -73,9 +63,8 @@ sup, sub { line-height: 0; font-size: .72em; }
 @media (prefers-reduced-motion: reduce) { .busy .box::after { width: 100%; animation: none; } .box { transition: none; } }
 
 main { display: grid; grid-template-columns: var(--margin) minmax(0, var(--measure)) minmax(0, 1fr); min-height: 62vh; align-content: start; }
-/* The foot of the page lies below the window while an answer comes in, and two lines of how it was read have their room */
+/* The foot of the page lies below the window while an answer comes in */
 main:has(#page:not([hidden])) { min-height: calc(100vh - 124px); }
-main:has(#page:not([hidden])) #reading { min-height: 62px; }
 #note, #reading { grid-column: 2; }
 #note { color: var(--dim); padding: 8px 0 0; font-size: 15px; }
 main:has(#reading:empty) :is(#note, #reading) { grid-row: 1; } /* it says how much is loaded where nothing else stands yet */
@@ -115,6 +104,8 @@ main:has(#start:not([hidden])) #reading { min-height: 38px; padding: 5px 0; }
 .menu > div.left { left: auto; right: 0; }
 .menu > div.up { top: auto; bottom: calc(100% + 4px); }
 .menu > div > * { display: block; width: 100%; padding: 8px 10px; }
+.tools .icon { display: grid; place-items: center; min-width: 32px; height: 30px; padding: 0 6px; }
+.tools .icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .save { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; border-top: 1px solid var(--rule); padding: 10px 0 10px var(--margin); font-size: 14px; color: var(--dim); }
 .save .as { margin-right: 6px; }
 
@@ -123,6 +114,8 @@ main:has(#start:not([hidden])) #reading { min-height: 38px; padding: 5px 0; }
 .result.many { grid-template-columns: repeat(auto-fill, minmax(180px, max-content)); gap: 8px 40px; }
 .result.long { font-size: 21px; line-height: 1.5; padding: 10px 0 4px; overflow-wrap: anywhere; }
 .result .small { font-size: 19px; }
+.result.many { font-size: 22px; }
+.result:not(.many) > div + div:has(math) { margin-top: 6px; }
 .result math { font-size: 1.06em; }
 .broken > math { margin: .12em 0; }
 .also { font: 18px/1.5 var(--book); color: var(--dim); margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -161,19 +154,30 @@ main:has(#start:not([hidden])) #reading { min-height: 38px; padding: 5px 0; }
 
 /* ---------- the first page ---------- */
 #start { grid-column: 2; }
-main:has(#start:not([hidden])) #earlier { grid-column: 2; grid-row: auto; padding: 22px 0 0; border-top: 1px solid var(--rule); }
-main:has(#start:not([hidden])) #earlier ul { columns: 2 220px; column-gap: 40px; }
+/* Who has been here finds the last questions in one line below the box. theme.js says so before the page is drawn, so that nothing moves */
+#earlier.again { grid-column: 2; grid-row: auto; display: flex; align-items: center; gap: 0; height: 56px; margin-bottom: 6px; padding: 0; border: 0; font-size: 15px; }
+html[data-again] main:not(:has(#page:not([hidden]))) #reading:empty { min-height: 0; padding: 0; }
+html[data-again] #earlier[hidden] { display: flex !important; grid-column: 2; height: 56px; margin-bottom: 6px; padding: 0; }
+html[data-again] #earlier[hidden] > * { visibility: hidden; }
+#earlier.again h2 { position: absolute; clip-path: inset(50%); }
+#earlier.again ul { flex: 1; display: flex; gap: 8px; margin: 0 -24px; padding: 0 24px; overflow-x: auto; scrollbar-width: none; }
+#earlier.again ul li:nth-child(n+9) { display: none; }
+#earlier.again li { flex: none; }
+#earlier.again a { display: block; max-width: 240px; padding: 7px 14px; border: 1px solid var(--rule); border-radius: 18px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); }
+#earlier.again a:hover { text-decoration: none; border-color: var(--axis); background: var(--wash); }
+#earlier.again :is(#forget, #names) { display: none; }
 h1 { font-size: 32px; font-weight: 600; line-height: 1.2; letter-spacing: -.018em; text-wrap: balance; }
 .lede { font-size: 16px; max-width: 64ch; margin-top: 4px; color: var(--dim); }
 .lede a { color: inherit; }
 .lede a:hover { color: var(--ink); }
-.pictures { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 30px -10px 30px; }
-.pictures a { display: block; height: 100%; padding: 12px 10px; border-radius: 10px; color: var(--dim); font-size: 13px; line-height: 1.35; text-decoration: none; text-wrap: balance; overflow-wrap: anywhere; }
-.pictures a:hover { color: var(--ink); background: var(--wash); }
+.pictures { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 24px 0 30px; }
+.pictures a { display: block; height: 100%; padding: 12px 12px 10px; border-radius: 12px; background: var(--wash); color: var(--dim); font-size: 13px; line-height: 1.35; text-decoration: none; text-wrap: balance; overflow-wrap: anywhere; }
+.pictures a { transition: background .12s; }
+.pictures a:hover { color: var(--ink); background: color-mix(in srgb, var(--s1) 9%, var(--wash)); }
 .pictures svg { display: block; width: 100%; max-width: 150px; height: auto; margin-bottom: 8px; fill: none; stroke: var(--s1); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
 .pictures .thin { stroke-width: 1; }
 .pictures .fill { fill: var(--s1); stroke: none; }
-.pictures .base { stroke: var(--rule); stroke-width: 1; }
+.pictures .base { stroke: var(--axis); opacity: .6; stroke-width: 1; }
 .examples { padding: 0 0 34px; }
 .examples section:not(.on) { display: none; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin-bottom: 4px; }
@@ -195,7 +199,7 @@ h1 { font-size: 32px; font-weight: 600; line-height: 1.2; letter-spacing: -.018e
 .marks li { display: grid; grid-template-columns: 22px 118px minmax(0, 1fr); align-items: baseline; font-size: 15px; color: var(--dim); }
 .marks b { font-weight: 600; color: var(--ink); }
 
-footer { margin-top: 40px; padding: 18px 24px 28px calc(24px + var(--margin)); font-size: 14px; color: var(--dim); }
+footer { margin-top: 40px; padding: 18px 24px calc(28px + env(safe-area-inset-bottom)) calc(24px + var(--margin)); font-size: 14px; color: var(--dim); }
 footer p { display: flex; flex-wrap: wrap; gap: 2px 22px; align-items: center; }
 footer a { color: inherit; }
 footer select { background: var(--page); border: 1px solid transparent; border-radius: 6px; padding: 3px 4px; }
@@ -237,6 +241,8 @@ main.reading { display: block; padding-top: 14px; padding-bottom: 60px; padding-
   #q { font-size: 18px; line-height: 26px; padding: 13px 0 13px 14px; }
   .keys { padding: 4px; gap: 0; }
   #q:not(:placeholder-shown) ~ .keys #open { display: none; }
+  /* A long question takes two lines of the screen while its answer is read, and all it needs when it is touched */
+  html:has(#page:not([hidden])) #q:not(:focus) { max-height: 78px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 60px, transparent 80px); mask-image: linear-gradient(#000 60px, transparent 80px); }
   .keys #go { min-width: 44px; padding: 0; margin-left: 2px; }
   #go svg { display: block; }
   #go span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -246,16 +252,20 @@ main.reading { display: block; padding-top: 14px; padding-bottom: 60px; padding-
   .tools { margin: 0 -8px 0 0; }
   .menu > div { left: auto; right: 0; }
   .wide:has(> .result) { margin-top: 0; }
-  .result { font-size: 26px; padding: 0; }
+  .result { font-size: 28px; padding: 0; }
+  .result.many { font-size: 20px; grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .result.long { font-size: 19px; padding: 0; }
   .trouble p { font-size: 16px; }
   .tries a { padding: 11px 16px; border-radius: 22px; }
   .save { gap: 0; padding: 12px 0 4px; }
   .save .as { flex: 1 0 100%; }
   .save button:first-of-type { margin-left: -10px; }
-  #earlier > ul li:nth-child(n+7) { display: none; }
-  .pictures { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 18px -8px 22px; }
-  .pictures a { padding: 10px 8px; }
+  #earlier:not(.again) > ul li:nth-child(n+5) { display: none; }
+  .pictures { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0 22px; }
+  .pictures a { padding: 10px 10px 9px; }
+  #earlier.again ul { margin: 0 -16px; padding: 0 16px; }
+  html[data-again] #start > .lede { display: none; } /* who comes back has read it */
+  html[data-again] .pictures { margin-top: 4px; }
   .tabs { justify-content: space-between; }
   .tabs button { padding: 12px 6px; }
   .tabs button:first-child { margin-left: -6px; }
@@ -270,9 +280,11 @@ main.reading { display: block; padding-top: 14px; padding-bottom: 60px; padding-
   .brand { line-height: 44px; }
   .top nav a { padding: 12px; }
   .keys button { width: 44px; height: 44px; }
-  .tools :is(a, button), .menu > div > *, .save button { padding: 12px 10px; }
+  .tools :is(a, button):not(.icon), .menu > div > *, .save button { padding: 12px 10px; }
   .menu summary { min-width: 44px; height: 44px; padding: 0; }
-  #earlier a { border-width: 12px 0; }
+  #earlier:not(.again) a { border-width: 12px 0; }
+  #earlier.again a { padding: 11px 16px; border-radius: 22px; }
+  .tools .icon { min-width: 44px; height: 44px; padding: 0; }
   #forget, #unname, footer a, .examples a { padding: 12px 0; }
   .tabs button { padding-top: 12px; padding-bottom: 12px; }
   footer select { min-height: 44px; }
