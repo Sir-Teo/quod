@@ -327,6 +327,9 @@ fn integral(cx: &mut Cx, a: &[Expr]) -> F {
         if let Some(v) = pieces::integral(cx, &now[0], &x, lo, hi, &given)? {
             return Ok(Found::Again(v));
         }
+        if let Some(v) = pieces::corners(cx, &now[0], &x, lo, hi)? {
+            return Ok(Found::Again(v));
+        }
     }
     if ends.is_none_or(|(p, q)| p.as_rat().is_none() || q.as_rat().is_none()) && now[0].any(&mut |t| matches!(t.head_name(), Some("Floor" | "Ceiling" | "Mod")) && t.contains(&x)) {
         if let Some(v) = pieces::floors(cx, &now[0], &x, ends)? {
@@ -609,6 +612,12 @@ fn limit(cx: &mut Cx, a: &[Expr]) -> F {
             if let Some(v) = crate::improper::limit(cx, &a[0], x, up, &mut needs)? {
                 needs.into_iter().try_for_each(|c| cx.covers(c))?;
                 return Ok(Found::Weak(v, Basis::Certified));
+            }
+        }
+        if a[0].contains(&Expr::sym("I")) {
+            if let Some(v) = crate::improper::complex_limit(cx, &a[0], x, to, &a[2..])? {
+                cx.because(Sym::new("Limit"), Grade::Checked, "Found from the limits of the real and of the imaginary part");
+                return Ok(Found::Weak(v, Basis::Sampled));
             }
         }
         if a.len() == 2 {
@@ -1315,6 +1324,8 @@ pub const FUNCTIONS: &[Function] = &[
     f("Sum", "Sum[f, {k, a, b}] adds f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL | CASES).covers().binds(bound).search(|cx, a| Ok(match add_up(cx, "Sum", a)? { Found::Weak(v, b) => Found::Weak(crate::forms::reflected(cx, v)?, b), r => r }), claims::sum).examples(&[("Sum[k,{k,1,n}]", "n (n+1)/2")]),
     f("Product", "Product[f, {k, a, b}] multiplies f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL | CASES).covers().binds(bound).search(|cx, a| add_up(cx, "Product", a), claims::never).examples(&[("Product[k,{k,1,5}]", "120")]),
     f("Solve", "Solve[equation, x] looks for exact solutions").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Solve", a), claims::solutions).examples(&[("Solve[x^2==4,x]", "{{x->-2},{x->2}}")]),
+    f("MoreDigits", "MoreDigits[Solve[equation, x], n] is what Solve, NSolve, Roots or Eigenvalues finds, and decimals in it get n digits. N[Solve[...], n] asks for it").args(2, 2).attrs(HOLD_FIRST | CASES).binds(|a| vec![a[0].clone()]).search(crate::numbers::more_digits, claims::never)
+        .examples(&[("ToString[MoreDigits[Solve[x^3-x-1==0,x,Reals],20]]", "\"{{x -> 1.3247179572447460260}}\"")]),
     f("Roots", "the solutions of an equation").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Roots", a), claims::solutions).examples(&[("Roots[x^2==4,x]", "{{x->-2},{x->2}}")]),
     f("NSolve", "NSolve[equation, x] looks for solutions as decimals").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "NSolve", a), claims::solutions),
     f("Reduce", "Reduce[inequality, x] describes all solutions").args(1, 3).attrs(HOLD_FIRST).binds(reduced).search(|cx, a| solve(cx, "Reduce", a), claims::never).examples(&[("Reduce[x^2<4,x]", "-2<x<2")]),

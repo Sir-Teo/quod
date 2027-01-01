@@ -49,3 +49,42 @@ Solve[{2x==1,x>3},x]	There are no solutions	proved
 # Decimals in a system, and a condition that nothing needs
 Solve[{0.5x+0.25y==1,x-y==0.5},{x,y}]	{{x -> 1.5, y -> 1.}}	unverified
 Solve[{a x+y==1,x+a y==1},{x,y}]	{{x -> 1/(a + 1), y -> 1/(a + 1)}}	proved	a != 1; a != -1
+
+# Waves along the imaginary axis keep their size, and only a real part makes them fade
+Limit[Exp[-I x], x -> Infinity]	The limit does not exist	unverified	
+Limit[5 + Exp[-I x], x -> Infinity]	The limit does not exist	unverified	
+Limit[x Exp[-I x], x -> Infinity]	The limit does not exist	unverified	
+Limit[Exp[5 I x] + 2, x -> Infinity]	The limit does not exist	unverified	
+Limit[Exp[-(1 + I) x], x -> Infinity]	0	certified	
+Limit[Exp[I x]/x, x -> Infinity]	0	certified	
+Limit[(3+4I)^(-x), x -> Infinity]	0	checked	
+Limit[Sqrt[x^2 + I x] - x, x -> Infinity]	I/2	checked	
+# As many digits as were asked for, also where a search began with machine numbers
+N[Solve[x^3-x-1==0,x,Reals],30]	{{x -> 1.32471795724474602596090885448}}	checked	
+N[Eigenvalues[{{1,2,3},{4,5,6},{7,8,10}}],25]	{16.70749331612474833940373, 0.1982468633970101279013650, -0.9057401795217584673050961}	checked	
+N[Binomial[1/2,1/3],30]	1.06976119171898978251144364882	certified	
+N[Gamma[0,77/10],20]	0.000052632613115921788668	certified	
+N[Gamma[1/3,77/10],20]	0.00010772647315452667588	certified	
+N[InverseErf[1-10^-12],20]	5.0420297456390593742	certified	
+# A function that stays as it is has no grade
+N[Khinchin,20]	Khinchin	none	
+# No digit beyond the bounds
+NIntegrate[Floor[x], {x, 0, 10}]	45.	certified	
+NIntegrate[5 x,{x,0,Sqrt[18]}]	45.	certified	
+FindMinimum[x^2-3x+Exp[x],{x,1}]	{0.38205474017255, {x -> 0.594204958508772}}	certified	
+# Corners, where both rules of a quadrature may be wrong by the same
+Integrate[Abs[x^2-2],{x,-3,4}]	3 + 4*Sqrt[2] + 4*(10 + Sqrt[2])/3	certified	
+Integrate[Abs[x^2-2] Exp[x],{x,0,2}]	-2*Sqrt[2]*(Sqrt[2] - 2)*E^Sqrt[2]	certified	
+Integrate[x Abs[x^2-2]+Abs[x^3-1],{x,0,2}]	11/2	certified	
+Integrate[Abs[x^3-x-1],{x,-2,3}]	19.61451576899	checked	
+# Waves written out beside the sum count by their order
+FourierSeries[x^2+Sin[3x],x,1]	Pi^2/3 - 4*Cos[x]	checked	
+FourierSeries[Sin[3x],x,1]	0	checked	
+FourierSeries[Sin[x]^3,x,2]	3*Sin[x]/4	checked	
+FourierSeries[Cos[2x],x,1]	0	checked	
+# Values far out
+Erfc[Infinity]	0	exact	
+SinIntegral[-Infinity]	-Pi/2	exact	
+FresnelS[Infinity]	1/2	exact	
+N[CDF[LogNormalDistribution[0,1],0],20]	0	certified	
+UnitConvert[Quantity[30,"PoundsPerSquareInch"],"Bars"]	Quantity[26689329691563/12903200000000, "bar"]	exact	

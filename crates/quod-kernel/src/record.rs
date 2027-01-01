@@ -365,6 +365,26 @@ impl Kernel {
         });
         same || !v.is_atom() && q == v || q.head_sym() == Some(sym::SQRT) && half(v)
             || v.any(&mut |t| t.head_sym().is_some_and(|s| self.reg.searches(s)))
+            || self.undecimal(q, v)
+    }
+    /// Is there a function of numbers left where a decimal should be, as in `Binomial[0.5, 0.25]`, or what `N` was asked
+    /// about, such as the name of a number that is not known here? Then no digit was worked out, and none is certain.
+    fn undecimal(&self, q: &Expr, v: &Expr) -> bool {
+        let decimals = q.head_sym() == Some(sym::N);
+        if !decimals && v.flags() & flag::INEXACT == 0 {
+            return false;
+        }
+        if decimals && v.as_sym().is_some_and(|s| !quod_expr::is_constant_sym(s)) && q.args().first() == Some(v) {
+            return true;
+        }
+        let mut left = false;
+        v.visit(&mut |t| {
+            let Some(s) = t.head_sym() else { return !left };
+            left |= !matches!(s, sym::PLUS | sym::TIMES | sym::POWER) && t.len() > 0 && (decimals || t.args().iter().any(|a| a.flags() & flag::INEXACT != 0))
+                && self.reg.get(s).is_some_and(|f| f.attrs & attr::NUMERIC != 0) && t.args().iter().all(crate::arithmetic::digits::nameless);
+            !left && !matches!(s, sym::HOLD | sym::HOLD_FORM | sym::HOLD_COMPLETE | sym::FUNCTION)
+        });
+        left
     }
     /// Collect the lines of explanations from now on, or stop doing so.
     pub fn explain(&mut self, on: bool) {

@@ -765,6 +765,9 @@ impl Kernel {
             } else if let Some((v, p)) = self.quick(x) {
                 self.push_val(v, p);
                 continue;
+            } else if i == 0 && e.len() == 2 && at & attr::HOLD_REST == 0 && e.head().as_sym() == Some(sym::N) && x.head_name().is_some_and(|h| matches!(h, "Solve" | "NSolve" | "Roots" | "Eigenvalues")) && self.reg.get(Sym::new("MoreDigits")).is_some() {
+                // What a search finds only as machine numbers is looked for again with the digits that are asked for.
+                Expr::call("MoreDigits", vec![x.clone(), e.args()[1].clone()])
             } else {
                 x.clone()
             };

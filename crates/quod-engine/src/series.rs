@@ -417,7 +417,7 @@ fn sign_inf(e: &Expr, x: &Expr, dp: u32) -> Option<i32> {
         return a.iter().try_fold(1, |s, t| Some(s * sign_inf(t, x, dp)?));
     }
     if let Some([b, _]) = e.args_of("Power") {
-        if b.is_sym("E") || sign_inf(b, x, dp + 1)? == 1 {
+        if (b.is_sym("E") || sign_inf(b, x, dp + 1)? == 1) && !e.contains(&s("I")) {
             return Some(1);
         }
     }
@@ -516,6 +516,11 @@ fn lead_by(e: &Expr, x: &Expr, dp: u32, apart: &mut bool) -> Option<(Expr, Rat)>
     None
 }
 fn lim_inf(e: &Expr, x: &Expr, dp: u32) -> Option<Expr> {
+    // Infinity here is the one of the real line. I x has a limit in another direction, and E^(I x) none.
+    let v = lim_real(e, x, dp)?;
+    if is_infinite(&v) && e.contains(&s("I")) { None } else { Some(v) }
+}
+fn lim_real(e: &Expr, x: &Expr, dp: u32) -> Option<Expr> {
     if !e.contains(x) {
         return Some(e.clone());
     }
@@ -810,6 +815,8 @@ pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
     }));
     if undecided {
         // Growth rates settle it below
+    } else if is_infinite(&v) && e.contains(&s("I")) {
+        return None;
     } else if clean || v.is_sym("Infinity") || is_neg_infinity(&v) {
         return if open || !approached(&e, x, &v) { None } else { Some(simplify(&v)) };
     }

@@ -23,6 +23,10 @@ fn word(w: &str) -> Option<String> {
     if w.len() < 3 || !w.starts_with(|c: char| c.is_ascii_uppercase()) || !w.bytes().all(|c| c.is_ascii_alphabetic()) || UNITS.iter().any(|u| u.0.split(' ').any(|s| s == w)) {
         return None;
     }
+    // By the name a mass over an area, and everybody means the pressure.
+    if matches!(w, "PoundsPerSquareInch" | "PoundPerSquareInch" | "PoundsForcePerSquareInch" | "PoundForcePerSquareInch") {
+        return Some("psi".into());
+    }
     let (mut parts, mut from) = (vec![], 0);
     for (k, _) in w.char_indices().skip(1).filter(|(_, c)| c.is_ascii_uppercase()) {
         parts.push(w[from..k].to_lowercase());

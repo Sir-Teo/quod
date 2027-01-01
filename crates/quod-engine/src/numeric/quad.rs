@@ -414,7 +414,39 @@ fn attempt(f: &Fun, cuts: &[(f64, bool)], lo: f64, hi: f64) -> Result<Quad, Trou
     let (_, mut err, mut mass) = sum(&ps);
     let mut heap: std::collections::BinaryHeap<Worst> = ps.into_iter().map(Worst).collect();
     let mut stuck = 0.0;
-    while err > 1e-13 * mass && f.evals.get() < EVALS {
+    // Both rules may miss a corner by nearly the same, and then their difference says nothing. So the panels are halved once
+    // more when all seems well, and what that changes is an error too.
+    let corners = f.e.any(&mut |t| match t.head_name() {
+        None | Some("Plus" | "Times" | "Sin" | "Cos" | "Tan" | "Sinh" | "Cosh" | "Tanh" | "Exp" | "Log" | "ArcTan") => false,
+        Some("Power") => t.args()[1].contains(f.x) == t.args()[0].contains(f.x) || t.args()[0].contains(f.x) && t.args()[1].as_i64().is_none(),
+        _ => t.contains(f.x),
+    });
+    let mut sure: Vec<Panel> = vec![];
+    while !heap.is_empty() && f.evals.get() < EVALS {
+        if err <= 1e-13 * mass {
+            if !corners { break; }
+            let (l, r, p) = {
+                let p = heap.pop().unwrap().0;
+                let m = p.s0 + (p.s1 - p.s0) / 2.0;
+                if p.seq.is_some() || p.exact || (p.s1 - p.s0).abs() <= 1e-12 * (p.base + m).abs().max(1e-3) {
+                    sure.push(p);
+                    continue;
+                }
+                (f.panel(p.base, p.s0, m, p.seq, p.exact).map_err(no)?, f.panel(p.base, m, p.s1, p.seq, p.exact).map_err(no)?, p)
+            };
+            let moved = l.val.add(r.val).add(p.val.scale(-1.0)).abs();
+            if moved <= p.err.max(1e-15 * mass) {
+                sure.push(p);
+                continue;
+            }
+            err -= p.err;
+            for q in [l, r] {
+                let e = q.err.max(moved / 2.0);
+                err += e;
+                heap.push(Worst(Panel { err: e, ..q }));
+            }
+            continue;
+        }
         let p = heap.pop().unwrap().0;
         let m = p.s0 + (p.s1 - p.s0) / 2.0;
         let narrow = (p.s1 - p.s0).abs() <= 1e-15 * (p.base + m).abs().max((p.base.abs()).min(1.0) * 1e-3) || (p.s1 - p.s0).abs() < 1e-280;
@@ -438,7 +470,7 @@ fn attempt(f: &Fun, cuts: &[(f64, bool)], lo: f64, hi: f64) -> Result<Quad, Trou
         heap.push(Worst(l));
         heap.push(Worst(r));
     }
-    let ps: Vec<Panel> = heap.into_iter().map(|w| w.0).collect();
+    let ps: Vec<Panel> = heap.into_iter().map(|w| w.0).chain(sure).collect();
     let (mut val, mut err, mut mass) = sum(&ps);
     err += stuck;
     for (id, sh) in seqs.iter().enumerate() {
@@ -522,6 +554,8 @@ mod tests {
             ("Sqrt[x]", "-1", "1", 2.0 / 3.0, 2.0 / 3.0),
             ("E^(I x)", "0", "Pi", 0.0, 2.0),
             ("Floor[x]", "0", "3", 3.0, 0.0),
+            ("Abs[x^2-2]", "-3", "4", 23.875_805_665_989_84, 0.0),
+            ("Abs[x^3-x-1]", "-2", "3", 19.614_515_768_990_466, 0.0),
         ] {
             let q = go(f, a, b).unwrap_or_else(|e| panic!("{f}: {e:?}"));
             let off = q.val.add(c(-re, -im)).abs();
