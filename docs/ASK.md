@@ -79,8 +79,9 @@ The phrases are sorted by subject, one file each in `crates/quod-ask/src`:
 
 | File | Reads |
 |---|---|
-| `asks/frames` | situations with several quantities: bought and sold, a change in percent, growth, loans, saving, fuel, break-even, paint. Each is a file in `data/asks/` with its quantities, rules, sentences and examples; the word of the question names the quantity, every word and every number needs a place, and two readings that differ give no answer |
+| `asks/frames` | situations with several quantities: bought and sold, a change in percent, growth, loans, saving, fuel, break-even, paint, shadows. Each is a file in `data/asks/` with its quantities, rules, sentences and examples; the word of the question names the quantity, every word and every number needs a place, and two readings that differ give no answer |
 | `asks/roots` | what stands under a root: a unit (`square root of 50 m^2`), or a sum whose end was not said, which is asked back |
+| `asks/parts` | two named parts of a whole (a ratio, a mixture, so many more of the one than of the other) and an amount that is so many percent of another one: each name is compared |
 | `asks/same` | `data/asks/same.txt`: sentences that ask the same as a shorter one (`what must I add to 37 to get 100`), limits in which n counts, and a word of school before a formula in the language |
 | `claims` | somebody's own result: "is 3/4 + 1/2 = 4/6 right" |
 | `wording` | other ways to ask the same, small questions, and reasons for questions that nobody can answer |

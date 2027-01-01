@@ -335,6 +335,7 @@ fn settle(f: &mut Found, brain: &mut dyn Brain) {
     let Some(e) = f.reading.math.clone() else { return };
     shorter(f, &e, brain);
     long_hand(f, &e);
+    each_with_each(f, &e, brain);
     let Some(a) = f.answer.as_mut() else { return };
     if a.grade.is_badge() || a.lines.is_empty() {
         return;
@@ -363,6 +364,24 @@ fn settle(f: &mut Found, brain: &mut dyn Brain) {
             *f = g.as_usual("A formula on its own is simplified");
         }
     }
+}
+/// (3x - 2)(x + 4): each part of the first bracket times each of the second one, and then like ones together.
+fn each_with_each(f: &mut Found, e: &Expr, brain: &mut dyn Brain) {
+    let Some([p]) = e.args_of("Expand") else { return };
+    let (a, b) = match (p.args_of("Times"), p.args_of("Power")) { (Some([a, b]), _) => (a, b), (_, Some([a, n])) if n.is_int(2) => (a, a), _ => return };
+    let (Some(x), Some(y)) = (a.args_of("Plus"), b.args_of("Plus")) else { return };
+    let Some(all) = f.answer.as_ref().filter(|a| a.grade.is_badge()).and_then(|a| a.value.clone()) else { return };
+    if x.len() * y.len() > 12 || f.cards.iter().any(|c| c.id == "steps") { return }
+    let (mut v, mut sum) = (vec![], String::new());
+    for (s, t) in x.iter().flat_map(|s| y.iter().map(move |t| (s, t))) {
+        let Ok(r) = brain.run(&Expr::call("Times", vec![s.clone(), t.clone()])) else { return };
+        let r = r.to_string();
+        let closed = |x: &Expr| { let x = x.to_string(); if x.starts_with('-') { format!("({x})") } else { x } };
+        v.push(Step::new("Part times part", format!("{} * {} = {r}", closed(s), closed(t))));
+        sum += &match (r.strip_prefix('-'), sum.is_empty()) { (_, true) => r.clone(), (Some(r), _) => format!(" - {r}"), _ => format!(" + {r}") };
+    }
+    v.push(Step::new("Add them up, like ones together", format!("{sum} = {all}")));
+    f.cards.push(Card::new("steps", "Working", Body::Steps(v)));
 }
 /// 17 * 23 as it is done on paper
 fn long_hand(f: &mut Found, e: &Expr) {

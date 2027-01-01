@@ -164,3 +164,15 @@ fn numbers_look_as_they_were_typed() {
         assert!(line != "37.5" || a.decimal.is_none());
     }
 }
+/// Two brackets are multiplied out part by part, and the working ends at the answer.
+#[test]
+fn brackets_are_multiplied_out() {
+    deep(|| {
+        let mut brain = session();
+        for (q, lines) in [("expand (3x - 2)(x + 4)", ["3*x * x = 3*x^2", "(-2) * 4 = -8", " - 8 = 3*x^2 + 10*x - 8"]), ("expand (x + 5)^2", ["x * 5 = 5*x", "5 * 5 = 25", "= x^2 + 10*x + 25"])] {
+            let t = open(q, &cx(), &mut brain).finish(&mut brain).text();
+            for l in lines { assert!(t.contains(l), "{q}: {l}\n{t}") }
+        }
+        for q in ["expand (x + 5)^7", "expand 3(x + 4)"] { assert!(!open(q, &cx(), &mut brain).finish(&mut brain).text().contains("Part times part"), "{q}") }
+    });
+}
