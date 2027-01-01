@@ -770,7 +770,7 @@ go({list(seen)},[])"""
     yield Case(f'TopologicalSort[{U}]', python('nx.is_directed_acyclic_graph(g)', DX), 'check', 'graph, TopologicalSort', check=lambda v, j: in_order([int(t.re) for t in v], cap))
     k = r.randint(4, 6)
     full = {(a, b): r.randint(5, 60) for a in range(1, k + 1) for b in range(a + 1, k + 1)}
-    yield Case(f'FindShortestTour[Graph[{braces([[*t, c] for t, c in full.items()])}]]', python(f'min(sum(l[a][b] for a,b in zip((1,)+c,c+(1,))) for c in itertools.permutations(range(2,{k + 1})))', f'import itertools\ng=nx.Graph();g.add_weighted_edges_from({[(*t, c) for t, c in full.items()]})\nl=dict(nx.all_pairs_dijkstra_path_length(g))'), 'check', 'graph, FindShortestTour', check=lambda v, j: along([int(t.re) for t in v], full) == j.re and len({int(t.re) for t in v}) == k)
+    yield Case(f'FindShortestTour[Graph[{braces([[*t, c] for t, c in full.items()])}]]', python(f'min(sum(l[a][b] for a,b in zip((1,)+c,c+(1,))) for c in itertools.permutations(range(2,{k + 1})))', f'import itertools\ng=nx.Graph();g.add_weighted_edges_from({[(*t, c) for t, c in full.items()]})\nl=dict(nx.all_pairs_dijkstra_path_length(g))'), 'check', 'graph, FindShortestTour', check=lambda v, j: round_trip(v, full, k) == j.re)
     deg = [r.randint(0, 6) for _ in range(r.randint(3, 8))]
     yield Case(f'GraphicalSequenceQ[{braces(deg)}]', python(f'nx.is_graphical({deg})', ''), 'bool', 'graph, GraphicalSequenceQ')
 
@@ -815,6 +815,11 @@ def along(path, w):
         return sum(w.get((a, b), w.get((b, a))) for a, b in zip(path, path[1:]))
     except TypeError:
         return None
+
+def round_trip(v, w, k):
+    """The length of a round trip {length, {1, .., 1}} through k places; None if it is not what it says."""
+    way = [int(t.re) for t in v[1]]
+    return v[0].re if way[0] == way[-1] and set(way) == set(range(1, k + 1)) and along(way, w) == v[0].re else None
 
 # ---- units: how Quod says it, how GNU units says it, how Pint says it
 
@@ -1122,8 +1127,8 @@ def refused(r):
     yield Case('Skewness[NormalDistribution[0, 1]]', constant(0), 'number', 'no answer')
     yield Case('LinearModelFit[{{1, 2, 5}, {2, 1, 6}, {3, 5, 13}, {4, 2, 9}, {5, 4, 15}}, {u, w}, {u, w}]["BestFitParameters"]', R('unname(coef(lm(z~u+w)))', 'u<-1:5;w<-c(2,1,5,2,4);z<-c(5,6,13,9,15)'), 'list', 'no answer')
     yield Case('how many colours do I need for 2-4', constant(2), 'number', 'no answer', page=True)
-    yield Case('day 200 of 2027', constant('2027-07-19'), 'text', 'no answer', page=True, prepare=str_)
-    yield Case('effective rate of 13.3% compounded monthly', python('(1+Fraction(133,12000))**12-1'), 'number', 'no answer', page=True, prepare=percent)
+    yield Case('day 200 of 2027', constant('2027-07-19'), 'text', 'no answer', page=True, prepare=day)
+    yield Case('effective rate of 13.3% compounded monthly', python('(1+Fraction(133,12000))**12-1'), 'check', 'no answer', page=True, prepare=percent, check=lambda v, j: shown(v, j, F(1, 10 ** 6)))
     yield Case('TestValue[TTest[{5, 5, 5}, 5], "P"]', constant(Sym('Indeterminate')), 'number', 'no answer')
 
 PARTS = (distributions, whole, events, luck, data, pairs, tests, counting, graphs, measures, dates, money, more)
