@@ -77,7 +77,7 @@ pub const AREA: Area = Area::new("belief", "Belief and data", &[
             concat!(chance!(), " [(the|a|my)] [(true|real)] (share|rate|chance|probability|success rate|conversion rate|chance of heads|probability of heads|p) [is] {claim} (after|given|with|from|for) {seen} [(,|and|with)] [a] {prior} prior"),
         ])
         .laws(&["ShareSure[seen, claim, prior] <= 1"])
-        .examples(&[("probability that the chance of heads is above 50% after 7 of 10", "227/256"), ("ShareSure[{7, 10}, {9/20, 11/20}]", "333208258897/2560000000000"), ("how sure is it that the rate is below 10% given 0 of 30", "0.961847957552305"), ("ShareSure[{60, 100}, {1/2, 1}]", "0.976977966535329")]),
+        .examples(&[("probability that the chance of heads is above 50% after 7 of 10", "227/256"), ("ShareSure[{7, 10}, {9/20, 11/20}]", "333208258897/2560000000000"), ("how sure is it that the rate is below 10% given 0 of 30", "0.961847957552305"), ("ShareSure[{60, 100}, {1/2, 1}]", "0.976977966535329"), ("10^52 ShareSure[{0, 72}, {4/5, 1}]", "9.44473296573929")]),
     Entry::run("BiasedCoin[seen: SeenTries, prior: SharePrior = {1, 1}] -> Findings", "how sure it is that a coin leans the way the data do, with the comparison against a fair one", Machine, share::biased).cite(PAIRS)
         .cards(&[("What is known of the share", "ShareBeliefPlot[seen, prior]"), ("Fair or not?", "FairShare[seen]")])
         .ask(&[

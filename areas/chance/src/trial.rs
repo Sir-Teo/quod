@@ -59,20 +59,39 @@ fn add(v: &[Int]) -> Int {
 /// The fraction as well if it can be read, for the page shows 5/16 as 0.3125.
 pub fn exactly(cx: &mut Cx, p: &Rat) {
     let lead = if p.is_int() || p.den().bits() > 40 { String::new() } else { format!("{p} = ") };
-    told(cx, p.to_f64(), lead);
+    // Only here it is known that nothing was rounded
+    if p.is_int() { return cx.note(if p.is_zero() { "This cannot happen" } else { "This always happens" }) }
+    told(cx, tens(p), tens(&(&Rat::one() - p)), lead);
 }
+/// A machine number: what it shows as 0 or as 1 may still be something between them.
 pub fn note(cx: &mut Cx, p: f64) {
-    told(cx, p, String::new());
+    note_both(cx, p, 1.0 - p);
 }
-/// "1 in 6 or so", which says more to most people than 16.7 %.
-fn told(cx: &mut Cx, p: f64, lead: String) {
-    if !(p > 0.0 && p < 1.0) {
-        cx.note(if p == 0.0 { "This cannot happen" } else { "This always happens" });
-        return;
-    }
-    let (n, q) = (1.0 / p, 1.0 / (1.0 - p));
-    let round = |x: f64| if x < 20.0 { let t = format!("{x:.1}"); t.trim_end_matches(".0").to_string() } else { let k = 10f64.powi((x.log10().floor() as i32 - 2).max(0)); quod_area::tables::grouped(((x / k).round() * k).min(9e18) as usize) };
-    cx.note(if p <= 0.5 { say!("{pct}, about 1 in {n}", pct = lead + &percent(p), n = round(n)) } else { say!("{pct}. It fails about 1 time in {n}", pct = lead + &percent(p), n = round(q)) });
+/// The same where the chance of the opposite is known better than 1 - p.
+pub fn note_both(cx: &mut Cx, p: f64, q: f64) {
+    told(cx, p.log10(), q.log10(), String::new());
+}
+/// The logarithm to the base 10, also of fractions far below the smallest machine number.
+fn tens(p: &Rat) -> f64 {
+    let k = p.num().bits() as i64 - p.den().bits() as i64;
+    (p * &Rat::from(2).pow(-k)).to_f64().log10() + k as f64 * std::f64::consts::LOG10_2
+}
+/// The chance as it is shown: a fraction that is too long to be read as its decimal, however small it is.
+fn decimal(p: &Rat) -> Expr {
+    if p.to_f64() > 1e-290 || p.is_zero() { return Expr::real(p.to_f64()) }
+    let shift = Rat::from(10).pow(14 - tens(p).floor() as i64);
+    Expr::dec(&Rat::from((&(p * &shift) + &Rat::frac(1, 2)).floor()) / &shift, 15)
+}
+/// "1 in 6 or so", which says more to most people than 16.7 %. The chance and that of the opposite come as powers of ten.
+fn told(cx: &mut Cx, p: f64, q: f64, lead: String) {
+    if p == f64::NEG_INFINITY { return cx.note("This is so small that a machine number shows it as 0. It can still happen") }
+    if q == f64::NEG_INFINITY { return cx.note("This is so close to 1 that a machine number shows it as 1. It can still fail") }
+    let round = |x: f64| match -x {
+        e if e > 15.0 => format!("{:.1} × 10^{}", 10f64.powf(e.fract()), e.floor()),
+        e => { let x = 10f64.powf(e); if x < 20.0 { let t = format!("{x:.1}"); t.trim_end_matches(".0").to_string() } else { let k = 10f64.powi((e.floor() as i32 - 2).max(0)); quod_area::tables::grouped(((x / k).round() * k) as usize) } }
+    };
+    let part = |x: f64| if x < -290.0 { format!("{:.1} × 10^{}%", 10f64.powf(x - x.floor()), x.floor() + 2.0) } else { percent(10f64.powf(x)) };
+    cx.note(if p <= q { say!("{pct}, about 1 in {n}", pct = lead + &part(p), n = round(p)) } else { say!("{pct}. It fails about 1 time in {n}", pct = lead + &part(p), n = round(q)) });
 }
 /// `ChanceOf[Tries[5, 1/2], {3, 3}]`
 pub fn chance_of(cx: &mut Cx, a: &[Expr]) -> R {
@@ -80,8 +99,9 @@ pub fn chance_of(cx: &mut Cx, a: &[Expr]) -> R {
     let p = exact(cx, &t, &a[1])?;
     match p {
         // A fraction with hundreds of digits helps nobody
-        Ok(p) if p.den().bits() > 64 => { cx.rests_on(Basis::Machine); note(cx, p.to_f64()); cx.note("The exact fraction is too long to read, so this is its decimal"); Ok(Out::Done(Expr::real(p.to_f64()))) }
+        Ok(p) if p.den().bits() > 64 => { cx.rests_on(Basis::Machine); exactly(cx, &p); cx.note("The exact fraction is too long to read, so this is its decimal"); Ok(Out::Done(decimal(&p))) }
         Ok(p) => { exactly(cx, &p); Ok(Out::Done(Expr::rat(p))) }
+        Err(0.0) => cx.refuse(No::Unsupported, "The chance is smaller than 10^-300, too small for the numbers that are used for so many tries"),
         Err(x) => { cx.rests_on(Basis::Machine); note(cx, x); Ok(Out::Done(Expr::real(x))) }
     }
 }
