@@ -168,6 +168,12 @@ what|which power of # is|gives|equals # => Log[$1, $2]
 (what) (is) (the) distance between # and # on a|the number line => Abs[($1) - ($2)]
 = distance between -3 and 5 on the number line => Abs[(-3) - (5)]
 
+how many|much more is # than # => $1 - $2
+= how many more is 45 than 28 => 45 - 28
+by how much does # exceed # => $1 - $2
+by how much is # more|greater|larger|bigger|higher than # => $1 - $2
+= by how much does 90 exceed 64 => 90 - 64
+
 # ---------- sharing and decibels ----------
 how many decibels|db is|are (a) # times|fold (increase) (in) (the) (sound) power|intensity => decibels of $1 times the power
 how many decibels|db is|are (a) twofold|double|doubled|twice (increase) (in) (the) (sound) power|intensity => decibels of 2 times the power

@@ -85,7 +85,44 @@ fn amount(n: &str, what: &str, names: &[String; 2]) -> Option<Amount> {
     let of = names.iter().position(|x| stem(x) == stem(&rest)).unwrap_or(2);
     Some(Amount { of, n, unit })
 }
+/// "My rent is 800, which is 32% of my income. What is my income?": an amount with a name, and its share of another one with a name.
+fn share(t: &str) -> Reply {
+    let c = clauses(t);
+    let (ask, rest) = c.split_last()?;
+    if !t.contains('%') || !(1..=3).contains(&rest.len()) { return None }
+    let (mut own, mut share) = (vec![], None);
+    let mut last = String::new();
+    let plain = |t: &str| !t.is_empty() && t.split(' ').count() < 4 && !t.contains(|c: char| c.is_ascii_digit()) && !t.split(' ').any(|w| matches!(w, "of" | "more" | "less" | "than" | "and" | "not" | "each" | "every" | "per"));
+    // "My" and "the" before a name
+    let bare = |t: &str| { let n = name(t); ["my ", "our ", "his ", "her ", "their ", "your ", "a ", "an "].iter().find_map(|p| n.strip_prefix(p)).unwrap_or(&n).to_string() };
+    let percent = |t: &str| t.strip_suffix('%').and_then(Rat::parse).filter(|x| !x.is_neg() && !x.is_zero()).map(|x| &x / &Rat::from(100));
+    for c in rest {
+        // "My rent of 800 is 32% of my income" and "my rent is 800 which is 32% of my income"
+        let both = fits(c, "* is # which|that|and is # of *").into_iter().chain(fits(c, "* of # is # of *")).find(|g| plain(&bare(g[0])) && plain(&bare(g[3])) && percent(g[2]).is_some() && Rat::parse(g[1]).is_some());
+        if let Some(g) = both {
+            own.push((bare(g[0]), Rat::parse(g[1])?));
+            if share.replace((bare(g[0]), percent(g[2])?, bare(g[3]))).is_some() { return None }
+        } else if let Some(g) = fits(c, "* is # of *").into_iter().find(|g| percent(g[1]).is_some()) {
+            let from = if matches!(name(g[0]).as_str(), "which" | "that" | "this" | "it") { last.clone() } else { bare(g[0]) };
+            if !plain(&from) || !plain(&bare(g[2])) || share.replace((from, percent(g[1])?, bare(g[2]))).is_some() { return None }
+        } else {
+            let g = fits(c, "* is #").into_iter().next()?;
+            let n = Rat::parse(g[1])?;
+            last = bare(g[0]);
+            if !plain(&last) { return None }
+            own.push((last.clone(), n));
+        }
+    }
+    let ((x, p, y), [(z, n)]) = (share?, own.as_slice()) else { return None };
+    let want = fits(ask, "what|how-much|how-high|how-large is *").into_iter().next().map(|g| bare(g[0]))?;
+    let (v, how) = if *z == x && want == y { (n / &p, "/") } else if *z == y && want == x { (n * &p, "*") } else { return None };
+    if x == y { return None }
+    let show = |r: &Rat| crate::found::short(&Expr::rat(r.clone()), 10);
+    let line = show(&v);
+    Some(Ok(Found::new("Word problems", format!("{x} is {}% of {y}, and {z} is {}", show(&(&p * &Rat::from(100))), show(n))).answer(&crate::found::capital(&want), vec![line.as_str().into()], Grade::EXACT, "Every word and every number has its place in the working").value(&Expr::rat(v)).steps(vec![Step::new(crate::found::capital(&want), format!("{} {how} {} = {line}", show(n), show(&p)))])))
+}
 pub(super) fn read(t: &str) -> Reply {
+    if t.len() < 240 && t.contains(" of ") { if let Some(r) = share(t) { return Some(r) } }
     if t.len() > 240 || !t.contains(|c: char| c.is_ascii_digit()) { return None }
     let low = t.to_lowercase();
     if !["ratio", "part", "more", "fewer", "less", "mixed"].iter().any(|w| low.contains(w)) { return None }
@@ -143,6 +180,14 @@ pub(super) fn read(t: &str) -> Reply {
 mod tests {
     use super::*;
     fn say(t: &str) -> String { read(t).map_or("none".into(), |r| r.map_or_else(|_| "refused".into(), |f| f.answer.expect("an answer").lines[0].text.clone())) }
+    #[test]
+    fn a_share_with_a_name() {
+        for (q, a) in [
+            ("My rent is 800 which is 32% of my income. What is my income?", "2500"), ("My rent is 32% of my income. My income is 2500. What is my rent?", "800"), ("My rent is 800. This is 32% of my income. How high is my income?", "2500"),
+            ("My rent of 800 is 32% of my income. How much is my income?", "2500"), ("The tax is 45, which is 15% of the price. What is the price?", "300"),
+            ("My rent is 800 which is 32% of my income. What is my rent?", "none"), ("My rent is 800 which is 32% of my income. What is my tax?", "none"), ("My rent is 800. My tax is 32% of my income. What is my income?", "none"), ("My rent is 800 more than 32% of my income. What is my income?", "none"),
+        ] { assert_eq!(say(q), a, "{q}") }
+    }
     #[test]
     fn named_parts() {
         for (q, a) in [
