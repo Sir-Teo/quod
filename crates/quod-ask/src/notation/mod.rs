@@ -605,10 +605,10 @@ pub fn notation(text: &str) -> Option<Notation> {
     match out {
         Ok(q) if w.foreign && (value || declared) => { if comment { w.say("What stands behind the sign of a comment was left out") } return said(q, w.notes) }
         // x = 7 // 2
-        Ok(_) if w.foreign && array && free.is_empty() && lines.len() == 1 && !py => return program(),
+        Ok(_) if w.foreign && array && free.is_empty() && lines.len() == 1 && !py && !matches!(last, Line::Set(_, T::Call(n, _)) if n == "roots") => return program(),
         // L = [1, 2, 3] says what L is, and is no equation
         Ok(q) if lines.len() == 1 && matches!(last, Line::Set(_, v) if matches!(v, T::Rows(r, _) if r.len() == 1 && !r[0].is_empty() && r[0].iter().all(|x| number(x).is_some())) || matches!(v, T::Braces(v) if !v.is_empty() && v.iter().all(|x| number(x).is_some()))) => if let Line::Set(n, _) = last { return said(q, vec![format!("{n} is this list. What is to be done with it can stand behind a semicolon, as in \"{}; mean({n})\"", t.trim_end_matches(';'))]) },
-        Ok(q) if w.foreign && lines.len() == 1 => if let Line::Set(n, _) = last { return said(format!("{n} = {q}"), w.notes) },
+        Ok(q) if w.foreign && lines.len() == 1 => if let Line::Set(n, _) = last { return said(if q.contains("Solve[") { q } else { format!("{n} = {q}") }, w.notes) },
         Err(No::Stop(..)) if array && free.is_empty() || steps => return program(),
         Err(No::Stop(why, form)) => return Some(Notation::Stop(why, form)),
         Err(No::Quiet) if array || list && value => {
