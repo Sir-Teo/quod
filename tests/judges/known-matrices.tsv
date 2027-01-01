@@ -14,4 +14,4 @@ N[Eigenvalues[{{1,2,3},{4,5,6},{7,8,10}}],25]	{16.707493316124747, 0.19824686339
 ArrayValue["strrep('aaa','aa','b')"]	"ba"	checked	"bb"	Octave; MATLAB's manual: every match counts, overlapping ones too
 ArrayValue["numel(strsplit('a,,b', ','))"]	3.	checked	2	Octave; MATLAB's manual: CollapseDelimiters is true unless asked otherwise
 ArrayValue["single(0.1) == 0.1"]	False	checked	True	Octave; arithmetic of single with double is done in single
-StableGains[K*(s+5)/(s^4+11*s^3+40*s^2+48*s)]	K > 0	checked	0 < K < 59.20	Routh: K^2 + 261 K - 18816 < 0; roots by NumPy. An unstable loop is called stable. The same cause as the phase margin
+StableGains[K*(s+5)/(s^4+11*s^3+40*s^2+48*s)]	K > 0	checked	0 < K < 58.83	Routh: K^2 + 261 K - 18816 < 0; roots by NumPy. An unstable loop is called stable. The same cause as the phase margin
