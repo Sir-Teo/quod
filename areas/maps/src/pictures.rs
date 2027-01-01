@@ -4,7 +4,7 @@ use crate::map::*;
 use crate::place::*;
 use crate::shapes::{all, country_at};
 use crate::things::{find, find_as, own_name, thing, Sort};
-use quod_area::{say, Cx, No, Say, R};
+use quod_area::{draw::num, say, Cx, No, Say, R};
 use quod_expr::Expr;
 
 const EARTH: &str = "Borders as Natural Earth has them: they show who administers a place, which is not always who has a right to it";
@@ -197,4 +197,74 @@ pub fn land_at(cx: &mut Cx, a: &[Expr]) -> R {
         Some(c) => { cx.note("By an outline that is a few kilometres rough: close to a border or a coast it can be wrong"); done(Expr::str(c.name)) }
         None => done(Expr::str("no country: the sea, or an island too small for the map here")),
     }
+}
+
+// ---------- as the language has them ----------
+/// `{GeoPath[{a, b, ...}], ...}`, or one of them alone
+fn paths(e: &Expr) -> Vec<Expr> {
+    if e.is_list() { e.args().to_vec() } else { vec![e.clone()] }
+}
+pub fn are_ways(e: &Expr) -> bool {
+    let v = paths(e);
+    !v.is_empty() && v.len() <= 20 && v.iter().all(|p| matches!(p.args_of("GeoPath"), Some([l]) if l.is_list() && (2..=40).contains(&l.len()) && (0..l.len()).all(|k| l.at(k).is_some_and(|x| is_place(&x)))))
+}
+pub fn ways(cx: &mut Cx, a: &[Expr]) -> R {
+    let (mut stops, mut lines, mut long) = (vec![], vec![], 0.0);
+    for p in paths(&a[0]) {
+        let l = &p.args()[0];
+        let v = (0..l.len()).filter_map(|k| l.at(k)).map(|e| place(cx, &e)).collect::<R<Vec<_>>>()?;
+        for w in v.windows(2) {
+            let d = between(w[0].at, w[1].at).metres;
+            if d < 1000.0 { return cx.refuse(No::Input, "Two places that follow each other are the same here, so there is no way to draw") }
+            long += d;
+            // The seam of the map is no part of a way: see `route`
+            let side = if [&w[0], &w[1]].iter().any(|p| p.at[1] <= -179.989) { -179.989 } else { 179.989 };
+            lines.push(along(w[0].at, w[1].at, 96).into_iter().map(|p| [if p[1].abs() > 179.989 { side } else { p[1] }, p[0]]).collect::<Vec<P>>());
+        }
+        stops.extend(v);
+    }
+    let all: Vec<P> = lines.iter().flatten().copied().collect();
+    let c = middle(&[&all]);
+    let far = all.iter().any(|p| between(c, [p[1], p[0]]).metres > 4.5e6);
+    let mut m = if far { Map::world() } else { Map::new(View::Around(c), &all, 1.35) };
+    let notes = around(&mut m, 0);
+    for l in &lines { m.line(l, "bad", 2.2) }
+    for p in &stops { m.town(p.at, &short(p), 4.0, "ink", true) }
+    if !far { names(&mut m) }
+    drawn(cx, notes);
+    cx.note("Each line is the shortest way over the ground. On most maps it looks bent, because the Earth is round");
+    done(m.done(say!("The shortest way from each place to the next, {d} altogether", d = km(long, false))))
+}
+pub fn are_values(e: &Expr) -> bool {
+    e.is_list() && (1..=300).contains(&e.len()) && e.args().iter().all(|r| r.args_of("Rule").is_some_and(|r| r[0].as_str().or_else(|| r[0].args_of("Entity")?.get(1)?.as_str()).is_some() && num(&r[1]).is_some()))
+}
+/// Countries in four steps from light to dark, with their numbers.
+pub fn values(cx: &mut Cx, a: &[Expr]) -> R {
+    let mut v: Vec<(usize, f64)> = vec![];
+    for r in a[0].args() {
+        let r = r.args();
+        let name = r[0].as_str().or_else(|| r[0].args_of("Entity")?.get(1)?.as_str()).unwrap_or("");
+        let code = match land(cx, name)? { Some(l) => l.code, None => return cx.refuse(No::Input, say!("{name} is not in the table of countries here", name)) };
+        let Some(k) = all().countries.iter().position(|c| c.code == code) else { return cx.refuse(No::Unsupported, say!("There is no outline of {name} here", name)) };
+        v.push((k, num(&r[1]).unwrap_or(0.0)));
+    }
+    let (lo, hi) = v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, x| (a.0.min(x.1), a.1.max(x.1)));
+    let step = (hi - lo) / 4.0;
+    let level = |x: f64| if step > 0.0 { (((x - lo) / step) as usize).min(3) } else { 3 };
+    const TINTS: [&str; 4] = ["tint1", "tint2", "tint3", "tint4"];
+    let paint = |k: usize| v.iter().find(|x| x.0 == k).map_or("ground", |x| TINTS[level(x.1)]);
+    let near: Vec<P> = v.iter().flat_map(|x| body(&all().countries[x.0]).0.into_iter().flat_map(|l| l.iter().copied())).collect();
+    let c = middle(&[&near]);
+    let far = near.iter().any(|p| between(c, [p[1], p[0]]).metres > 4.5e6);
+    let mut m = if far { Map::world() } else { Map::new(View::Around(c), &near, 1.25) };
+    let notes = m.land(&|k, _| paint(k), 0);
+    let mut order = v.clone();
+    order.sort_by(|a, b| extent(&all().countries[b.0]).total_cmp(&extent(&all().countries[a.0])));
+    for (k, _) in &order { m.country(&all().countries[*k], "ink"); }
+    drawn(cx, notes);
+    if step > 0.0 {
+        let f = quod_area::forms::figure;
+        cx.note(say!("The darker, the larger: the four steps end at {a}, {b}, {c} and {d}, and the smallest number is {lo}", a = f(lo + step), b = f(lo + 2.0 * step), c = f(lo + 3.0 * step), d = f(hi), lo = f(lo)));
+    }
+    done(m.done("A map with each country the darker, the larger its number"))
 }

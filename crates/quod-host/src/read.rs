@@ -642,10 +642,11 @@ impl Reader {
     }
     /// A call typed as the language has it, if one of the names in it belongs to an area.
     fn code(&self, raw: &str) -> Option<Reading> {
-        let e = if raw.contains('[') || raw.starts_with('$') { quod_expr::parse(raw).ok()? } else { return None };
+        // `$ImportFormats` and `Today` have no brackets; "today" in small letters is a word and no name
+        let constant = |n: &str| n.starts_with(|c: char| c.is_ascii_uppercase()) && self.table.form(n).is_some_and(|f| f.constant && matches!(f.does, Does::Means(..)) && f.area != quod_area::BASICS.name);
+        let e = if raw.contains('[') || raw.starts_with('$') || constant(raw.trim()) { quod_expr::parse(raw).ok()? } else { return None };
         let own = |e: &Expr| {
-            // `$ImportFormats` has no brackets
-            let (h, a) = (e.as_sym().map(|s| s.name()).filter(|s| s.starts_with('$')).or(e.head_name())?, e.args());
+            let (h, a) = (e.as_sym().map(|s| s.name()).filter(|s| s.starts_with('$') || constant(s)).or(e.head_name())?, e.args());
             // Numbers and formulas have these as well, and mean the area only with a domain or an option for one
             let over = |x: &Expr| x.args_of("Rule").is_some_and(|r| r[0].is_sym("Over") || r[0].is_sym("Modulus")) || x.head_name() == Some("Domain");
             if matches!(h, "Plus" | "Times" | "Power" | "Less" | "Greater" | "LessEqual" | "GreaterEqual") || quod_kernel::OVER.contains(&h) && !a.last().is_some_and(over) { return None }

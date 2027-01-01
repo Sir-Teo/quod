@@ -18,6 +18,8 @@ pub fn is_text(e: &Expr) -> bool {
 }
 /// Only what the table has, so that "iron in steel" and "2 yards" go on to others.
 pub fn read_meal(t: &str) -> Option<Expr> {
+    // "m of 3 m" has units and letters and no food
+    if !t.split(|c: char| !c.is_alphabetic()).any(|w| w.chars().count() > 2) { return None }
     matches!(meal::read(t), Ok(_) | Err(Bad::Amount(_))).then(|| Expr::str(t.trim()))
 }
 /// After the word calories any thing that may be eaten.

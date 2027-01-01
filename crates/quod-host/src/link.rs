@@ -582,6 +582,10 @@ impl quod_kernel::Shelf for Calls {
         if shown.get(k) == "FittedModel" {
             f = f.on_head(|_, h, a| Ok(if let [k] = a { Out::Eval(Expr::call("ModelValue", vec![h.clone(), k.clone()])) } else { Out::Same }));
         }
+        // and a series its value at a time
+        if shown.get(k) == "TimeSeries" {
+            f = f.on_head(|_, h, a| Ok(if let [k] = a { Out::Eval(Expr::call("SeriesAt", vec![h.clone(), k.clone()])) } else { Out::Same }));
+        }
         Some(f)
     }
     fn names(&self) -> Vec<&'static str> {

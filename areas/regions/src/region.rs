@@ -183,6 +183,7 @@ fn flat_area(cx: &mut Cx, e: &Expr) -> R<(Expr, Spots)> {
 }
 const SOLID: &str = "This is a solid. SurfaceArea has the area of its outside, and Volume what fits into it";
 pub fn area_of(cx: &mut Cx, a: &[Expr]) -> R {
+    if crate::loose::better(&a[0]) { if let Ok(v) = crate::loose::area(cx, a) { return Ok(v) } }
     let (v, s) = flat_area(cx, &a[0])?;
     rough(cx, s.rough);
     if v == Expr::from(0) && a[0].head_name() == Some("Polygon") { cx.note("All corners lie on one line, so this encloses nothing") }
@@ -228,6 +229,7 @@ pub fn normal(t: &[Vec<Rat>; 3]) -> [Rat; 3] {
     std::array::from_fn(|k| { let (i, j) = ((k + 1) % 3, (k + 2) % 3); &(&u[i] * &v[j]) - &(&u[j] * &v[i]) })
 }
 pub fn volume(cx: &mut Cx, a: &[Expr]) -> R {
+    if crate::loose::better(&a[0]) { if let Ok(v) = crate::loose::volume(cx, a) { return Ok(v) } }
     if wide(&a[0]) == 2 { return cx.refuse(No::Undefined, "This lies in a plane and has no volume. Area says how large it is") }
     match a[0].head_name() {
         Some("RegionUnion" | "RegionIntersection" | "RegionDifference") => return cx.refuse(No::Unsupported, "Volumes of solids that are put together are not worked out here yet"),
@@ -269,6 +271,7 @@ pub fn perimeter(cx: &mut Cx, a: &[Expr]) -> R {
 }
 /// Length, area or volume, whichever it has.
 pub fn measure(cx: &mut Cx, a: &[Expr]) -> R {
+    if crate::loose::better(&a[0]) { if let Ok(v) = crate::loose::measure(cx, a) { return Ok(v) } }
     if a[0].head_name() == Some("Line") {
         let b = body(cx, &a[0])?;
         let v = along(cx, &b.s, false)?;

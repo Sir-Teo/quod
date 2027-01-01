@@ -195,6 +195,9 @@ pub const AREA: Area = Area::new("tables", "Tables", &[
             ("PivotTable[Tabular[{\"a\" -> {\"x\", \"y\", \"x\"}, \"b\" -> {\"u\", \"v\", \"u\"}, \"n\" -> {3, 8, 1}}], \"sum\", \"n\", \"a\", \"b\"]", "Tabular[{\"a\" -> {\"x\", \"y\"}, \"u\" -> {4, Missing[]}, \"v\" -> {Missing[], 8}}]"),
             ("PivotTable[Tabular[{\"a\" -> {\"x\", \"y\", \"x\"}, \"b\" -> {\"u\", \"v\", \"u\"}}], \"count\", \"rows\", \"a\", \"b\"]", "Tabular[{\"a\" -> {\"x\", \"y\"}, \"u\" -> {2, 0}, \"v\" -> {0, 1}}]"),
         ]),
+    Entry::kind("FigureOfColumn", "a column with what is worked out from it: \"v\" -> Total", stat::is_figure).samples(&[("", "\"n\" -> Total"), ("", "\"n\" -> Mean")]),
+    Entry::run("PivotTable[t: SomeTable, rows: ColumnName, columns: ColumnName, figure: FigureOfColumn] -> Tabular", "the same with the figure as a rule, \"v\" -> Total", Machine, stat::pivot_of).cite(PYTHON)
+        .examples(&[("PivotTable[Tabular[{\"a\" -> {\"x\", \"y\", \"x\"}, \"b\" -> {\"u\", \"v\", \"u\"}, \"n\" -> {3, 8, 1}}], \"a\", \"b\", \"n\" -> Total]", "Tabular[{\"a\" -> {\"x\", \"y\"}, \"u\" -> {4, Missing[]}, \"v\" -> {Missing[], 8}}]")]),
     Entry::run("TabularCorrelation[t: SomeTable, a: ColumnName, b: ColumnName] -> Number", "how close two columns of numbers are to a straight line, from -1 to 1", Machine, stat::correlation).cite(PYTHON)
         .examples(&[
             ("TabularCorrelation[Tabular[{\"a\" -> {1, 2, 3}, \"b\" -> {2, 4, 6}}], \"a\", \"b\"]", "1."),

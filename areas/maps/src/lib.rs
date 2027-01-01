@@ -78,6 +78,9 @@ pub const AREA: Area = Area::new("maps", "Places and maps", &[
     Entry::run("GeoDestination[start: GeoPlace, distance: Length, direction: GeoBearing] -> GeoPosition", "where one comes out after going so far in one direction", Certified, ways::destination).cite(KARNEY).cite(NAMES)
         .ask(&["(go|travel|sail|fly|walk) {distance} {direction} from {start}", "destination {distance} {direction} from {start}", "where (do i arrive|am i) {distance} {direction} of {start}"])
         .examples(&[("GeoDestination[{-32.06, 115.74}, Quantity[20000, \"km\"], Quantity[225, \"deg\"]]", "GeoPosition[{802799/25000, -255837/4000}]"), ("500 km north-east of paris", "GeoPosition[{1298/25, 749/100}]"), ("Round[N[GeoDestination[{0, 0}, Quantity[20037.508342789, \"km\"], Quantity[90, \"deg\"]][[1, 2]]]]", "180")]),
+    Entry::kind("WayAndBearing", "metres and degrees from north over east: {111319.49, 90}", ways::is_pair).samples(&[("", "{111319.49, 90}"), ("", "{Quantity[500, \"km\"], 45}")]),
+    Entry::means("GeoDestination[start: GeoPlace, way: WayAndBearing] -> GeoPosition", "the same with the distance, in metres if it is a number, and the direction in one list", "GeoDestination[start, If[NumberQ[way[[1]]], Quantity[way[[1]], \"m\"], way[[1]]], If[NumberQ[way[[2]]], Quantity[way[[2]], \"deg\"], way[[2]]]]").cite(KARNEY)
+        .examples(&[("GeoDestination[GeoPosition[{0, 0}], {111319.49, 90}]", "GeoPosition[{0, 1}]")]),
     Entry::run("GeoMidpoint[a: GeoPlace, b: GeoPlace] -> GeoPosition", "the place halfway between two places", Certified, ways::midpoint).cite(KARNEY).cite(NAMES)
         .ask(&["(midpoint|halfway point|middle|half way point|point halfway|midway point) (between|of) {a} and {b}", "(halfway|half way|midway) between {a} and {b}", "what (lies|is|) halfway between {a} and {b}"])
         .examples(&[("GeoMidpoint[{0, 0}, {0, 90}]", "GeoPosition[{0, 45}]"), ("midpoint between london and new york", "GeoPosition[{5239/100, -1032/25}]")]),
@@ -134,6 +137,13 @@ pub const AREA: Area = Area::new("maps", "Places and maps", &[
     Entry::run("GeoMarks[places: GeoMarkList] -> Drawing", "a map with several places", Sourced, pictures::marks).cite(EARTH).cite(NAMES)
         .ask(&["(map|show|draw) (with|of|showing|) {places} on (a|the|one) map", "map (with|showing|of) {places}"])
         .examples(&[("Head[GeoMarks[{\"Paris\", \"Rome\", \"Athens\"}]]", "Drawing"), ("First[Select[GeoMarks[{\"Paris\", \"Rome\", \"Athens\"}][[1]], First[#] == \"text\" &]]", "{\"text\", {-808.53, 590.49}, \"Paris\", \"ink\", 1}")]),
+    Entry::means("GeoListPlot[places: GeoMarkList] -> Drawing", "a map with several places", "GeoMarks[places]").cite(EARTH).cite(NAMES).examples(&[("Head[GeoListPlot[{{48.2, 16.37}, {41.9, 12.5}}]]", "Drawing"), ("GeoListPlot[{\"Paris\", \"Rome\"}]", "GeoMarks[{\"Paris\", \"Rome\"}]")]),
+    Entry::kind("GeoWays", "ways over the ground: {GeoPath[{{48.2, 16.37}, {41.9, 12.5}}]}", pictures::are_ways).samples(&[("", "{GeoPath[{{48.2, 16.37}, {41.9, 12.5}}]}"), ("", "{GeoPath[{\"Paris\", \"Rome\", \"Athens\"}]}")]),
+    Entry::run("GeoGraphics[ways: GeoWays] -> Drawing", "a map with the shortest ways from each place to the next", Sourced, pictures::ways).worked_out().cite(EARTH).cite(KARNEY)
+        .examples(&[("Head[GeoGraphics[{GeoPath[{{48.2, 16.37}, {41.9, 12.5}}]}]]", "Drawing"), ("GeoGraphics[{GeoPath[{{1, 1}, {1, 1}}]}]", "refused the same")]),
+    Entry::kind("LandValues", "countries with a number for each: {\"Italy\" -> 3, \"Austria\" -> 8}", pictures::are_values).samples(&[("", "{\"Italy\" -> 3, \"Austria\" -> 8}")]),
+    Entry::run("GeoRegionValuePlot[values: LandValues] -> Drawing", "a map with each country the darker, the larger its number", Sourced, pictures::values).worked_out().cite(EARTH)
+        .examples(&[("Head[GeoRegionValuePlot[{\"Italy\" -> 3, \"Austria\" -> 8}]]", "Drawing"), ("GeoRegionValuePlot[{\"Xyzzy\" -> 3, \"Austria\" -> 8}]", "refused is not in the table")]),
     Entry::run("FeatureMap[list: FeatureList] -> Drawing", "a map with the highest mountains, the longest rivers and so on", Sourced, pictures::feature_map).cite(EARTH).cite(NATURE)
         .examples(&[("Head[FeatureMap[TopFeatures[\"mountain\", \"height\", \"Africa\", 3]]]", "Drawing"), ("First[Select[FeatureMap[TopFeatures[\"mountain\", \"height\", \"Africa\", 3]][[1]], First[#] == \"text\" &]]", "{\"text\", {397.371, -207.4425}, \"Mount Kilimanjaro\", \"ink\", -1}")]),
     // ---------- mountains, rivers, lakes ----------

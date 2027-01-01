@@ -79,8 +79,8 @@ pub fn said(e: &Expr) -> String {
 pub fn names(f: &mut dyn FnMut(&str)) {
     for o in all() {
         for n in o.names.split(',') {
+            if !n.starts_with('*') { f(n) }
             let n = n.strip_prefix('*').unwrap_or(n);
-            if !o.names.starts_with('*') { f(n) }
             f(&format!("{} {n}", fold(o.land)));
             for l in LANDS.iter().filter(|l| l.1.contains(&o.land)) { f(&format!("{} {n}", l.0)) }
         }

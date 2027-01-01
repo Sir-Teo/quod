@@ -285,3 +285,8 @@ pub fn said_step(e: &Expr) -> String {
     let a = e.args_of("GeoDestination").unwrap_or(&[]);
     match a { [p, d, s] => { let d = d.args_of("Quantity").unwrap_or(&[]); format!("{} {}, {} from {}", d.first().map(Expr::to_string).unwrap_or_default(), d.get(1).and_then(Expr::as_str).unwrap_or(""), said_bearing(s), said_place(p)) } _ => said_place(e) }
 }
+/// `{111319.49, 90}`: metres and degrees.
+pub fn is_pair(e: &Expr) -> bool {
+    let of = |k: usize, unit: &str| e.at(k).is_some_and(|x| num(&x).is_some() || x.args_of("Quantity").and_then(|q| quod_area::unit::unit(q[1].as_str()?)).zip(quod_area::unit::unit(unit)).is_some_and(|(a, b)| a.dim == b.dim));
+    e.is_list() && e.len() == 2 && of(0, "m") && of(1, "deg")
+}

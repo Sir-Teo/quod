@@ -182,6 +182,7 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
         (r.result, r.title) = (None, match &card.body { Body::Table { .. } => "Table".into(), Body::Drawing { .. } => "Picture".into(), _ => card.title.clone() });
         return Ok(pictured(r, card));
     }
+    let own_card = r.value.clone().and_then(|v| own_picture(k, &v));
     // What the bridge says of its own rules is not true of a formula in an area
     if let (true, Some(own)) = (r.question.head_name().is_some_and(|h| h == "SolveFor" || door::is_area(h)), &r.record) {
         r.reason = door::reason(own).into();
@@ -201,7 +202,17 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
         r.words = r.value.as_ref().and_then(|v| measured(v).or_else(|| tested(v)));
     }
     r.notes.extend(dated.map(|d| d.1));
-    Ok(r.into())
+    let mut t = Told::from(r);
+    t.cards.extend(own_card);
+    Ok(t)
+}
+/// A graph is looked at: a value whose kind has a card with its picture gets that card here as well as on the page.
+fn own_picture(k: &Kernel, v: &Expr) -> Option<Card> {
+    let t = &shared().reader.table;
+    let (_, call) = t.kinds[t.kind(v.head_name()?).ok()?].entry.cards.iter().find(|c| c.0 == "Picture")?;
+    let call = quod_host::table::slot(&quod_expr::parse(call).ok()?, v);
+    let d = k.fork().answer(&call, bridge::limits()).value().ok()?.clone();
+    door::look_in(k, shared(), "Picture", &call, &d, false)?.ok()
 }
 /// Six digits after the point, without zeros at the end. Nothing where that would lose more than it shows.
 fn numeric(v: &Expr) -> Option<String> {
@@ -376,8 +387,9 @@ fn tested(v: &Expr) -> Option<String> {
     let good = each.len() - failed.len();
     Some(if let [None] = each[..] { "The test succeeds".into() } else if failed.is_empty() { format!("All {good} tests succeed") } else { format!("{good} of {} tests succeed. {}", each.len(), failed.join(". ")) })
 }
-/// `9.43 ± 0.31 m` and `10 cm`.
+/// `9.43 ± 0.31 m` and `10 cm`, and 1 hours, 23 minutes, 20 seconds.
 fn measured(v: &Expr) -> Option<String> {
+    if let Some(v) = v.args_of("List").filter(|v| !v.is_empty() && v.iter().all(|q| q.args_of("Quantity").is_some())) { return v.iter().map(measured).collect::<Option<Vec<_>>>().map(|v| format!("{{{}}}", v.join(", "))) }
     match v.args_of("Quantity") {
         Some([v, u]) => Some(format!("{} {}", measured(v).or_else(|| v.is_number().then(|| v.to_string()))?, u.as_str()?)),
         _ => Some(v).filter(|v| quod_area::unit::is_around(v)).map(quod_area::unit::math::around_text),
