@@ -48,6 +48,8 @@ fn cut(t: &str) -> Option<(&str, char, &str)> {
 /// A page that asks back, with both readings as links.
 pub(super) fn unclear(t: &str) -> Option<Page> {
     if t.len() > 120 || t.contains(['=', '<', '>', '\n', ';']) { return None }
+    // How the answer is wanted is no part of the sum
+    let t = [" exactly", " simplified", " step by step", " in simplest form", " as a decimal"].iter().find_map(|e| t.strip_suffix(e)).unwrap_or(t).trim_end_matches([',', ' ', '-']);
     let (r, f, _, spoken) = under(t)?;
     let (a, sign, b) = if spoken { cut(r)? } else { return None };
     // Both parts have to be formulas: "square root of 16 - step by step" is none
@@ -105,9 +107,18 @@ pub(super) fn read(t: &str) -> Reply {
     if t.len() > 160 || t.contains(['\n', '=', '"', '[']) { return None }
     let (r, f, n, _) = under(t)?;
     let r = if whole(r) { &r[1..r.len() - 1] } else { r };
-    let (v, u) = united(r)?;
+    // "in cm" behind it
+    let (r, into) = match r.rsplit_once(" in ") { Some((a, b)) if unit::unit(b).is_some() => (a, Some(b)), _ => (r, None) };
+    let (mut v, u) = united(r)?;
     if v.is_neg() { return None }
-    let w = rooted(&u, n)?;
+    let mut w = rooted(&u, n)?;
+    if let Some(b) = into {
+        let (from, to) = (unit::unit(&w)?, unit::unit(b)?);
+        if from.dim != to.dim || !to.zero.is_zero() || from.pi != to.pi || from.root != to.root { return Some(Err(format!("The {} of {r} is in {w}, and {b} measures something else", if n == 2 { "root" } else { "cube root" }))) }
+        let k = &from.factor / &to.factor;
+        v = (0..n).fold(v, |v, _| &v * &k);
+        w = b.to_string();
+    }
     let x = neat(&Expr::call("Power", vec![Expr::rat(v.clone()), Expr::frac(1, n)]));
     let name = match n { 2 => "square root", 3 => "cube root", _ => "fourth root" };
     let d = short(&x, 10);
@@ -130,14 +141,14 @@ mod tests {
     fn a_unit_has_a_root() {
         for (q, a) in [
             ("square root of 50 m^2", "5*Sqrt[2] m"), ("square root of 25 cm^2", "5 cm"), ("cube root of 27 m^3", "3 m"), ("sqrt(50 m^2)", "5*Sqrt[2] m"), ("what is the square root of 49 square feet?", "7 ft"), ("sqrt(9 m^2 + 16 m^2)", "5 m"),
-            ("sqrt(2 * 10 m / 9.81 m/s^2)", "20*Sqrt[545]/327 s"), ("sqrt(2 * 50 J / 4 kg)", "5 m/s"), ("third root of 8 cubic metres", "2 m"), ("sqrt(6.25 km²)", "2.5 km"),
+            ("sqrt(2 * 10 m / 9.81 m/s^2)", "20*Sqrt[545]/327 s"), ("sqrt(2 * 50 J / 4 kg)", "5 m/s"), ("third root of 8 cubic metres", "2 m"), ("sqrt(6.25 km²)", "2.5 km"), ("square root of 16 m^2 in cm", "400 cm"), ("the square root of 2 m^2 in cm", "100*Sqrt[2] cm"),
             // Letters, and units of which no root means anything
             ("sqrt(16m^2)", "none"), ("sqrt(x^2)", "none"), ("square root of 50", "none"), ("sqrt(4 m)", "none"), ("sqrt(9 m^2 + 16 n^2)", "none"), ("sqrt(3 kg)", "none"), ("square root of a b", "none"),
         ] { assert_eq!(say(q), a, "{q}") }
     }
     #[test]
     fn where_a_root_ends_is_asked() {
-        for q in ["square root of x^2 + 9", "square root of 16 + 9", "root of a + b", "square root of 2 x 8", "cube root of 8 * 27", "what is the square root of 100 - 36?", "square root of 36 / 4"] { assert!(unclear(q).is_some_and(|p| p.problem.is_some_and(|p| p.nearest.len() == 2)), "{q}") }
+        for q in ["square root of x^2 + 9", "square root of 16 + 9", "root of a + b", "square root of 2 x 8", "cube root of 8 * 27", "what is the square root of 100 - 36?", "square root of 36 / 4", "square root of 12 * 3 exactly"] { assert!(unclear(q).is_some_and(|p| p.problem.is_some_and(|p| p.nearest.len() == 2)), "{q}") }
         for q in ["square root of 144", "square root of (x^2 + 9)", "sqrt(16) + 9", "sqrt(x^2 + 9)", "square root of 81 plus 1", "square root of 2 to 30 digits", "square root of 9 m^2 + 16 m^2", "root of x^2 - 4 = 0", "square root of 1 * 1", "square root of 2 in base 7", "square root of x^2"] { assert!(unclear(q).is_none(), "{q}") }
     }
 }

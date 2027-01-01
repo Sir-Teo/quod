@@ -12,6 +12,7 @@ use crate::{read, Asked};
 pub(crate) fn asked(text: &str, others: impl FnOnce() -> Asked) -> Result<Asked, Option<Asked>> {
     let t = text.trim();
     if let Some(m) = roots::unclear(t) { return Ok(Asked::done(m)) }
+    if let Some(m) = same::beyond(t) { return Ok(Asked::done(Page { problem: Some(Problem { message: m, word: None, nearest: vec![] }), ..Page::of(text) })) }
     let (found, sure) = match heard(t) { Some(x) => x, None => return Err(None) };
     match found {
         Ok(f) => {

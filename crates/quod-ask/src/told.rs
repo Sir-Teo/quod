@@ -81,14 +81,15 @@ pub fn told(text: &str, others: impl FnOnce() -> Asked) -> Option<Asked> {
     // Who knows the shape of the question has a place for each word and each number in it, and needs nobody who confirms the reading, as
     // long as nobody comes to something else
     let shaped = crate::asks::shaped(text);
-    if let (Some(x), Some(y)) = (shaped.as_ref().and_then(|p| p.answer.as_ref()), mine.as_ref().and_then(|p| p.answer.as_ref())) {
+    let new = stops(heard(text));
+    let agreed = matches!((&new, shaped.as_ref().and_then(|p| p.answer.as_ref())), (Outcome::Answer(r), Some(a)) if agree(a, r));
+    if let (Some(x), Some(y), false) = (shaped.as_ref().and_then(|p| p.answer.as_ref()), mine.as_ref().and_then(|p| p.answer.as_ref()), agreed) {
         let first = |a: &Answer| amounts(&headline(a)).into_iter().next();
         if !first(x).zip(first(y)).is_some_and(|(a, b)| equal(&a, &b)) {
             let message = format!("This can be read in two ways, and they come to different results: {} is {}, and the count of what is told ends at {}. Say in other words what is wanted.", x.title.to_lowercase(), headline(x), headline(y));
             return Some(Asked::done(Page { problem: Some(Problem { message, word: None, nearest: vec![] }), ..Page::of(text) }));
         }
     }
-    let new = stops(heard(text));
     let sure = match &new { Outcome::NotRead { why, .. } => !quod_story::doubt(why), Outcome::NotStory => true, _ => false };
     if sure && shaped.is_some() { return shaped.map(Asked::done) }
     let mut a = shaped.or(mine).map_or_else(others, Asked::done);

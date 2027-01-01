@@ -1,6 +1,6 @@
-# A loan in equal monthly parts, and saving so much every month.
+# A loan that is paid back in equal monthly parts.
 frame A loan in equal monthly payments
-key loan mortgage debt credit borrow borrowed owe owed
+key loan mortgage debt credit borrow borrowed
 q principal money amount of the loan
 q rate percent interest a year
 q years time term
@@ -9,6 +9,9 @@ q payment money monthly payment
 q balance money amount still owed
 q total money all payments together
 q interest money interest paid in all
+q lent money amount borrowed
+q monthly number paid every month
+rule principal = lent*monthly
 rule payment = principal*(rate/12)/(1 - (1 + rate/12)^(-12*years))
 rule balance = principal*(1 + rate/12)^(12*paid) - payment*((1 + rate/12)^(12*paid) - 1)/(rate/12)
 rule total = 12*years*payment
@@ -22,7 +25,10 @@ tell [on|of|for] [a|an|my|our|the] {years} (loan|mortgage) [of|for|over] {princi
 tell [on|of|for] [a|an|my|our|the] {principal} {years} (loan|mortgage)
 tell [on|of|for] [a|an|my|our|the] (loan|mortgage|debt|credit) [of|for|over] {principal}
 tell [on|of|for] [a|an|my|our|the] <thing> (loan|mortgage) [of|for|over] {principal}
-tell [i|we|you] (borrow|borrowed|owe|owed) {principal}
+# Who only borrows has not said how it is paid back
+tell [i|we|you] (borrow|borrowed) {lent}
+tell [and] [i|we] [it is] (repay it|pay it back|repaid|paid back) (monthly|every month|in equal monthly payments|in monthly payments|in monthly instalments|in monthly installments) => monthly = 1
+tell [and] [i|we] [it is] (repay it|pay it back|repaid|paid back) (monthly|every month|in equal monthly payments|in monthly payments|in monthly instalments|in monthly installments)
 tell [at|with] [an|a] [annual|yearly] [interest] [rate] [of] {rate} [interest|annual interest|yearly interest|fixed|apr] [a year|per year|each year|yearly|annually|per annum|annual]
 tell (over|for|running|lasting|with a term of|term|term of|repaid over|paid back over|paid over|to be repaid over|in) {years}
 tell after [paying] [for] {paid} [of (payments|paying)]
@@ -36,5 +42,9 @@ ask interest: how much interest [(do|will|would) (i|we|you) pay] [in total|in al
 ask interest: total interest [paid] [of|on|for]
 = how much is left of a loan of 180000 at 3.6% over 25 years after 10 years | 126,535.23
 = remaining balance on a 200000 loan at 4% for 30 years after 5 years | 180,895.03
-= I borrowed 12000 euros at 5% for 4 years. How much do I still owe after 1 year? | €9,220.66
+= I borrowed 12000 euros at 5% for 4 years and pay it back monthly. How much do I still owe after 1 year? | €9,220.66
+! I borrowed 12000 euros at 5% for 4 years. How much do I still owe after 1 year?
+! I borrow 400 at 10% a year for 3 months. How much interest do I pay?
+note balance | It is paid back in equal monthly payments, and the interest is counted every month.
+note interest | It is paid back in equal monthly payments, and the interest is counted every month.
 ! how much is left of a loan of 180000 at 3.6% over 25 years after 10 years with 500 a month extra

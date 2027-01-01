@@ -27,6 +27,8 @@ tell [at|with|if|when] [fuel|petrol|gas|gasoline|diesel|it] [is|costs|cost|at|fo
 ask use: [fuel|petrol|gas] [economy|consumption|use|mileage] [of] {use} (in|to|as|into) [the] {use:unit}
 ask use: {use:unit}
 ask use: how many {use:unit} [is|are] {use}
+ask use: how many {use:unit} (is|are) (that|this|it)
+tell [my car|the car|a car|it] [does|gets|has|makes] {use}
 ask use: [fuel|petrol|gas] (consumption|economy|mileage) [in {use:unit}]
 ask fuel: how (many|much) {fuel:unit} [of] [fuel|petrol|gas|gasoline|diesel] [(do|will|would) (i|we|you) (need|use|burn)|does (it|the car|my car|a car) (need|use|burn|take)|(is|are) needed]
 ask fuel: {fuel:unit} [of] [fuel|petrol|gas|gasoline|diesel] [needed|used]
@@ -50,6 +52,7 @@ ask cost: does (it|the fuel|the petrol|the gas) cost [to]
 = fuel consumption in mpg, 450 km with 30 l | 35.2822 miles per gallon (US)
 = fuel cost for 400 km at 7 l/100km if petrol is 1.80 euros a litre | €50.40
 = what does 120 km cost at 6 l/100km and 1.90 per litre | 13.68
+= my car does 45 mpg. How many litres per 100 km is that? | 5.22699 litres per 100 km
 = 30 mpg uk in l/100km | 9.41603 litres per 100 km
 = 15 km per litre in l/100km | 6.66667 litres per 100 km
 ! how many litres in 3 gallons

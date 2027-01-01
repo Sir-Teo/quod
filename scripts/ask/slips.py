@@ -47,7 +47,7 @@ def meets(w):
     return any(slips(w, k) <= most for f in {w[0], w[1]} for n in range(len(w) - most, len(w) + most + 1) for k in near.get((f, n), ()) if k[0] == w[0] or k[:2] == w[1] + w[0])
 
 
-found = sorted(w for w in words if len(w) > 4 and w.isascii() and w.isalpha() and w not in known and meets(w))
+found = sorted(w for w in words if len(w) > 3 and w.isascii() and w.isalpha() and w not in known and meets(w))
 check = 0
 for c in text.encode():
     check = (check * 31 + c) % 1_000_003

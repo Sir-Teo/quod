@@ -1,7 +1,7 @@
 # Sentences that ask the same as a shorter one which is understood. Read from the top; the first that fits is taken.
 # pattern => the other sentence | what the page says about it
 # The patterns are those of words.rs (`fits`): # a number, * words, (a) may be missing, a|b one of them.
-# {$1-1} is worked out, in whole numbers; "where $1 < 367" has to hold. Under each stand sentences that it is for, and after ! some that it leaves alone.
+# {$1-1} is worked out, in whole numbers; "where $1 < 367" has to hold, and "where words" says that * is no number. Under each stand sentences that it is for, and after ! some that it leaves alone.
 
 # ---------- one number from another ----------
 (what|which) (number) (must|should|do|can|shall|would|has) (i|you|we|be) (have|need) (to) (be) add|added to * to get|obtain|reach|make|have|give|be|is (a) (total) (of) # => $2 - ($1)
@@ -51,6 +51,19 @@ multiply # by # and|then (then) subtract # => $1*$2 - $3
 add # and # and|then (then) multiply (it|the) (sum|result) (by) # => ($1 + $2)*$3
 add # and # and|then (then) divide (it|the) (sum|result) (by) # => ($1 + $2)/$3
 subtract # from # and|then (then) multiply (it|the) (result|difference) (by) # => ($2 - $1)*$3
+add # to # and|then (then) multiply (it|the) (sum|result) (by) # => ($1 + $2)*$3
+add # to # and|then (then) divide (it|the) (sum|result) (by) # => ($1 + $2)/$3
+add # to|and # and|then (then) double (it|the) (sum|result) => ($1 + $2)*2
+subtract # from # and|then (then) double (it|the) (result|difference) => ($2 - $1)*2
+subtract # from # and|then (then) divide (it|the) (result|difference) (by) # => ($2 - $1)/$3
+= subtract 15 from 40 and double the result => (40 - 15)*2
+= add 12 to 30 then divide by 6 => (12 + 30)/6
+(what) (is) # times as much|many|large|big|long|high|heavy|old as # => $1 * $2
+= what is 4 times as much as 25 => 4 * 25
+how many times as large|big|much|many|long|high|heavy|old|fast is # as # => ($1) / ($2)
+how many times larger|bigger|greater|more|longer|higher|heavier|older|faster is # than # => ($1) / ($2) | This says how many times as large it is, which is what people mean by it
+= how many times bigger is 50 than 10 => (50) / (10)
+= how many times as large is 3 km as 500 m => (3 km) / (500 m)
 = divide 84 by 7 and add 3 => 84/7 + 3
 = multiply 6 by 7 then subtract 2 => 6*7 - 2
 = add 3 and 4 and multiply by 5 => (3 + 4)*5
@@ -71,6 +84,15 @@ how many prime factors (does|do|has|are) (there) (of|in) # (have|has) => PrimeOm
 = how many different prime factors has 360 => PrimeNu[360]
 = number of distinct prime factors of 84 => PrimeNu[84]
 ! prime factors of 360
+how many divisors|factors (does|do|has) # (have|has) => number of divisors of $1
+= how many divisors has 84 => number of divisors of 84
+(what) (is) (find) (the) greatest|largest|biggest|highest prime factor|divisor of # => Max[First /@ FactorInteger[$1]]
+(what) (is) (find) (the) smallest|least|lowest prime factor|divisor of # => Min[First /@ FactorInteger[$1]]
+= greatest prime factor of 360 => Max[First /@ FactorInteger[360]]
+= what is the smallest prime factor of 91 => Min[First /@ FactorInteger[91]]
+(what) (is) (find) (the) sum of (the) different|distinct|unique prime factors|divisors of # => Total[First /@ FactorInteger[$1]] | Each prime counts once
+(what) (is) (find) (the) sum of (all) (the) prime factors|divisors of # => Total[Times @@@ FactorInteger[$1]] | Each prime counts as often as it occurs in the product. For once each, ask for the sum of the different prime factors of $1
+= sum of the prime factors of 84 => Total[Times @@@ FactorInteger[84]]
 (what) (is) (the) (find) (number) (how) (many) (of) (integer) partitions (are) (there) (of) # into (exactly) # (positive) parts|summands|pieces|addends where $2 <= 60 => Length[IntegerPartitions[$1, {$2}]] | The order of the parts does not matter. Where it does, they are compositions
 = how many partitions of 10 into 3 parts => Length[IntegerPartitions[10, {3}]]
 = number of partitions of 10 into exactly 3 parts => Length[IntegerPartitions[10, {3}]]
@@ -86,7 +108,7 @@ how many prime factors (does|do|has|are) (there) (of|in) # (have|has) => PrimeOm
 ! is 36 divisible by 4 and 9
 
 # ---------- days ----------
-(what) (date) (is) (the) day (number) # of|in (the) (year) # where $1 < 366 => January 1, $2 + {$1-1} days
+(what) (date) (is) (the) day (number) # of|in (the) (year) # where $1 < 367 => January 1, $2 + {$1-1} days
 (what) (date) (is) (the) # day of|in (the) (year) # where $1 < 366 => January 1, $2 + {$1-1} days
 = day 200 of 2027 => January 1, 2027 + 199 days
 = what date is the 60th day of 2026 => January 1, 2026 + 59 days
@@ -116,3 +138,17 @@ how many payments|instalments|installments|rates (of) # (each) (do) (i) (need) (
 (find) (what) (are) (is) (the) (all) (real) fixed points|point of (the) (function|map) (f(x)) (=) * => solve $1 = x | A fixed point is a number that the function gives back as it is
 = fixed points of x^2 - 2 => solve x^2 - 2 = x
 = fixed point of cos x => solve cos x = x
+
+# ---------- figures ----------
+(what) (is) (the) (find) third|missing|last angle (of) (a) (triangle) if|when|where (the) (other) two (angles) (are) # and # => third angle of a triangle with angles $1 and $2
+= what is the third angle if two are 50 and 60 => third angle of a triangle with angles 50 and 60
+
+# ---------- knowledge ----------
+what|which money|currency|coins (do|does) (they|people|you|we|i|one) (use|need|have|pay-with) in (the) * where words => currency of $1
+= what money do they use in Japan => currency of Japan
+what|which languages are (the) (official) (languages) (spoken) in|of (the) * where words => languages of $1 | The table has the languages that are spoken there, and does not say which of them are official
+(what) (is|are) (the) official language|languages (spoken) in|of (the) * where words => languages of $1 | The table has the languages that are spoken there, and does not say which of them are official
+= which languages are official in Switzerland => languages of Switzerland
+= official language of Austria => languages of Austria
+how fast does|is|can (the) light (travel|go|move) in * where words => speed of light in $1
+= how fast does light travel in km/h => speed of light in km/h

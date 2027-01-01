@@ -291,6 +291,7 @@ const TRUTHS: &[(&str, char, &str)] = &[
     ("average of 1/2 and 1/3", 'R', "5/12"),
     ("mean({1,2,3})", 'R', "2"),
     ("200 increased by 10% then decreased by 10%", 'R', "198"),
+    ("grew 5% then 10% to 2310", 'R', "2000"),
     ("my salary went from 50000 to 55000, what percent raise is that", 'R', "1/10"),
     ("what is the interest on a $5000 loan at 6% for 2 years", 'R', "679426659598122519058775498640119752916565889666602875600/2133387031909517609304823750309063692518962297803044801"),
     ("4.5% APY on 10000 for 1 year", 'R', "10450"),

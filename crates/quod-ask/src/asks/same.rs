@@ -5,16 +5,17 @@ use quod_num::Rat;
 use std::sync::OnceLock;
 
 const FILE: &str = include_str!("../../data/asks/same.txt");
-struct Row { pattern: &'static str, guard: Option<(usize, &'static str, i64)>, to: &'static str, note: Option<&'static str> }
+struct Row { pattern: &'static str, words: bool, guard: Option<(usize, &'static str, i64)>, to: &'static str, note: Option<&'static str> }
 
 fn rows() -> &'static [Row] {
     static ROWS: OnceLock<Vec<Row>> = OnceLock::new();
     ROWS.get_or_init(|| FILE.lines().filter(|l| !l.is_empty() && !l.starts_with("# ") && !l.starts_with("= ") && !l.starts_with("! ") || l.starts_with("# less") || l.starts_with("# more")).map(|l| {
         let (p, to) = l.split_once(" => ").unwrap_or_else(|| panic!("no => in {l}"));
         let (to, note) = to.split_once(" | ").map_or((to, None), |(a, b)| (a, Some(b)));
+        let (p, words) = p.strip_suffix(" where words").map_or((p, false), |p| (p, true));
         let (pattern, guard) = p.split_once(" where $").map_or((p, None), |(p, g)| (p, Some(g)));
         let guard = guard.and_then(|g| { let mut w = g.split(' '); let k = w.next()?.parse().ok()?; let s = w.next()?; Some((k, s, w.next()?.parse().ok()?)) });
-        Row { pattern, guard, to, note }
+        Row { pattern, words, guard, to, note }
     }).collect())
 }
 fn filled(t: &str, c: &[&str]) -> Option<String> {
@@ -26,7 +27,14 @@ fn filled(t: &str, c: &[&str]) -> Option<String> {
 pub(crate) fn read(t: &str) -> Turn {
     let t = t.trim_end_matches(['?', '.', ' ']);
     if t.len() > 200 { return Turn::No }
-    coded(t).or_else(|| sequence(t)).or_else(|| country(t)).or_else(|| listed(t)).map_or(Turn::No, Turn::To)
+    coded(t).or_else(|| sequence(t)).or_else(|| country(t)).or_else(|| clock(t)).or_else(|| check(t)).or_else(|| listed(t)).map_or(Turn::No, Turn::To)
+}
+/// "Day 366 of 2027": a year ends, and the next one is not meant.
+pub(crate) fn beyond(t: &str) -> Option<String> {
+    let c = fits(t.trim_end_matches(['?', '.', ' ']), "(what) (date) (is) (the) day (number) # of|in (the) (year) #").into_iter().next()?;
+    let (n, y) = (c[0].parse::<u32>().ok()?, c[1].parse::<i32>().ok()?);
+    let all = if quod_life::date::is_leap(y) { 366 } else { 365 };
+    (n == 0 || n > all).then(|| format!("The year {y} has {all} days, counted from 1. There is no day {n} in it"))
 }
 pub(crate) fn known(t: &str) -> bool { matches!(read(t), Turn::To(_)) }
 fn listed(t: &str) -> Option<Said> {
@@ -47,11 +55,16 @@ fn places(r: &Row, c: &[&str]) -> bool {
     let kinds = r.pattern.split(' ').filter(|x| x.contains(['#', '*']));
     let number = |x: &str| Rat::parse(x.strip_suffix('%').filter(|_| r.to.contains("(1 - $2)")).unwrap_or(x)).is_some() || x.split_once('/').is_some_and(|(a, b)| Rat::parse(a).is_some() && Rat::parse(b).is_some());
     let unit = |x: &str| quod_area::unit::unit(x).is_some();
+    // Metres and kilograms have no ratio without a unit
+    let sort = |x: Option<&&str>| x.and_then(|x| quod_area::unit::unit(x)).map(|u| u.dim);
+    if r.pattern.starts_with("ratio") && sort(c.get(1)) != sort(c.get(3)) { return false }
     holds && kinds.zip(c).map(|(k, x)| (k, x.trim_end_matches([',', '.']))).all(|(k, x)| match k {
         "*" if r.pattern.starts_with("ratio") => unit(x),
         "*" if r.to.contains("weighted") => x.split(' ').count() < 3,
         "*" if r.to.starts_with("solve") => crate::words::math(x).is_some_and(|e| e.variables().len() == 1 && e.variables().iter().any(|v| v.to_string() == "x")),
+        "*" if r.words => x.split(' ').count() < 5 && !number(x),
         "*" => number(x),
+        _ if r.pattern.starts_with("how many times") && r.to.starts_with("($1) / ") => number(x) || x.split_once(' ').is_some_and(|(n, u)| number(n) && unit(u)),
         _ => number(x) && (!whole || x.bytes().all(|b| b.is_ascii_digit())),
     })
 }
@@ -82,6 +95,18 @@ fn coded(t: &str) -> Option<Said> {
     };
     quod_expr::parse(&code).ok()?;
     Some(Said::from(code).by("asked", "a formula in the language"))
+}
+/// "What time is it in Tokyo when it is 9 am in Berlin in July": clocks are changed in summer, so the month counts.
+fn clock(t: &str) -> Option<Said> {
+    const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+    let c = fits(t, "what time (is) (it) (is) in * when|if (it) (is) * in * in *").into_iter().find(|c| MONTHS.contains(&c[3].to_lowercase().as_str()) && c[1].split(' ').count() < 3 && !c[0].contains(" in ") && !c[2].contains(" in "))?;
+    Some(Said::from((format!("{} on 15 {} in {} in {}", c[1], c[3], c[2], c[0]), Some(format!("The middle of {} is taken, because clocks are changed in some weeks of spring and autumn", c[3])))).by("asked", "a clock in a month"))
+}
+/// "checksum of isbn 978-0-306-40615-?"
+fn check(t: &str) -> Option<Said> {
+    let c = fits(t, "(what) (is) (find) (the) checksum|check-digit|check-number|last-digit|missing-digit (of|for|in) (the) isbn|ean|barcode (number) *").into_iter().next()?;
+    let d: String = c[0].trim_end_matches(['?', 'x', 'X', '_', '-', ' ']).chars().filter(|c| !matches!(c, '-' | ' ')).collect();
+    (matches!(d.len(), 9 | 12) && d.bytes().all(|b| b.is_ascii_digit())).then(|| Said::from(format!("check digit of isbn {d}")).by("asked", "a check digit"))
 }
 /// "How many pints are in 3 UK gallons": whoever says UK once means the pints of the same country.
 fn country(t: &str) -> Option<Said> {
@@ -177,6 +202,14 @@ mod tests {
     #[test]
     fn one_country() {
         for (q, a) in [("how many pints are in 3 uk gallons", "how many uk pints are in 3 uk gallons"), ("20 imperial fl oz in pints", "20 imperial fl oz in uk pints"), ("3 uk gallons in us pints", "nothing"), ("3 gallons in pints", "nothing"), ("3 uk gallons in litres", "nothing")] { assert_eq!(say(q), a, "{q}") }
+    }
+    #[test]
+    fn a_year_ends() {
+        for (q, out) in [("day 366 of 2027", true), ("day 0 of 2028", true), ("what is day 366 of 2028", false), ("day 365 of the year 2027", false)] { assert_eq!(beyond(q).is_some(), out, "{q}") }
+    }
+    #[test]
+    fn clocks_and_check_digits() {
+        for (q, a) in [("what time is it in tokyo when it is 9 am in berlin in july", "9 am on 15 july in berlin in tokyo"), ("what time is it in tokyo when it is 9 am in berlin", "nothing"), ("checksum of isbn 978-0-306-40615-?", "check digit of isbn 978030640615"), ("checksum of isbn 978", "nothing"), ("ratio of 3 kg to 50 cm", "nothing"), ("day 366 of 2028", "January 1, 2028 + 365 days")] { assert_eq!(say(q), a, "{q}") }
     }
     #[test]
     fn a_word_before_code() {

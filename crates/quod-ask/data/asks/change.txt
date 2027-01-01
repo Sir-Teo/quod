@@ -19,11 +19,13 @@ rule drop = -part
 check before > 0 | A change in percent needs a value above 0 to start from
 check part > -1 | Nothing can fall by 100% or more and still be there
 else before after part
-tell [price|rent|cost|<thing>] [has|have] (grew|grown|grows|rose|risen|rises|increased|increases|went up|gone up|goes up|climbed|jumped|up) [by] {part} [to {after}]
-tell [price|rent|cost|<thing>] [has|have] (fell|fallen|falls|dropped|drops|decreased|decreases|went down|gone down|goes down|sank|shrank|shrunk|down|reduced) [by] {drop} [to {after}]
-tell [price|rent|cost|<thing>] [was|were|is|are] (raised|increased) by {part} [to {after}]
-tell [price|rent|cost|<thing>] [was|were|is|are] (reduced|lowered|cut|decreased|discounted) by {drop} [to {after}]
-tell [price|rent|cost|<thing>] [has|have] (grew|grown|grows|rose|risen|rises|increased|increases|went up|gone up|goes up|climbed|jumped|fell|fallen|falls|dropped|drops|decreased|decreases|went down|gone down|goes down|sank|shrank|shrunk|changed|changes) from {before} to {after}
+tell [price|rent|cost|number of <thing>|<thing>] [has|have] (grew|grown|grows|rose|risen|rises|increased|increases|went up|gone up|goes up|climbed|jumped|up) [by] {part} [to {after}]
+tell [price|rent|cost|number of <thing>|<thing>] [has|have] (fell|fallen|falls|dropped|drops|decreased|decreases|went down|gone down|goes down|sank|shrank|shrunk|down|reduced) [by] {drop} [to {after}]
+tell [price|rent|cost|number of <thing>|<thing>] [was|were|is|are] (raised|increased) by {part} [to {after}]
+tell [price|rent|cost|number of <thing>|<thing>] [was|were|is|are] (reduced|lowered|cut|decreased|discounted) by {drop} [to {after}]
+tell [price|rent|cost|number of <thing>|<thing>] [has|have] (grew|grown|grows|rose|risen|rises|increased|increases|went up|gone up|goes up|climbed|jumped|fell|fallen|falls|dropped|drops|decreased|decreases|went down|gone down|goes down|sank|shrank|shrunk|changed|changes) from {before} to {after}
+tell [it|and] (is|are|costs|cost) now {after}
+tell now [it] (is|are|costs|cost) {after}
 tell from {before} [<thing>] to {after} [<thing>]
 tell after [a|an] {part} (increase|rise|raise|growth|pay rise|price increase) [(it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are)] [now] {after}
 tell after [a|an] {drop} (decrease|drop|fall|discount|reduction|price cut|cut) [(it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are)] [now] {after}
@@ -48,6 +50,8 @@ ask drop: (discount|reduction)
 ask drop: (decrease|drop|fall|discount|reduction) (in percent|percent|percentage|in %|%|as a percentage)
 = a shirt costs 40 after 20% off. What was the original price? | 50
 = my electricity bill rose from 80 to 92, by what percent | 15%
+= the number of members fell by 12% to 440 | 500
+= the price was reduced by 15% and is now 68. What was it before? | 80
 = population grew 5% to 2100 | 2,000
 = sales rose 20% to 360 | 300
 = after a 25% discount it costs 60 | 80

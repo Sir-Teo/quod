@@ -19,11 +19,15 @@ tell [selling|unit|sale|sales] price [per (unit|piece|item)] [is|of|:] {price} [
 tell [i|we|you|they] (sell|sold|selling) [it|them|[a|an|the] <thing>] (at|for) {price} [each|per (unit|piece|item)|apiece|a piece]
 tell [sells|sold] (at|for) {price} [each|per (unit|piece|item)|apiece|a piece]
 tell [variable|unit|production|variable unit] (cost|costs) [per (unit|piece|item)] [is|are|of|:] {variable} [each|per (unit|piece|item)|apiece|a piece]
-tell (making|to make|producing|each costs|one costs|each one costs) [one|each] [costs|cost] {variable} [to make|to produce]
+tell (making|to make|producing|each costs|one costs|each one costs) [one|each] [costs|cost|me] {variable} [to make|to produce]
 tell [the] (profit|margin|contribution|contribution margin) [per (unit|piece|item)|each|on each] [is|of|:] {each} [each|per (unit|piece|item)|apiece|a piece]
 ask pieces: (break even|break-even|breakeven) [point|analysis|quantity|volume] [in (units|pieces)] [for|of|with|at]
 ask pieces: how many [pieces|units|items|<thing>] (must|do|should|have to|need to) (i|we|you) [have to|need to] (sell|make) (to break even|to break-even|until (i|we|you) break even|for break even|for break-even)
+tell to (break even|break-even)
+tell (at|for) {price}
+ask pieces: how many [pieces|units|items|<thing>] (must|do|should) (i|we|you) [have to|need to] sell
 ask pieces: how many [pieces|units|items|<thing>] to [sell to] (break even|break-even)
+= how many cups must I sell at 3 if each costs 1 and fixed costs are 500 to break even | 250
 = break even with fixed costs 1200, price 25, cost 15 each | 120
 = break even point fixed costs 5000 price 20 variable cost 12 | 625
 = how many must I sell to break even: fixed costs 900, profit per piece 3 | 300

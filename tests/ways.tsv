@@ -186,7 +186,7 @@ sqrt(2) in decimal	1.414
 time between 9:15 and 11:00	1.75 || 1 h 45 || 1:45 || 105
 ## what is dropped or replaced has no grade
 if 5 machines take 5 minutes to make 5 widgets how long for 100 machines to make 100 widgets	guess
-integrte x^2 from 0 to 3	guess
+integrte x^2 from 0 to 3	9
 ArcSin[1/2] in degrees	refuse
 PoissonBracket[x py - y px, x, {{x, px}, {y, py}}]	y
 Expand[2 abc (abc + xy)]	2*abc^2 + 2*abc*xy
@@ -395,3 +395,31 @@ how many pints are in 3 uk gallons	24
 3 us gallons in pints	24
 3 uk gallons in us pints	28.82
 3 gallons in pints	24
+I bought a phone for 300 and sold it at a loss of 20%. How much did I get?	240
+A dealer buys a car for 8000 euros and sells it for 9500 euros. What is his profit in percent?	18.75%
+a shop makes 30% margin and sells at 100, what did they pay	70
+the price was reduced by 15% and is now 68. What was it before?	80
+the number of members fell by 12% to 440	500
+grew 5% then 10% to 2310	2000
+how many cups must I sell at 3 if each costs 1 and fixed costs are 500 to break even	250
+my car does 45 mpg. How many litres per 100 km is that?	5.22699
+how much profit on a sale of 90 with 20% margin	18
+greatest prime factor of 360	5
+sum of the prime factors of 84	14
+sum of the different prime factors of 84	12
+how many divisors has 84	12
+subtract 15 from 40 and double the result	50
+add 12 to 30 then divide by 6	7
+what is 4 times as much as 25	100
+how many times as large is 3 km as 500 m	6
+how many times bigger is 50 than 10	5
+ratio of 3 kg to 50 cm	refuse
+day 366 of 2027	refuse
+day 366 of 2028	31 December 2028
+the square root of 16 m^2 in cm	400 cm
+checksum of isbn 978-0-306-40615-?	7
+what time is it in tokyo when it is 9 am in berlin in july	4:00 pm
+what is the third angle if two are 50 and 60	70
+what money do they use in Japan	Yen
+how fast does light travel in km/h	1079252848.8
+A train leaves at 9:15 and arrives at 11:40. How long does it take?	2 hours 25 minutes

@@ -38,7 +38,7 @@ check margin < 1 | A margin is a share of the selling price, so it is below 100%
 check loss >= 0 | The selling price is higher than the price paid, so there is a profit and no loss. Ask for the profit
 note margin | The margin is the profit as a share of the selling price. As a share of the price paid it is the markup.
 note markup | This is the profit as a share of the price paid, the markup. As a share of the selling price it is the margin.
-tell [i|we|you|he|she|they] [have|has] (bought|buy|buying|purchased|purchase|purchasing|acquired) [it|them|one|[a|an|the|some|my] <thing>] (for|at) {cost} [each|apiece|per piece]
+tell [i|we|you|he|she|they|[a|an|the] <thing>] [have|has] (bought|buy|buys|buying|purchased|purchase|purchasing|acquired) [it|them|one|[a|an|the|some|my] <thing>] (for|at) {cost} [each|apiece|per piece]
 tell [<thing>] [is|was] bought (for|at) {cost}
 tell [i|we|you|he|she|they] (paid|pay) {cost} for (it|them|[a|an|the|some|my] <thing>)
 tell (purchase price|cost price|buying price|wholesale price|cost|costs|unit cost|cost of goods|cost of goods sold|cogs) [is|are|was|of|:] {cost}
@@ -46,8 +46,11 @@ tell [<thing>] [that|which] (cost|costs) [me|us|you] {cost}
 tell on a cost of {cost}
 tell on [something|[a|an|the|my] <thing>] (that costs|which costs|costing|worth) [me] {cost}
 tell on {cost} cost
-tell [i|we|you|he|she|they] (sold|sell|selling|resold|resell|reselling|sells) [it|them|one|[a|an|the|some|my] <thing>] [again] (for|at) {price} [each|apiece|per piece]
+tell [i|we|you|he|she|they|[a|an|the] <thing>] (sold|sell|selling|resold|resell|reselling|sells) [it|them|one|[a|an|the|some|my] <thing>] [again] (for|at) {price} [each|apiece|per piece]
 tell [<thing>] [that|which] [is|was] (sold|sells) (for|at) {price}
+tell [i|we|you|he|she|they] (sold|sell|selling|sells|resold|resell) [it|them|one|[a|an|the|some|my] <thing>]
+tell [on] [a|an] (sale|sales) of {price}
+tell [a|an|the] <thing> (has|makes|takes|adds|wants) [a|an] {margin} [profit|gross|net] margin
 tell (selling price|sale price|sales price|sell price|retail price|revenue|sales|turnover|price) [is|are|was|of|:] {price}
 tell [if] (at|for|with|has|have|want|i want|we want|i need|we need) [a|an] [profit|gross|net|sales] margin [of|is|:] {margin}
 tell [profit|gross|net|sales] margin [is|of|:] {margin}
@@ -69,6 +72,7 @@ ask markup: (percent|percentage|%) of profit
 ask markup: [total|percent|percentage] (return|roi|return on investment|rate of return) [in percent|in %]
 ask markup: how many percent [profit|gain] [(do|did|will|would|is) (i|we|you|he|she|they) (make|gain|earn|win)]
 ask gain: [total|net|gross] (profit|gain) [(do|did|will|would) (i|we|you|he|she|they) (make|have|get)] [(of|on|for) [a|an|the|my|something] [<thing>]]
+ask gain: how much profit [is (there|it|that)]
 ask gain: how much [profit|gain|money] (do|did|will|would) (i|we|you|he|she|they) (make|gain|earn)
 ask loss: [total] loss [(of|on|for) [a|an|the|my|something] [<thing>]]
 ask loss: how much [money] (do|did|will|would) (i|we|you|he|she|they) lose
@@ -79,12 +83,19 @@ ask price: (selling price|sale price|sales price|sell price|retail price) [(shou
 ask price: (should|must|do) (i|we) (charge|sell it for|sell it at|sell for|ask)
 ask price: how much (should|must|do) (i|we) (charge|sell it for|sell it at|sell for|ask)
 ask price: [selling] price
+ask price: how much (did|do|will|would) (i|we|you|he|she|they) (get|receive) [for (it|them)]
+ask price: (did|do|will|would) (i|we|you|he|she|they) (get|receive) for (it|them)
 ask price: [selling] price (should|must|do|would) (i|we) (charge|ask|set|take|ask for|sell it for|sell it at|need)
 ask cost: (purchase price|cost price|buying price|wholesale price|cost) [of [a|an|the] <thing>]
-ask cost: (did|do) (i|we) pay [for it]
+ask cost: (did|do) (i|we|you|he|she|they) pay [for (it|them)]
 = I bought shares for 1200 and sold them for 1500, what is my return? | 25%
 = I paid 40 for it and sold it for 64, margin | 37.5%
 = I want a margin of 30% on a product that costs 70. What price should I charge? | 100
+= I bought a phone for 300 and sold it at a loss of 20%. How much did I get? | 240
+= A dealer buys a car for 8000 euros and sells it for 9500 euros. What is his profit in percent? | 18.75%
+= bought for 90, sold with 20% profit, selling price | 108
+= how much profit on a sale of 90 with 20% margin | 18
+= a shop makes 30% margin and sells at 100, what did they pay | 70
 = margin of a thing bought for 40 and sold for 64 | 37.5%
 = What is the margin on a bike bought for 120 euros and sold for 200 euros? | 40%
 = bought at 80 sold at 92, gain in percent | 15%
