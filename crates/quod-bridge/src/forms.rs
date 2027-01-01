@@ -88,6 +88,7 @@ fn implicit(cx: &mut Cx, a: &[Expr]) -> F {
     let n = match r.first() { None => 1, Some(n) => match n.as_i64() { Some(n) if (1..=8).contains(&n) => n, _ => return cx.refuse(Kind::Input, "The order of a derivative is a whole number from 1 to 8 here") } };
     unknown(cx, &x)?;
     let y = if y.as_sym().is_some() { y.clone() } else { return cx.refuse(Kind::Input, "ImplicitSlope[equation, y, x] needs a name for y") };
+    if y == x { return cx.refuse(Kind::Input, "ImplicitSlope[equation, y, x] needs two different names for y and x") }
     let Some([l, r]) = q.args_if(sym::EQUAL) else { return cx.refuse(Kind::Input, "ImplicitSlope needs an equation such as x^2 + y^2 == 1") };
     let g = minus(l, r);
     let w = &[("gg", &g), ("xx", &x), ("yy", &y)];

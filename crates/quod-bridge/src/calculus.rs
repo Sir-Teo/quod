@@ -91,7 +91,7 @@ fn derive(cx: &mut Cx, a: &[Expr]) -> F {
         return Ok(Found::Again(Expr::call("D", [vec![inner], a[2..].to_vec()].concat())));
     }
     // D[f, {{x, y}}] is the list of the derivatives, and D[f, {{x, y}, 2}] the list of those of them.
-    if let Some([v, n @ ..]) = a[1].args_if(sym::LIST).filter(|v| v[0].is_list() && v.len() < 3) {
+    if let Some([v, n @ ..]) = a[1].args_if(sym::LIST).filter(|v| v.first().is_some_and(Expr::is_list) && v.len() < 3) {
         let xs = v.args().to_vec();
         let Some(n) = n.first().map_or(Some(1), |n| n.as_i64()).filter(|n| (0..=20).contains(n)) else { return Ok(Found::Nothing) };
         if n == 0 {
