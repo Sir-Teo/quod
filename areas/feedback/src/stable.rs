@@ -348,6 +348,13 @@ pub fn as_formula(cx: &mut Cx, a: &[Expr]) -> R {
     cancelled(cx, &g);
     Ok(Out::Eval(Expr::call("Times", vec![formula(&g.num, &x), Expr::call("Power", vec![formula(&g.den, &x), whole(-1)])])))
 }
+/// The letter is named beside it. A system with another letter has been read as something else.
+pub fn model_in(cx: &mut Cx, a: &[Expr]) -> R {
+    let own = crate::plant::open(&a[0]).map_or('s', |p| p.var);
+    let steady = crate::plant::open(&a[0]).is_some_and(|p| p.num.len() < 2 && p.den.len() < 2);
+    if !(a[1].is_sym(&own.to_string()) || steady && (a[1].is_sym("s") || a[1].is_sym("z"))) { return cx.refuse(No::Input, "The letter of a system is s, or z for one that runs in steps, and it is the one in its formula") }
+    model(cx, &a[..1])
+}
 pub fn model(cx: &mut Cx, a: &[Expr]) -> R {
     match plant::open(&a[0]) { Some(p) => { if let Some((num, den)) = flat(&p.num).zip(flat(&p.den)) { if !num.is_empty() { cancelled(cx, &Given { num, den, var: p.var, rate: None }); } } made(p) } None => cx.refuse(No::Input, "Give a fraction of two polynomials in s or z, such as 1/(s^2+s+1)") }
 }
