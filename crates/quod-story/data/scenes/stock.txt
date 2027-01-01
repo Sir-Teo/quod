@@ -1,14 +1,15 @@
 scene some go and some come
 about has have had there are is was were starts start contains holds of from
 unread
+settles  for one 
 name v = how many there are
 name w = how many went
 name z = how many came
 name b = how many boxes there are
 name s = how many are in each
-set lose = [ ~stick|glue|hand|lose|eat|sell|spend|drink|donate|discard|smoke / ~give|throw|send|post|cut|pour|take away|off|out / ~use|eat|drink up / ~hand|pour|give out / ~take off|out / ~hand in|back / ~give|send|bring back ]
+set lose = [ ~stick|glue|hand|lose|eat|sell|return|spend|drink|donate|discard|smoke / ~give|throw|send|post|cut|pour|take away|off|out / ~use|eat|drink up / ~hand|pour|give out / ~take off|out / ~hand in|back / ~give|send|bring back ]
 set win = [ ~buy|get|win|find|receive|collect|catch|hire|borrow|bake|make|earn|pick / ~pick up / ~put|add|pour|take in / ~get back / ~plant ]
-set leave = [ ~leave|die|break|burst|go|crash|depart / ~leave early|home / ~go home|away / ~get off|out / ~fall down|off|out|over / ~fly|run|swim|drive|roll|walk|hop|sail|jump away|off / ~leak|flow|run|drip|spill out / ~move out|away / ~fail|melt / ~drive|walk|run|fly out ]
+set leave = [ ~leave|die|break|burst|go|crash|depart / ~leave early|home / ~go home|away / ~get off|out / ~give up / ~drop out / ~retire|quit / ~fall over / ~fly|run|swim|drive|roll|walk|hop|sail|jump away|off / ~leak|flow|run|drip|spill out / ~move out|away / ~fail|melt / ~drive|walk|run|fly out ]
 set come = [ ~arrive|join / ~get on|in / ~come|fly|drive|walk|run in|back|along / ~move in / ~flow|run|drip in / are born / ~sit down ]
 set gone = sold|eaten|lost|used|stolen|given_away|thrown_away|lent|broken_off|cut|cut_down|drunk|taken_out|taken_off|taken_away|poured_out|removed|spent|rented_out|let_go|sent_away|closed_down|scrapped|felled|burnt|harvested
 set came = bought|added|delivered|returned|born|poured_in|put_in|planted|found|brought_back|made|baked|built|received|put_back|hired
@@ -22,7 +23,7 @@ set add = [ ~plant|add|insert / ~put|pour in|into / ~put|add ]
 set order = ~order
 set each = ( each|in_each / in each )
 set col = red|blue|green|yellow|white|black|brown|small|big|large|old|new|round|orange|pink|grey|good|full
-set own = has|have|had|owns|holds|contains|keeps|carries|carried|got|picked|bought|collected|baked|made|started_with|starts_with|begins_with
+set own = buys|gets|picks|bakes|collects|makes|has|have|had|owns|holds|contains|keeps|carries|carried|got|picked|bought|collected|baked|made|started_with|starts_with|begins_with
 q: {a:n} => a
 q: {a:mass} => a
 q: {a:vol} => a
@@ -48,12 +49,16 @@ say from|of|out_of {a:st} (,) {x:am} [ <leave> / are|were @gone ] => new v; v = 
 say from|of|out_of {a:st} (,) {_:who} <lose> {x:am} => new v; v = a; w = x; v := v - x
 say <when> {A:thing} (,) (also) <lose> {x:am} <to> (away|out|off|down) <when> => known v; by A; w := or(w, 0 * x) + x; v := v - x
 say <when> (then|also) <lose> {x:am} <to> (away|out|off|down) <when> => known v; by last; w := or(w, 0 * x) + x; v := v - x
+say {A:thing} ~hire|get|produce|sell|order|make {p:part} more ({K:kind}) (than before) => known v; self A; all K; v := v * (1 + p)
+say <when> {A:thing} (also) ~take {x:money} out ( of {_:thing} ) => known v; by A; w := or(w, 0 * x) + x; v := v - x
+say <when> {A:thing} (also) ~stick|glue|put {x:am} in|into|on {_:kind} => known v; by A; w := or(w, 0 * x) + x; v := v - x; mark placed
 say <when> {A:thing} (,) (also) <win> {x:am} <to> (in|back|up) <when> => known v; self A; z := or(z, 0 * x) + x; v := v + x
 say <when> (then|also) <win> {x:am} <to> (in|back|up) <when> => known v; self last; z := or(z, 0 * x) + x; v := v + x
 say <when> {A:thing} (also) <add> {x:am} <to> (in|to_it|to_them) <when> => known v; by A; z := or(z, 0 * x) + x; v := v + x
 say {A:thing} orders {x:am} => known v; self A; v := v + x; mark ordered
 say orders {x:am} => known v; self last; v := v + x; mark ordered
 say <when> {x:am} (then|also) <leave> (early) <when> => mark went_too; known v; w := or(w, 0 * x) + x; v := v - x
+say {x:am} (then) ~fall|drop|roll (down|off|away|out) => known v; w := or(w, 0 * x) + x; v := v - x
 say <when> {x:am} (then|also) <come> <when> => known v; z := or(z, 0 * x) + x; v := v + x
 say <when> {x:am} are|were|is|was (then|also) @gone <when> => known v; w := or(w, 0 * x) + x; v := v - x
 say <when> {x:am} (then|also) @gone <when> => known w; w := w + x; v := v - x

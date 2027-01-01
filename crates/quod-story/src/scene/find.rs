@@ -236,8 +236,11 @@ impl Finder<'_> {
                 }
                 out.push((k + 1, Got::K(key)));
             }
+            // "How many bulbs work": several of them are no part of a longer name
+            let many = !b.noun(x).is_empty() && b.noun(x).iter().all(|n| n.many && n.one != x);
             words.push(b.noun(x).first().map_or(x.to_string(), |n| if n.many { n.one.clone() } else { x.into() }));
             k += 1;
+            if many && b.knows(self.w(k)) { break }
         }
         // The longest name first; a shorter one leaves words that no pattern takes
         out.sort_by_key(|x| std::cmp::Reverse(x.0));

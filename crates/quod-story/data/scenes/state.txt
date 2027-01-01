@@ -14,7 +14,7 @@ set place = ( on|in|at {_:thing} )
 set them = ( of_them / of them|these|those / of the {K:kind} / {K:kind} )
 set bad = broken|bad|rotten|cracked|damaged|defective|faulty|spoiled|burnt|mouldy|empty|missing|dead|ill
 set good = good|whole|intact|fine|usable|unbroken|working|fresh|healthy
-set fail = ~break|burst|crack|rot|fail|die
+set fail = ~break|burst|crack|rot|fail
 set works = work|write|function|grow|light|ring|open|bloom|bark
 set lose = ~sell|eat|lose|throw_away|give_away|drop|remove
 set ones = ( ones|{K:kind} )
@@ -26,14 +26,14 @@ st: {a:n} {_:kind} (each) (of|with) {c:n} {K:kind} (each) => role good K; a * c
 say {A:thing} @has {x:st} => role holder A; new n; n = x
 say there are {x:st} <place> => role holder nobody; new n; n = x
 say in {_:thing} (there) are {x:st} => role holder nobody; new n; n = x
-say {A:thing} @has {x:st} (,) (of_which|and) {y:p} (of_which|of_them) (are|is) {X:phrase} => role holder A; never X bad break broken rotten rot crack cracked damage damaged defective faulty spoil spoiled burn burnt mouldy empty missing miss dead ill; new n; n = x; b[X] = y
+say {A:thing} @has {x:st} (,) (of_which|and) {y:p} (of_which|of_them) (are|is) {X:phrase} => role holder A; never X bad break broken rotten rot crack cracked damage damaged defective faulty spoil spoiled burn burnt mouldy empty missing miss dead ill born bear; new n; n = x; b[X] = y
 say {A:thing} @has {x:st} (,) (of_which|and) {y:p} (of_which|of_them) (are|is) (already) @bad => role holder A; new n; n = x; b[bad] = y
-say there are {x:st} <place> (,) (of_which|and) {y:p} (of_which|of_them) (are|is) {X:phrase} => role holder nobody; never X bad break broken rotten rot crack cracked damage damaged defective faulty spoil spoiled burn burnt mouldy empty missing miss dead ill; new n; n = x; b[X] = y
+say there are {x:st} <place> (,) (of_which|and) {y:p} (of_which|of_them) (are|is) {X:phrase} => role holder nobody; never X bad break broken rotten rot crack cracked damage damaged defective faulty spoil spoiled burn burnt mouldy empty missing miss dead ill born bear; new n; n = x; b[X] = y
 say there are {x:st} <place> (,) (of_which|and) {y:p} (of_which|of_them) (are|is) (already) @bad => role holder nobody; new n; n = x; b[bad] = y
-say {y:p} <them> are|is {X:phrase} => never X bad break broken rotten rot crack cracked damage damaged defective faulty spoil spoiled burn burnt mouldy empty missing miss dead ill; known n; role good K; b[X] = y
+say {y:p} <them> are|is {X:phrase} => never X bad break broken rotten rot crack cracked damage damaged defective faulty spoil spoiled burn burnt mouldy empty missing miss dead ill born bear; known n; role good K; b[X] = y
 say {y:p} <them> are|is (already) @bad => known n; role good K; b[bad] = y
 say {y:p} <them> are|is @colour => known n; role good K; c = y
-say 1|one in|out_of {k:n} (<them>) is|are {X:phrase} => never X bad break broken rotten rot crack cracked damage damaged defective faulty spoil spoiled burn burnt mouldy empty missing miss dead ill; known n; role good K; b[X] = n / k
+say 1|one in|out_of {k:n} (<them>) is|are {X:phrase} => never X bad break broken rotten rot crack cracked damage damaged defective faulty spoil spoiled burn burnt mouldy empty missing miss dead ill born bear; known n; role good K; b[X] = n / k
 say 1|one in|out_of {k:n} (<them>) is|are (already) @bad => known n; role good K; b[bad] = n / k
 say {y:p} <them> do|does|did not @works => known n; role good K; b[bad] = y
 say {y:p} <them> <fail> => known n; role good K; b[bad] = y
@@ -49,12 +49,12 @@ say (then) ~throw|sell|give|eat|return|take the {X:phrase} ones|{K:kind} (away|b
 say (then) {A:thing} ~throw|sell|give|eat|return|take the @bad ones|{K:kind} (away|back|out) ( to {_:thing} ) => by A; known b[bad]; role good K; n := n - b[bad]; b[bad] := 0 * n
 say (then) ~throw|sell|give|eat|return|take the @bad ones|{K:kind} (away|back|out) ( to {_:thing} ) => by last; known b[bad]; role good K; n := n - b[bad]; b[bad] := 0 * n
 say the others|rest are|is packed|put in {_:kind} of {s:n} => known b; z = s; r = n - sum(b)
-ask how_many ({K:kind}) (are|is|does|do|has|have|did) ( there / <thing> ( have|buy|get|plant ) ) ( left|now|altogether ) <place> => role good K; n as whole
-ask how_many {X:phrase} (ones|{K:kind}) (are|is|does|do|has|have) ( there / <thing> ( have ) ) ( left|now|altogether ) => role good K; known b[X]; b[X] as whole
-ask how_many @bad (ones|{K:kind}) (are|is|does|do|has|have) ( there / <thing> ( have ) ) ( left|now|altogether ) => role good K; known b[bad]; b[bad] as whole
+ask how_many ({K:kind}) (are|is|does|do|has|have|did) ( there / <thing> have|buy|get|plant ) ( left|now|altogether ) <place> => role good K; n as whole
+ask how_many {X:phrase} (ones|{K:kind}) (are|is|does|do|has|have) ( there / <thing> have ) ( left|now|altogether ) => role good K; known b[X]; b[X] as whole
+ask how_many @bad (ones|{K:kind}) (are|is|does|do|has|have) ( there / <thing> have ) ( left|now|altogether ) => role good K; known b[bad]; b[bad] as whole
 ask how_many ({K:kind}) (of_them) are {X:phrase} => role good K; known b[X]; b[X] as whole
 ask how_many ({K:kind}) (of_them) are @bad => role good K; known b[bad]; b[bad] as whole
-ask how_many @good (ones|{K:kind}) (are|is|does|do|has|have) ( there / <thing> ( have ) ) ( left|now|altogether ) => role good K; known b[bad]; n - b[bad] as whole
+ask how_many @good (ones|{K:kind}) (are|is|does|do|has|have) ( there / <thing> have ) ( left|now|altogether ) => role good K; known b[bad]; n - b[bad] as whole
 ask how_many ({K:kind}) (of_them) are (still) @good => role good K; known b[bad]; n - b[bad] as whole
 ask how_many ({K:kind}) (of_them) (do|does|still) @works => role good K; known b[bad]; n - b[bad] as whole
 ask how_many ({K:kind}) (of_them) can (still) be used|sold|eaten => role good K; known b[bad]; n - b[bad] as whole

@@ -30,6 +30,29 @@ read A box of eggs has 2 rows of 5 eggs. 3 eggs are broken. How many are whole? 
 refuse A gardener plants 4 rows of 8 roses and 3 rows of 5 tulips. How many trees are that? => roses are no trees
 refuse A gardener plants 4 rows of 8 roses and 3 rows of 5 tulips. How many roses are left? => nothing went
 
+scene so many of this and so many of that in each
+about each every both per
+name n = how many there are to fill
+name a = how many in each are *
+loose a
+set in = in|on|at
+set has = has|have|contains|holds|with|are|gets
+set who = [ he|she|they|i|we|it|there / {_:thing} ]
+say <who> has|have|are|buys|packs|fills {x:n} {B:kind} => role box B; new n; n = x
+say {x:n} {B:kind} (,) @has {p:n} {X:phrase} and {q:n} {Y:phrase} {K:kind} each => role box B; role good K; new n; differ X Y; n = x; a[X] = p; a[Y] = q
+say in|on each|every ( {B:kind} / of_them ) (there) are|is {p:n} {X:phrase} and {q:n} {Y:phrase} {K:kind} => role box B; role good K; known n; differ X Y; a[X] = p; a[Y] = q
+say each|every ( {B:kind} / of_them ) @has {p:n} {X:phrase} and {q:n} {Y:phrase} {K:kind} => role box B; role good K; known n; differ X Y; a[X] = p; a[Y] = q
+say in|on each|every ( {B:kind} / of_them ) (there) are|is {p:n} {K:kind} and {q:n} {L:kind} => role box B; known n; differ K L; a[K] = p; a[L] = q; mark kinds_too
+say each|every ( {B:kind} / of_them ) @has {p:n} {K:kind} and {q:n} {L:kind} => role box B; known n; differ K L; a[K] = p; a[L] = q; mark kinds_too
+ask how_many {K:kind} (are|is|do|does|has|have) (<who>) (have|there|need|buy) (in_all|altogether|together) => without kinds; role good K; test count(a) = 2; n * sum(a) as K
+ask how_many {K:kind} (are|is|do|does|has|have) (<who>) (have|there|need|buy) (in_all|altogether|together) => marked kinds; test count(a) = 2; n * among(a, K) as K
+ask how_many {X:phrase} {K:kind} (are|is|do|does|has|have) (<who>) (have|there|need|buy) (in_all|altogether|together) => role good K; known a[X]; n * a[X] as K
+ask how_many {K:kind} (are|is|do|does|has|have) (<who>) (have|there|need|buy) (in_all|altogether|together) => known a[K]; n * a[K] as K
+read Mike has 4 boxes. In each box are 6 red and 5 blue pens. How many red pens does he have? => 24
+twin Mike has 4 boxes. In each box are 7 red and 5 blue pens. How many red pens does he have? => 28
+read Mike has 4 boxes. In each box are 6 red and 5 blue pens. How many pens does he have? => 44
+refuse Mike has 4 boxes. In each box are 6 red and 5 blue pens. How many green pens does he have? => no green ones
+
 scene cups and trips of the same size
 about cups glasses bottles jugs mugs cans bags boxes trips laps rounds spoons spoonfuls buckets coins pills sheets crates parcels films lessons songs
 name s = how much one holds

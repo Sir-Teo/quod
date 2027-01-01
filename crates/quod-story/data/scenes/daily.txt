@@ -5,7 +5,7 @@ name r = how much more there is after one minute
 name u = the time for that
 name g = what is wanted
 signed r
-set has = [ has|holds|contains|owns|with|of / is|was (filled) with / is ]
+set has = [ has|weighs|holds|contains|owns|with|of / is|was (filled) with / is ]
 set long = ( long|high|tall|deep|big|thick|old )
 set more = gets|get|gains|gain|saves|save|buys|buy|adds|add|receives|receive|earns|earn|plants|collects|collect|makes|make|grows|grow|arrive|arrives|join|joins|hires|hire|puts_in|orders|finds|bakes|builds|produces|lays|lay
 set less = loses|lose|sells|sell|uses|use|spends|spend|eats|eat|burns|burn|gives_away|drinks|drink|consumes|consume|leave|leaves|die|dies|needs|need|sinks|sink|falls|shrinks|shrink|leaks|throws_away|melts|reads|read|repairs|empties
@@ -24,6 +24,8 @@ e: {a:up} (,) and|but|while {b:do} => a - b
 e: {b:do} (,) and|but|while {a:up} => a - b
 e: {x:amt} <new> are|is @gone => 0 - x
 e: {x:amt} <new> are|is @come => x
+e: {x:amt} flow|flows|run|runs|leak|leaks|drip|drips|evaporate|evaporates (out|away) <from> => 0 - x
+e: {x:amt} flow|flows|run|runs|drip|drips in|into (it|{_:thing}) => x
 e: {x:n} ({_:kind}) leave|die|move_away <from> => 0 - x
 e: {x:n} ({_:kind}) arrive|come|join|move_in|are_born <from> => x
 e: {x:n} ({_:kind}) leave|die|move_away <from> and {y:n} ({_:kind}) arrive|come|join|move_in|are_born => y - x

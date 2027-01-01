@@ -467,7 +467,7 @@ fn all(text: &str, free: &dyn Fn(&Scene) -> bool, mut ends: Option<&mut Vec<Stri
 }
 /// `why` the great grammar did not answer: a doubt about the story itself stays, but for the scenes that settle it
 pub fn read(text: &str, why: &str, unread: bool) -> Option<Reading> {
-    let free = |s: &Scene| (unread || !s.unread) && (!crate::limits::doubt(why) || s.settles.iter().any(|x| why.contains(x)));
+    let free = |s: &Scene| (unread || !s.unread || s.settles.iter().any(|x| why.contains(x))) && (!crate::limits::doubt(why) || s.settles.iter().any(|x| why.contains(x)));
     if !scenes().iter().any(free) { return None }
     let all = all(text, &free, None);
     // The one that names the things that were counted comes first
