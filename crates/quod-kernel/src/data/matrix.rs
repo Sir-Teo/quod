@@ -487,6 +487,10 @@ impl Rows {
     fn numbers(&self) -> bool {
         self.rows.iter().flatten().all(|x| nameless(x) && x.flags() & (flag::INEXACT | flag::INFINITE) == 0)
     }
+    /// Decimals with more digits than a machine number, which carry their own error along.
+    fn long(&self) -> bool {
+        self.rows.iter().flatten().all(|x| nameless(x) && x.flags() & flag::INFINITE == 0 && x.as_real().is_none())
+    }
 }
 /// The matrix `e`, if it is one of exact numbers and not all of them are fractions.
 fn irrational(cx: &Cx, e: &Expr, name: &str) -> Result<Option<Rows>, Stop> {
@@ -504,7 +508,10 @@ fn by_hand(cx: &mut Cx, mut a: Vec<Vec<Expr>>, wide: usize) -> Result<(Vec<Vec<E
             if a[i][c].is_int(0) || at.is_some_and(|p: usize| a[p][c].leaves() <= a[i][c].leaves()) {
                 continue;
             }
-            match cx.decide(&Expr::fn2(sym::UNEQUAL, a[i][c].clone(), Expr::from(0))) {
+            let differs = Expr::fn2(sym::UNEQUAL, a[i][c].clone(), Expr::from(0));
+            // Decimals with their error are compared by the function itself
+            let known = if a[i][c].flags() & flag::INEXACT != 0 { { let t = cx.value(&differs)?; if t.is(sym::TRUE) { Some(true) } else if t.is(sym::FALSE) { Some(false) } else { None } } } else { cx.decide(&differs) };
+            match known {
                 Some(true) => at = Some(i),
                 Some(false) => a[i][c] = Expr::from(0),
                 None => return cx.refuse(Kind::Unsupported, format!("It is not known whether {} is 0, and the answer depends on it", a[i][c].text(60).0)),
@@ -530,6 +537,53 @@ fn by_hand(cx: &mut Cx, mut a: Vec<Vec<Expr>>, wide: usize) -> Result<(Vec<Vec<E
 fn shortest(cx: &mut Cx, e: Expr) -> Result<Expr, Stop> {
     let v = cx.value(&e)?;
     if v.is_atom() || C::of(&v).is_some() { Ok(v) } else { cx.value(&Expr::call("Simplify", vec![v])) }
+}
+/// The rows right of a square matrix after elimination, for decimals with many digits. Every step is done with enclosures, so
+/// the digits that are given are certain.
+fn enclosed(cx: &mut Cx, a: &[Vec<Expr>], n: usize) -> Result<Vec<Vec<Expr>>, Stop> {
+    use crate::arithmetic::digits::{decimal, Constant};
+    use quod_num::RealBall;
+    let digits = a.iter().flatten().filter_map(|x| if let quod_expr::Node::Dec(_, d) = x.node() { Some(*d) } else { None }).max().unwrap_or(16);
+    let bits = (digits as f64 * 3.33) as usize + 64 + 8 * n;
+    cx.spend((n * n * a[0].len()) as u64 * (bits as u64 / 16 + 8))?;
+    let mut b: Vec<Vec<RealBall>> = vec![];
+    for row in a {
+        let row: Option<Vec<RealBall>> = row.iter().map(|x| Constant::new(cx, x)?.enclose(bits).filter(|z| z.is_real()).map(|z| z.re)).collect();
+        let Some(row) = row else { return cx.refuse(Kind::Unsupported, "Equations with decimals of many digits are solved for real numbers here") };
+        b.push(row);
+    }
+    let fine = quod_num::work::with_prec(bits as u32, || {
+        for c in 0..n {
+            let Some(p) = (c..n).filter(|i| !b[*i][c].contains_zero()).max_by(|i, j| b[*i][c].to_f64().abs().total_cmp(&b[*j][c].to_f64().abs())) else { return false };
+            b.swap(c, p);
+            let over = b[c][c].inv();
+            let row: Vec<RealBall> = b[c].iter().map(|x| x * &over).collect();
+            for (i, line) in b.iter_mut().enumerate() {
+                if i == c || line[c].is_zero() { continue; }
+                let k = line[c].clone();
+                for j in c + 1..row.len() { line[j] = &line[j] - &(&k * &row[j]); }
+                line[c] = RealBall::zero();
+            }
+            b[c] = row;
+        }
+        true
+    });
+    if !fine {
+        return cx.refuse(Kind::Undefined, "With these digits the matrix cannot be told from a singular one. Start with more digits, as in N[expr, 50], or with exact numbers");
+    }
+    let mut out = vec![];
+    for row in &b {
+        let mut v = vec![];
+        for x in &row[n..] {
+            let top = x.abs_up().log2() * std::f64::consts::LOG10_2;
+            match decimal(x, None, top, false) {
+                Some(d) => v.push(d.expr()),
+                None => return cx.refuse(Kind::Undefined, "All digits that are certain cancel here. Start with more digits, as in N[expr, 50]"),
+            }
+        }
+        out.push(v);
+    }
+    Ok(out)
 }
 /// For matrices with names in them where a formula would need to know which elements are 0.
 fn names(cx: &Cx, e: &Expr, name: &str) -> R {
@@ -799,7 +853,10 @@ fn solve(cx: &mut Cx, m: &Rows, b: Option<(Rows, bool)>) -> R {
     if both.rows.iter().flatten().any(|x| x.flags() & flag::INFINITE != 0) {
         return cx.refuse(Kind::Undefined, "A matrix with infinite elements cannot be solved");
     }
-    if both.numbers() {
+    if both.long() && m.wide == n {
+        return Ok(Out::Done(shape(enclosed(cx, &both.rows, n)?)));
+    }
+    if both.numbers() || both.long() {
         let (rows, pivots) = by_hand(cx, both.rows, m.wide)?;
         if b.is_none() && pivots.len() < n {
             return cx.refuse(Kind::Undefined, "The matrix is singular, so it has no inverse");
@@ -1021,7 +1078,14 @@ fn norm(cx: &mut Cx, a: &[Expr]) -> R {
             let n = if p.is_int(1) { m.wide } else { m.rows.len() };
             return Ok(Out::Eval(Expr::of(sym::MAX, (0..n).map(|k| Expr::of(sym::PLUS, line(k))).collect())));
         }
-        return cx.refuse(Kind::Unsupported, "For an exact matrix there are Norm[m, 1], Norm[m, Infinity] and Norm[m, \"Frobenius\"] here");
+        if p.is_int(2) && m.rows.iter().flatten().all(|x| x.as_rat().is_some()) {
+            // The square root of the largest eigenvalue of Transpose[m] . m
+            let s = cx.value(&Expr::call("SingularValueList", vec![a[0].clone()]))?;
+            if s.is_list() {
+                return Ok(Out::Done(s.at(0).unwrap_or(Expr::from(0))));
+            }
+        }
+        return cx.refuse(Kind::Unsupported, "For an exact matrix there are Norm[m, 1], Norm[m, Infinity] and Norm[m, \"Frobenius\"] here, and Norm[m] for fractions if the eigenvalues have short formulas");
     }
     if let Some(m) = machine(cx)? {
         return machine::norm_all(cx, &m);

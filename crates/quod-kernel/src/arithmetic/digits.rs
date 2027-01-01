@@ -131,7 +131,7 @@ pub(crate) fn machine(cx: &mut Cx, c: &Constant) -> Result<Option<C>, Stop> {
     Ok(None)
 }
 /// Digits of a part of a number that are certain, given that the whole has the size `10^top`.
-fn decimal(b: &RealBall, want: Option<u32>, top: f64, last: bool) -> Option<N> {
+pub(crate) fn decimal(b: &RealBall, want: Option<u32>, top: f64, last: bool) -> Option<N> {
     if b.is_zero() {
         return Some(N::int(0));
     }

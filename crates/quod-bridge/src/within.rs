@@ -24,7 +24,7 @@ fn joined(mut v: Vec<Expr>, h: quod_expr::Sym) -> Expr {
     match v.len() { 0 => Expr::bool(h == sym::AND), 1 => v.remove(0), _ => Expr::of(h, v) }
 }
 /// `a op b` for every link of a chain.
-fn links(q: &Expr) -> Option<Vec<(Expr, String, Expr)>> {
+pub fn links(q: &Expr) -> Option<Vec<(Expr, String, Expr)>> {
     let a = q.args();
     let known = |h: &str| matches!(h, "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Equal" | "Unequal");
     Some(match q.head_name()? {
@@ -96,7 +96,7 @@ fn zeros(cx: &mut Cx, l: &Expr, r: &Expr, x: &Expr, lo: f64, hi: f64) -> R<Optio
     for k in 0..n {
         let (x, v) = (place(k), g(place(k)));
         if let Some((y, w)) = before {
-            if v * w < 0.0 && !kept.iter().any(|k| k.0 >= y && k.0 <= x) {
+            if v * w < 0.0 && !kept.iter().any(|k| k.0 >= y.min(x) && k.0 <= y.max(x)) {
                 // A pole changes its sign without being 0
                 let (mut a, mut b, mut fa) = (y, x, w);
                 for _ in 0..60 { let m = (a + b) / 2.0; let fm = g(m); if fm.is_nan() { break; } if fm * fa <= 0.0 { b = m } else { a = m; fa = fm } }
@@ -162,6 +162,9 @@ pub fn other(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     if a.len() < 2 {
         return Ok(Found::Nothing);
     }
+    if a.get(2).is_some_and(|d| d.is(sym::INTEGERS)) {
+        return points(cx, &a[0], &crate::decimals::elements(&a[1]).unwrap_or(vec![a[1].clone()]), false);
+    }
     if name == "NSolve" {
         if let r @ Found::Weak(..) = system(cx, a)? {
             return Ok(r);
@@ -175,6 +178,49 @@ pub fn other(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         Found::Weak(v, _) if name == "NSolve" => Found::Weak(cx.value(&Expr::fn1(sym::N, v))?, Basis::Machine),
         r => r,
     })
+}
+/// Whole numbers tried one by one: all that fit between the bounds that the conditions give, or, with `one`, the first
+/// that is found, in growing boxes around 0. Every point that is given was put into the conditions exactly.
+pub fn points(cx: &mut Cx, e: &Expr, xs: &[Expr], one: bool) -> F {
+    if xs.is_empty() || xs.iter().any(|x| x.as_sym().is_none()) || e.variables().iter().any(|v| !xs.contains(v)) { return Ok(Found::Nothing); }
+    let qs: Vec<Expr> = parts(e).into_iter().filter(|q| !(q.head_sym() == Some(sym::ELEMENT) && q.args().last().is_some_and(|d| d.is(sym::INTEGERS)))).collect();
+    let mut range = vec![];
+    for x in xs { let (l, h, ..) = span(cx, &qs, x)?; range.push((l.ceil(), h.floor())); }
+    let size = |r: &[(f64, f64)]| r.iter().map(|(l, h)| (h - l + 1.0).max(0.0)).product::<f64>();
+    let closed = range.iter().all(|r| r.0.is_finite() && r.1.is_finite()) && size(&range) <= 3e5;
+    if !closed && !one { return Ok(Found::Nothing); }
+    let list: Vec<(Expr, String, Expr)> = qs.iter().filter_map(links).flatten().collect();
+    let sides: Vec<Expr> = list.iter().map(|(l, _, r)| minus(l, r)).collect();
+    // Doubles only sort out what is far from fitting
+    let p = if sides.is_empty() { None } else { cx.compile(&sides, xs).ok() };
+    let far = |v: &[f64]| list.iter().zip(v).any(|(l, g)| { let t = 1e-6; match l.1.as_str() { "Less" | "LessEqual" => *g > t, "Greater" | "GreaterEqual" => *g < -t, "Equal" => g.abs() > t, _ => false } });
+    let all = joined(qs.clone(), sym::AND);
+    let mut out = vec![];
+    let boxes: Vec<f64> = if closed { vec![f64::INFINITY] } else { vec![3.0, 8.0, 20.0, 50.0, 130.0, 1000.0, 100_000.0] };
+    for r in boxes {
+        // Away from 0 where the conditions leave it out
+        let at: Vec<(f64, f64)> = range.iter().map(|(l, h)| if r.is_infinite() { (*l, *h) } else if *l > 0.0 { (*l, h.min(l + 2.0 * r)) } else if *h < 0.0 { (l.max(h - 2.0 * r), *h) } else { (l.max(-r), h.min(r)) }).collect();
+        let n = size(&at);
+        if n > 3e5 { break; }
+        let n = n as u64;
+        cx.spend(n * p.as_ref().map_or(4000, |p| p.len() as u64 + 20))?;
+        if p.is_none() && n > 20_000 { break; }
+        for k in 0..n {
+            let (mut k, mut v) = (k, vec![0.0; xs.len()]);
+            for i in (0..xs.len()).rev() { let m = (at[i].1 - at[i].0 + 1.0) as u64; v[i] = at[i].0 + (k % m) as f64; k /= m; }
+            if let Some(w) = p.as_ref().and_then(|p| p.run(&v)) { let w: Vec<f64> = w; if far(&w) { continue; } }
+            let put_in = xs.iter().zip(&v).fold(all.clone(), |e, (x, v)| at_(&e, x, *v));
+            match cx.glance(&put_in, 2_000_000)? { Some(t) if t.is(sym::TRUE) => out.push(Expr::list(xs.iter().zip(&v).map(|(x, v)| rule(x, &int(*v as i64))).collect())), Some(t) if t.is(sym::FALSE) => {} _ => return Ok(Found::Nothing) }
+            if one && !out.is_empty() { return Ok(Found::Weak(Expr::list(out), Basis::Certified)); }
+            if out.len() > 2000 { return Ok(Found::Nothing); }
+        }
+    }
+    if one && !closed { return Ok(Found::Nothing); }
+    cx.note("All whole numbers in the range were tried.");
+    Ok(Found::Weak(Expr::list(out), Basis::Certified))
+}
+fn at_(e: &Expr, x: &Expr, v: f64) -> Expr {
+    at(e, x, &int(v as i64))
 }
 /// The real `x` for which a statement with sines, logarithms and the like holds: the places where a side changes are
 /// the exact zeros, and between two of them one number decides.
@@ -261,9 +307,39 @@ fn real(f: &Expr, x: &Expr) -> Vec<Expr> {
     });
     v
 }
+/// After how many times Pi `f` repeats itself, if `x` stands in it only as `q x + c` in waves with a fraction `q`.
+fn period(f: &Expr, x: &Expr) -> Option<Rat> {
+    let mut all: Vec<Rat> = vec![];
+    let mut fine = true;
+    f.visit(&mut |t| {
+        if t == x { fine = false; }
+        if !matches!(t.head_name(), Some("Sin" | "Cos" | "Tan" | "Cot" | "Sec" | "Csc")) || !t.contains(x) { return true; }
+        let mut q = Rat::zero();
+        for s in crate::families::terms(&t.args()[0]).iter().filter(|s| s.contains(x)) {
+            let v = crate::families::factors(s);
+            let (on, off): (Vec<&Expr>, Vec<&Expr>) = v.iter().partition(|v| v.contains(x));
+            let c = off.iter().try_fold(Rat::from(1), |c, v| Some(&c * v.as_rat()?));
+            match c { Some(c) if on.len() == 1 && on[0] == x => q = &q + &c, _ => { fine = false; return false; } }
+        }
+        if !q.is_zero() { all.push(if q.is_neg() { -q } else { q }); }
+        false
+    });
+    if !fine || all.is_empty() { return None; }
+    // 2 divided by the greatest common divisor of the q
+    let gcd = all.iter().skip(1).fold(all[0].clone(), |g, q| { let (mut a, mut b) = (g, q.clone()); while !b.is_zero() { let r = &a - &(&b * &Rat::from((&a / &b).floor())); a = b; b = r; } a });
+    Some(&Rat::from(2) / &gcd)
+}
 /// The least value with its place, for a function of one variable that is not algebraic.
 pub fn least(cx: &mut Cx, f: &Expr, cons: &[Expr], xs: &[Expr]) -> F {
     let [x] = xs else { return Ok(Found::Nothing) };
+    // Waves only: one period has everything
+    if let (true, Some(p)) = (cons.is_empty(), period(f, x)) {
+        let p = Expr::fn2(sym::TIMES, Expr::rat(p), put("Pi", &[]));
+        let p = cx.value(&p)?;
+        let r = least(cx, f, &[Expr::fn2(sym::LESS_EQUAL, int(0), x.clone()), Expr::fn2(sym::LESS_EQUAL, x.clone(), p.clone())], xs)?;
+        if matches!(r, Found::Weak(..) | Found::Proved(..)) { cx.note(format!("The function repeats itself after {}, so the same value is reached again and again.", p.text(40).0)); }
+        return Ok(r);
+    }
     let all = Expr::list([vec![f.clone()], cons.to_vec()].concat());
     if all.variables() != vec![x.clone()] { return Ok(Found::Nothing); }
     let mut cons: Vec<Expr> = cons.iter().flat_map(parts).filter(|c| !c.is(sym::TRUE)).collect();

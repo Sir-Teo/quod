@@ -173,6 +173,17 @@ fn by_example(cx: &mut Cx, e: &Expr) -> F {
     cx.refuse(Kind::Unsupported, NO_TESTS)
 }
 fn instance(cx: &mut Cx, a: &[Expr]) -> F {
+    if matches!(domain(cx, a.get(2))?, Domain::Integers) {
+        let r = finding(cx, a);
+        if let Ok(Found::Nothing) | Err(Stop::Refuse(_)) = r {
+            let (v, e) = (variables(cx, &a[1])?, cx.value(&a[0])?);
+            if let w @ Found::Weak(..) = crate::within::points(cx, &e, &v, true)? { return Ok(w); }
+        }
+        return r;
+    }
+    finding(cx, a)
+}
+fn finding(cx: &mut Cx, a: &[Expr]) -> F {
     let v = variables(cx, &a[1])?;
     let (e, mut needs) = about(cx, &a[0], &v)?;
     let e = if needs.is_empty() {

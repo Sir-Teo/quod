@@ -164,6 +164,13 @@ fn recurrence(cx: &mut Cx, a: &[Expr], name: &str) -> F {
     }
     let (f, n) = (a[1].head().clone(), a[2].clone());
     let f = if a[1].is_atom() { a[1].clone() } else { f };
+    if let Some(v) = crate::forms::curved(cx, &a[0], &f, &n)? {
+        let v = if name == "RSolve" {
+            let v = if a[1].is_atom() { Expr::fn2(sym::FUNCTION, Expr::list(vec![n.clone()]), v) } else { v.subst_raw(&n, a[1].args().first().unwrap_or(&n)) };
+            Expr::list(vec![Expr::list(vec![Expr::fn2(sym::RULE, a[1].clone(), v)])])
+        } else { v };
+        return Ok(Found::Weak(v, Basis::Certified));
+    }
     let Some(mut o) = ask(cx, name, a)? else { return Ok(Found::Nothing) };
     // A rule, as other equations are answered with.
     if let Some(v) = o.value.take() {

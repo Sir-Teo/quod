@@ -92,6 +92,19 @@ pub fn more(cx: &mut Cx, a: &[Expr]) -> F {
     if eqs.iter().any(sudden) {
         return struck(cx, &eqs, y, x);
     }
+    // Pieces as steps
+    let cut = |t: &Expr| matches!(t.head_name(), Some("Piecewise" | "If")) && t.contains(x);
+    if eqs.iter().any(|q| q.any(&mut |t| cut(t))) {
+        let mut with = vec![];
+        for q in &eqs { q.visit(&mut |t| { if cut(t) { with.push(t.clone()); } true }); }
+        let mut es = eqs.clone();
+        for t in with { let Some(s) = as_steps(cx, &t, x)? else { return Ok(Found::Nothing) }; for e in &mut es { *e = e.rebuild_with(&|u| (*u == t).then(|| s.clone()), &mut |u| u); } }
+        let mut all = vec![];
+        for q in &es { all.push(match sides(q) { Some(e) => { let Some(e) = found(cx, "Expand[ee]", &[("ee", &e)])? else { return Ok(Found::Nothing) }; equal(&e, &Expr::from(0)) } None => q.clone() }); }
+        // A start stays as it was written
+        let all = eqs.iter().zip(all).map(|(q, e)| if q.any(&mut |t| cut(t)) { e } else { q.clone() }).collect::<Vec<_>>();
+        return struck(cx, &all, y, x);
+    }
     let area = "SolveODE";
     if !cx.is_built_in(quod_expr::Sym::new(area)) {
         return Ok(Found::Nothing);
@@ -109,6 +122,44 @@ pub fn more(cx: &mut Cx, a: &[Expr]) -> F {
     Ok(Found::Again(if y.is_atom() {
         Expr::list(v.args().iter().map(|s| Expr::list(s.args().iter().map(|r| match r.args_if(sym::RULE) { Some([l, f]) if *l.head() == n => rule(y, &Expr::fn2(sym::FUNCTION, x.clone(), f.clone())), _ => r.clone() }).collect())).collect())
     } else { v }))
+}
+
+/// `If[x < 1, a, b]` and `Piecewise` with bounds of `x` alone, by UnitStep: the piece that holds furthest left, and at every
+/// bound the change to the next one.
+fn as_steps(cx: &mut Cx, t: &Expr, x: &Expr) -> R<Option<Expr>> {
+    let (pieces, rest): (Vec<(Expr, Expr)>, Expr) = match (t.head_name(), t.args()) {
+        (Some("If"), [c, a, b]) => (vec![(a.clone(), c.clone())], b.clone()),
+        (Some("Piecewise"), [v, d @ ..]) => {
+            let Some(v) = v.args_if(sym::LIST).and_then(|v| v.iter().map(|p| match p.args_if(sym::LIST)? { [a, c] => Some((a.clone(), c.clone())), _ => None }).collect::<Option<Vec<_>>>()) else { return Ok(None) };
+            (v, d.first().cloned().unwrap_or(Expr::from(0)))
+        }
+        _ => return Ok(None),
+    };
+    let mut ends: Vec<(f64, Expr)> = vec![];
+    for q in pieces.iter().flat_map(|p| crate::within::parts(&p.1)).filter(|q| !q.is(sym::TRUE)) {
+        let Some(links) = crate::within::links(&q) else { return Ok(None) };
+        for (l, op, r) in links {
+            let v = if l == *x { r } else if r == *x { l } else { return Ok(None) };
+            if op == "Equal" || op == "Unequal" { return Ok(None); }
+            let Some(n) = crate::tool::value_of(cx, &v)? else { return Ok(None) };
+            if ends.iter().all(|e| (e.0 - n).abs() > 1e-12 * (1.0 + n.abs())) { ends.push((n, v)); }
+        }
+    }
+    ends.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if ends.is_empty() { return Ok(None); }
+    let mut out = Expr::from(0);
+    let mut before = Expr::from(0);
+    for k in 0..=ends.len() {
+        let m = if k == 0 { ends[0].0 - 1.0 } else if k == ends.len() { ends[k - 1].0 + 1.0 } else { (ends[k - 1].0 + ends[k].0) / 2.0 };
+        let mut now = rest.clone();
+        for (a, c) in &pieces {
+            match cx.glance(&c.subst_raw(x, &Expr::real(m)), 1_000_000)? { Some(t) if t.is(sym::TRUE) => { now = a.clone(); break; } Some(t) if t.is(sym::FALSE) => {} _ => return Ok(None) }
+        }
+        let jump = minus(&now, &before);
+        out = quod_engine::arith::add(&out, &if k == 0 { now.clone() } else { put("(jj) UnitStep[xx - vv]", &[("jj", &jump), ("xx", x), ("vv", &ends[k - 1].1)]) });
+        before = now;
+    }
+    Ok(Some(out))
 }
 
 /// The equations of a linear system written as `s' = m.s + g`, where `s` are the functions with their derivatives below the

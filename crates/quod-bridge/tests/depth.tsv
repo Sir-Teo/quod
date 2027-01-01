@@ -221,8 +221,8 @@ Limit[HarmonicNumber[n]-Log[n],n->Infinity]	0.57721566490153286	1e-09
 SeriesCoefficient[Gamma[x],{x,0,0}]	-0.57721566490153286	1e-09
 SeriesCoefficient[Gamma[z],{z,-3,-1}]	-0.16666666666666667	1e-09
 SeriesCoefficient[Zeta[s],{s,1,0}]	0.57721566490153286	1e-09
-ArcLength[{Cos[t],Sin[t],t},{t,0,2}]	2.8284271247461901	1e-09
-ArcLength[x^2,{x,0,1}]	1.4789428575445974	1e-09
+PathLength[{Cos[t],Sin[t],t},{t,0,2}]	2.8284271247461901	1e-09
+PathLength[x^2,{x,0,1}]	1.4789428575445974	1e-09
 FourierCoefficient[x^2,x,3]	-0.22222222222222222	1e-09
 FourierSinCoefficient[x,x,4]	-0.5	1e-09
 MellinTransform[Exp[-x^2],x,s]/.s->3	0.44311346272637901	1e-09
@@ -236,3 +236,45 @@ Module[{p,h},{p,h}=HessenbergDecomposition[{{1.,2,3},{4,5,6},{7,8,10}}];p.h.Tran
 NIntegrate[1/(x Log[x]^2),{x,2,Infinity}]	1.4426950408889634	1e-09
 NIntegrate[1/(x Log[x]^(3/2)),{x,3,Infinity}]	1.9081291640000028	1e-08
 NMinimize[x^2-3x+y^2-x y,{x,y},Integers][[1]]	-3.0	1e-09
+# Growing terms, waves without end, periodic minima
+Limit[(3^n+5^n)^(1/n),n->Infinity]	5.0	1e-09
+Limit[(2^n+3^n+7^n)^(1/n),n->Infinity]	7.0	1e-09
+Limit[Exp[x](Exp[1/x-Exp[-x]]-Exp[1/x]),x->Infinity]	-1.0	1e-09
+Limit[x Exp[x^2]Erfc[x],x->Infinity]	0.56418958354775629	1e-09
+Limit[(s-1)Zeta[s],s->1]	1.0	1e-09
+Limit[BesselJ[1,x]/x,x->0]	0.5	1e-09
+Integrate[Cos[x^2],{x,0,Infinity}]	0.62665706865775013	1e-09
+Integrate[Sin[x^3],{x,0,Infinity}]	0.44648975578462461	1e-09
+Integrate[Sin[2x]/Sqrt[x],{x,0,Infinity}]	0.88622692545275801	1e-09
+Integrate[x^(-1/3)Cos[x],{x,0,Infinity}]	0.67705896971320021	1e-09
+FourierCosTransform[Exp[-x],x,w]/.w->2	0.15957691216057307	1e-09
+FourierSinTransform[x Exp[-x],x,w]/.w->2	0.12766152972845846	1e-09
+MinValue[Cos[x]+Sin[x],x]	-1.414213562373095	1e-09
+MaxValue[2Cos[x]+3Sin[x],x]	3.6055512754639893	1e-09
+MaxValue[Sin[x]Cos[x]^2,x]	0.38490017945975051	1e-09
+NMinValue[{(x-1)^2+(y-2)^2,x+y==1},{x,y}]	2.0	1e-09
+FindMinValue[x^4-3x,{x,1}]	-2.0442606669361571	1e-09
+# Sequences that are not linear, step by step
+RSolveValue[{a[n+1]==a[n]/(1+a[n]),a[0]==1},a[n],n]/.n->{1,2,4}	{0.5,0.33333333333333333,0.2}	1e-09
+RSolveValue[{a[n+1]==(2a[n]+1)/(a[n]+2),a[0]==0},a[n],n]/.n->{1,2,4}	{0.5,0.8,0.97560975609756098}	1e-09
+RSolveValue[{a[n+1]==(a[n]+2)/(a[n]+1),a[1]==1},a[n],n]/.n->{1,2,4}	{1.0,1.5,1.4166666666666667}	1e-09
+RSolveValue[{a[n+1]==1/(2-a[n]),a[0]==0},a[n],n]/.n->{1,2,4}	{0.5,0.66666666666666667,0.8}	1e-09
+RSolveValue[{a[n+1]==(a[n]-1)/(a[n]+1),a[0]==3},a[n],n]/.n->{1,2,4}	{0.5,-0.33333333333333333,3.0}	1e-09
+RSolveValue[{a[n+1]==2a[n]^2-1,a[0]==3},a[n],n]/.n->{1,2,4}	{17.0,577.0,886731088897.0}	1e-09
+RSolveValue[{a[n+1]==2a[n]^3,a[1]==3},a[n],n]/.n->{1,2,3}	{3.0,54.0,314928.0}	1e-09
+RSolveValue[{a[n+1]==a[n]^2+2a[n],a[0]==1},a[n],n]/.n->{1,2,4}	{3.0,15.0,65535.0}	1e-09
+RSolveValue[{a[n+1]==2a[n](1-a[n]),a[0]==1/3},a[n],n]/.n->{1,2,4}	{0.44444444444444444,0.49382716049382716,0.49999998838471344}	1e-09
+RSolveValue[{a[n+1]==4a[n](1-a[n]),a[0]==1/3},a[n],n]/.n->{1,2,4}	{0.88888888888888889,0.39506172839506173,0.1684316907668763}	1e-09
+RSolveValue[{a[n+1]==a[n]^2-2,a[0]==5/2},a[n],n]/.n->{1,2,4}	{4.25,16.0625,65536.000015258789}	1e-09
+# Whole numbers in a range, zeros of polynomials, pieces
+x/.Solve[Mod[x^2,11]==5&&0<=x<11,x,Integers]	{4.0,7.0}	1e-09
+{x,y}/.Solve[x^2+y^3==17&&-3<=x<=3&&-3<=y<=3,{x,y},Integers]	{{-3.0,2.0},{3.0,2.0}}	1e-09
+x^3+y^3+z^3/.First[FindInstance[x^3+y^3+z^3==36&&0<x<5,{x,y,z},Integers]]	36.0	1e-09
+x^2+y^2-z^2/.First[FindInstance[x^2+y^2==z^2&&x>0&&y>0&&z>20,{x,y,z},Integers]]	0.0	1e-09
+CountRoots[x^5-3x+1,x]	3.0	1e-09
+CountRoots[x^6-7x^3+2x-1,{x,0,3}]	1.0	1e-09
+Norm[{{1,2},{3,4}}]	5.4649857042190426	1e-09
+LinearSolve[N[Table[1/(i+j-1),{i,8},{j,8}],40],Table[1,{8}]]	{-8.0,504.0,-7560.0,46200.0,-138600.0,216216.0,-168168.0,51480.0}	1e-09
+DSolveValue[{y'[x]==If[x<1,1,0],y[0]==0},y[x],x]/.x->{0.5,2.5}	{0.49999999999999822,0.99999999999999645}	1e-08
+DSolveValue[{y''[x]+y[x]==Piecewise[{{1,0<=x<1}}],y[0]==0,y'[0]==0},y[x],x]/.x->{0.5,2.5}	{0.12241743810962448,0.87188081721466104}	1e-08
+DSolveValue[{y''[x]+3y'[x]+2y[x]==Piecewise[{{x,x<1},{1,x<2}},3],y[0]==0,y'[0]==1},y[x],x]/.x->{0.5,1.5,3.5}	{0.25321201796095671,0.36946568541725794,1.0823811505845833}	1e-08

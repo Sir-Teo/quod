@@ -359,8 +359,8 @@ line("Limit[HarmonicNumber[n]-Log[n],n->Infinity]", mp.euler)
 line("SeriesCoefficient[Gamma[x],{x,0,0}]", -mp.euler)
 line("SeriesCoefficient[Gamma[z],{z,-3,-1}]", -mp.mpf(1) / 6)
 line("SeriesCoefficient[Zeta[s],{s,1,0}]", mp.euler)
-line("ArcLength[{Cos[t],Sin[t],t},{t,0,2}]", 2 * mp.sqrt(2))
-line("ArcLength[x^2,{x,0,1}]", mp.quad(lambda x: mp.sqrt(1 + 4 * x * x), [0, 1]))
+line("PathLength[{Cos[t],Sin[t],t},{t,0,2}]", 2 * mp.sqrt(2))
+line("PathLength[x^2,{x,0,1}]", mp.quad(lambda x: mp.sqrt(1 + 4 * x * x), [0, 1]))
 line("FourierCoefficient[x^2,x,3]", mp.quad(lambda x: x * x * mp.exp(-3j * x), [-mp.pi, 0, mp.pi]) / (2 * mp.pi))
 line("FourierSinCoefficient[x,x,4]", mp.quad(lambda x: x * mp.sin(4 * x), [0, mp.pi]) * 2 / mp.pi)
 line("MellinTransform[Exp[-x^2],x,s]/.s->3", mp.quad(lambda x: x**2 * mp.exp(-x * x), [0, inf]))
@@ -376,3 +376,69 @@ line("Module[{p,h},{p,h}=HessenbergDecomposition[{{1.,2,3},{4,5,6},{7,8,10}}];p.
 line("NIntegrate[1/(x Log[x]^2),{x,2,Infinity}]", 1 / mp.log(2))
 line("NIntegrate[1/(x Log[x]^(3/2)),{x,3,Infinity}]", 2 / mp.sqrt(mp.log(3)), 1e-8)
 line("NMinimize[x^2-3x+y^2-x y,{x,y},Integers][[1]]", min(i * i - 3 * i + j * j - i * j for i in range(-20, 20) for j in range(-20, 20)))
+part("Growing terms, waves without end, periodic minima")
+third = mp.mpf(1) / 3
+line("Limit[(3^n+5^n)^(1/n),n->Infinity]", 5)
+line("Limit[(2^n+3^n+7^n)^(1/n),n->Infinity]", 7)
+line("Limit[Exp[x](Exp[1/x-Exp[-x]]-Exp[1/x]),x->Infinity]", -1)
+line("Limit[x Exp[x^2]Erfc[x],x->Infinity]", 1 / mp.sqrt(mp.pi))
+line("Limit[(s-1)Zeta[s],s->1]", 1)
+line("Limit[BesselJ[1,x]/x,x->0]", mp.mpf(1) / 2)
+line("Integrate[Cos[x^2],{x,0,Infinity}]", mp.sqrt(mp.pi / 8))
+line("Integrate[Sin[x^3],{x,0,Infinity}]", mp.gamma(third) * mp.sin(mp.pi / 6) / 3)
+line("Integrate[Sin[2x]/Sqrt[x],{x,0,Infinity}]", 2 * mp.quadosc(lambda x: mp.sin(2 * x * x), [0, inf], zeros=lambda n: mp.sqrt(mp.pi * n / 2)))
+line("Integrate[x^(-1/3)Cos[x],{x,0,Infinity}]", mp.gamma(2 * third) * mp.cos(mp.pi / 3))
+line("FourierCosTransform[Exp[-x],x,w]/.w->2", mp.sqrt(2 / mp.pi) * mp.quad(lambda x: mp.exp(-x) * mp.cos(2 * x), [0, 5, inf]))
+line("FourierSinTransform[x Exp[-x],x,w]/.w->2", mp.sqrt(2 / mp.pi) * mp.quad(lambda x: x * mp.exp(-x) * mp.sin(2 * x), [0, 5, inf]))
+line("MinValue[Cos[x]+Sin[x],x]", -mp.sqrt(2))
+line("MaxValue[2Cos[x]+3Sin[x],x]", mp.sqrt(13))
+line("MaxValue[Sin[x]Cos[x]^2,x]", max(mp.sin(mp.findroot(mp.diffun(lambda x: mp.sin(x) * mp.cos(x) ** 2), g)) * mp.cos(mp.findroot(mp.diffun(lambda x: mp.sin(x) * mp.cos(x) ** 2), g)) ** 2 for g in (0.6, 2.5, 4, 5.6)))
+line("NMinValue[{(x-1)^2+(y-2)^2,x+y==1},{x,y}]", 2)
+line("FindMinValue[x^4-3x,{x,1}]", -mp.mpf(9) / 4 * (mp.mpf(3) / 4) ** third)
+part("Sequences that are not linear, step by step")
+
+
+def steps(rule, f, start, first=0, at=(1, 2, 4)):
+    a, out = mp.mpf(start[1]), {}
+    for n in range(first, max(at) + 1):
+        out[n] = a
+        a = f(a)
+    line(f"RSolveValue[{{a[n+1]=={rule},a[{first}]=={start[0]}}},a[n],n]/.n->{{{','.join(map(str, at))}}}", [out[n] for n in at])
+
+
+steps("a[n]/(1+a[n])", lambda a: a / (1 + a), ("1", 1))
+steps("(2a[n]+1)/(a[n]+2)", lambda a: (2 * a + 1) / (a + 2), ("0", 0))
+steps("(a[n]+2)/(a[n]+1)", lambda a: (a + 2) / (a + 1), ("1", 1), 1)
+steps("1/(2-a[n])", lambda a: 1 / (2 - a), ("0", 0))
+steps("(a[n]-1)/(a[n]+1)", lambda a: (a - 1) / (a + 1), ("3", 3))
+steps("2a[n]^2-1", lambda a: 2 * a * a - 1, ("3", 3))
+steps("2a[n]^3", lambda a: 2 * a**3, ("3", 3), 1, (1, 2, 3))
+steps("a[n]^2+2a[n]", lambda a: a * a + 2 * a, ("1", 1))
+steps("2a[n](1-a[n])", lambda a: 2 * a * (1 - a), ("1/3", third))
+steps("4a[n](1-a[n])", lambda a: 4 * a * (1 - a), ("1/3", third))
+steps("a[n]^2-2", lambda a: a * a - 2, ("5/2", 2.5))
+part("Whole numbers in a range, zeros of polynomials, pieces")
+line("x/.Solve[Mod[x^2,11]==5&&0<=x<11,x,Integers]", [x for x in range(11) if x * x % 11 == 5])
+line("{x,y}/.Solve[x^2+y^3==17&&-3<=x<=3&&-3<=y<=3,{x,y},Integers]", [[x, y] for x in range(-3, 4) for y in range(-3, 4) if x * x + y**3 == 17])
+line("x^3+y^3+z^3/.First[FindInstance[x^3+y^3+z^3==36&&0<x<5,{x,y,z},Integers]]", 36)
+line("x^2+y^2-z^2/.First[FindInstance[x^2+y^2==z^2&&x>0&&y>0&&z>20,{x,y,z},Integers]]", 0)
+real = lambda c, lo=-1e9, hi=1e9: sum(abs(r.imag) < 1e-9 and lo <= r.real <= hi for r in np.roots(c))
+line("CountRoots[x^5-3x+1,x]", real([1, 0, 0, 0, -3, 1]))
+line("CountRoots[x^6-7x^3+2x-1,{x,0,3}]", real([1, 0, 0, -7, 0, 2, -1], 0, 3))
+line("Norm[{{1,2},{3,4}}]", float(la.norm(np.array([[1, 2], [3, 4]]), 2)))
+line("LinearSolve[N[Table[1/(i+j-1),{i,8},{j,8}],40],Table[1,{8}]]", list(mp.lu_solve(mp.matrix(8, 8) + mp.matrix([[mp.mpf(1) / (i + j + 1) for j in range(8)] for i in range(8)]), mp.ones(8, 1))))
+
+
+def pieces(question, f, y0, at, breaks):
+    y, t, out = np.array(y0, float), 0.0, []
+    for s in sorted({*breaks, *at}):
+        y = solve_ivp(f, (t + 1e-15, s - 1e-15), y, rtol=1e-12, atol=1e-13, method="DOP853").y[:, -1]
+        t = s
+        if s in at:
+            out.append(y[0])
+    line(f"DSolveValue[{question},y[x],x]/.x->{{{','.join(map(str, at))}}}", out, 1e-8)
+
+
+pieces("{y'[x]==If[x<1,1,0],y[0]==0}", lambda t, y: [float(t < 1)], [0], [0.5, 2.5], [1])
+pieces("{y''[x]+y[x]==Piecewise[{{1,0<=x<1}}],y[0]==0,y'[0]==0}", lambda t, y: [y[1], (t < 1) - y[0]], [0, 0], [0.5, 2.5], [1])
+pieces("{y''[x]+3y'[x]+2y[x]==Piecewise[{{x,x<1},{1,x<2}},3],y[0]==0,y'[0]==1}", lambda t, y: [y[1], (t if t < 1 else 1 if t < 2 else 3) - 3 * y[1] - 2 * y[0]], [0, 1], [0.5, 1.5, 3.5], [1, 2])

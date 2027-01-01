@@ -87,8 +87,8 @@ fn implicit(cx: &mut Cx, a: &[Expr]) -> F {
     let (x, r) = of(x);
     let n = match r.first() { None => 1, Some(n) => match n.as_i64() { Some(n) if (1..=8).contains(&n) => n, _ => return cx.refuse(Kind::Input, "The order of a derivative is a whole number from 1 to 8 here") } };
     unknown(cx, &x)?;
-    let y = if y.as_sym().is_some() { y.clone() } else { return cx.refuse(Kind::Input, "ImplicitD[equation, y, x] needs a name for y") };
-    let Some([l, r]) = q.args_if(sym::EQUAL) else { return cx.refuse(Kind::Input, "ImplicitD needs an equation such as x^2 + y^2 == 1") };
+    let y = if y.as_sym().is_some() { y.clone() } else { return cx.refuse(Kind::Input, "ImplicitSlope[equation, y, x] needs a name for y") };
+    let Some([l, r]) = q.args_if(sym::EQUAL) else { return cx.refuse(Kind::Input, "ImplicitSlope needs an equation such as x^2 + y^2 == 1") };
     let g = minus(l, r);
     let w = &[("gg", &g), ("xx", &x), ("yy", &y)];
     let Some(s) = found(cx, "Simplify[-D[gg, xx]/D[gg, yy]]", w)? else { return cx.refuse(Kind::Undefined, format!("The equation does not make {y} a function of {x}")) };
@@ -111,7 +111,7 @@ fn quotient(cx: &mut Cx, a: &[Expr]) -> F {
     for r in &a[1..] {
         let (x, r) = of(r);
         unknown(cx, &x)?;
-        let (k, h) = match &r[..] { [h] => (1, h.clone()), [k, h] => match k.as_i64() { Some(k) if (1..=8).contains(&k) => (k, h.clone()), _ => return cx.refuse(Kind::Input, "The order is a whole number from 1 to 8 here") }, _ => return cx.refuse(Kind::Input, "Write DifferenceQuotient[f, {x, h}]") };
+        let (k, h) = match &r[..] { [h] => (1, h.clone()), [k, h] => match k.as_i64() { Some(k) if (1..=8).contains(&k) => (k, h.clone()), _ => return cx.refuse(Kind::Input, "The order is a whole number from 1 to 8 here") }, _ => return cx.refuse(Kind::Input, "Write StepQuotient[f, {x, h}]") };
         for _ in 0..k {
             f = Expr::call("Divide", vec![minus(&at(&f, &x, &Expr::fn2(sym::PLUS, x.clone(), h.clone())), &f), h.clone()]);
             f = short(cx, &f)?;
@@ -146,10 +146,10 @@ fn length(cx: &mut Cx, a: &[Expr]) -> F {
     let [f, r, rest @ ..] = a else {
         let n = match a[0].args().first().and_then(|p| p.args_if(sym::LIST)) { Some(p) if p.first().is_some_and(|q| q.is_list()) => p[0].len(), Some(p) => p.len(), None => 2 };
         let xs: Vec<Expr> = (0..n).map(|k| Expr::sym(&format!("\u{1}q{k}"))).collect();
-        if !matches!(a[0].head_name(), Some("Circle" | "Line")) { return cx.refuse(Kind::Input, "ArcLength needs a curve such as Circle[{0, 0}, 1] or a formula with a range, ArcLength[{Cos[t], Sin[t]}, {t, 0, 1}]"); }
+        if !matches!(a[0].head_name(), Some("Circle" | "Line")) { return cx.refuse(Kind::Input, "PathLength needs a curve such as Circle[{0, 0}, 1] or a formula with a range, PathLength[{Cos[t], Sin[t]}, {t, 0, 1}]"); }
         return Ok(Found::Again(Expr::call("Integrate", vec![int(1), Expr::fn2(sym::ELEMENT, list(xs), a[0].clone())])));
     };
-    if rest.iter().any(|c| c.as_str().is_none()) { return cx.refuse(Kind::Input, "After the range ArcLength takes the name of coordinates only, \"Polar\""); }
+    if rest.iter().any(|c| c.as_str().is_none()) { return cx.refuse(Kind::Input, "After the range PathLength takes the name of coordinates only, \"Polar\""); }
     let (t, ends) = of(r);
     let [lo, hi] = &ends[..] else { return cx.refuse(Kind::Input, "The length of a curve needs a range such as {x, 0, 1}") };
     unknown(cx, &t)?;
@@ -158,7 +158,7 @@ fn length(cx: &mut Cx, a: &[Expr]) -> F {
         (Some(v), None) => v.to_vec(),
         // {r, theta} along the curve
         (Some([p, q]), Some("Polar")) => vec![put("pp Cos[qq]", &[("pp", p), ("qq", q)]), put("pp Sin[qq]", &[("pp", p), ("qq", q)])],
-        _ => return cx.refuse(Kind::Unsupported, "ArcLength knows Cartesian coordinates, and \"Polar\" for {r, angle}"),
+        _ => return cx.refuse(Kind::Unsupported, "PathLength knows Cartesian coordinates, and \"Polar\" for {r, angle}"),
     };
     let sum = Expr::of(sym::PLUS, parts.iter().map(|p| put("D[pp, tt]^2", &[("pp", p), ("tt", &t)])).collect());
     let range = list(vec![t.clone(), lo.clone(), hi.clone()]);
@@ -430,9 +430,73 @@ pub fn essential(cx: &mut Cx, f: &Expr, x: &Expr, n: i64) -> R<Option<Expr>> {
 }
 
 // ---------- limits and sums ----------
+/// `3^n + 5^n` as `5^n (1 + (3/5)^n)` in powers and logarithms, and `Exp[1/x - Exp[-x]]` in a sum as `Exp[1/x] Exp[-Exp[-x]]`.
+fn leading(cx: &mut Cx, f: &Expr, x: &Expr, more: bool) -> R<Option<Expr>> {
+    // c b^(k x) with a number b
+    let base = |t: &Expr| -> Option<f64> {
+        let mut b = 1.0;
+        for g in crate::families::factors(t) {
+            if let Some([p, e]) = g.args_if(sym::POWER) {
+                if !p.contains(x) && e.contains(x) { b *= quod_engine::numeric::real(p)?.powf(quod_engine::numeric::real(&at(e, x, &int(1)))? - quod_engine::numeric::real(&at(e, x, &int(0)))?); }
+            }
+        }
+        (b.is_finite() && b > 0.0).then_some(b)
+    };
+    let mut change = false;
+    let g = f.rebuild_with(&|_| None, &mut |t| {
+        let (log, sum) = match (t.head_name(), t.args()) { (Some("Log"), [u]) => (true, u.clone()), (Some("Power"), [u, k]) if k.contains(x) => (false, u.clone()), _ => return t };
+        let Some(v) = sum.args_if(sym::PLUS) else { return t };
+        let Some(b) = v.iter().map(&base).collect::<Option<Vec<f64>>>() else { return t };
+        let big = (0..v.len()).max_by(|i, j| b[*i].total_cmp(&b[*j])).unwrap();
+        let ok = b[big] > 1.0 && b.iter().enumerate().all(|(i, c)| i == big || *c < b[big] * (1.0 - 1e-12)) && v[big].args_if(sym::POWER).is_some_and(|p| p[1] == *x && p[0].as_rat().is_some());
+        if !ok { return t; }
+        change = true;
+        let top = v[big].args()[0].clone();
+        let rest = Expr::of(sym::PLUS, std::iter::once(int(1)).chain(v.iter().enumerate().filter(|(i, _)| *i != big).map(|(_, w)| match w.args_if(sym::POWER) { Some([p, e]) if e == x => put("(pp/tt)^xx", &[("pp", p), ("tt", &top), ("xx", x)]), _ => put("ww tt^(-xx)", &[("ww", w), ("tt", &top), ("xx", x)]) })).collect());
+        if log { put("xx Log[tt] + Log[rr]", &[("xx", x), ("tt", &top), ("rr", &rest)]) } else { put("tt^(xx kk) rr^kk", &[("tt", &top), ("xx", x), ("rr", &rest), ("kk", &t.args()[1])]) }
+    });
+    if change { return cx.glance(&g, 20_000_000); }
+    let e = put("E", &[]);
+    let split = |t: &Expr| t.args_if(sym::POWER).is_some_and(|p| p[0] == e && p[1].args_if(sym::PLUS).is_some_and(|v| v.iter().any(|s| s.any(&mut |q| q.args_if(sym::POWER).is_some_and(|q| q[0] == e && q[1].contains(x))) && v.iter().any(|s| s.contains(x)))));
+    if !f.any(&mut |t| split(t)) { return Ok(None); }
+    // Kept apart by letters, or the product becomes one power again
+    let mut parts: Vec<(Expr, Expr)> = vec![];
+    let g = f.rebuild_with(&|_| None, &mut |t| {
+        if !split(&t) { return t; }
+        let (deep, flat): (Vec<Expr>, Vec<Expr>) = t.args()[1].args().iter().cloned().partition(|s| s.any(&mut |q| q.args_if(sym::POWER).is_some_and(|q| q[0] == e && q[1].contains(x))));
+        let (d, r) = (Expr::of(sym::PLUS, deep), Expr::fn2(sym::POWER, e.clone(), Expr::of(sym::PLUS, flat)));
+        // Small ones only: Exp[d] = 1 + d + d^2/2 + ...
+        let name = Expr::sym(&format!("\u{1}d{}", parts.len()));
+        parts.push((name.clone(), d));
+        Expr::fn2(sym::TIMES, r, Expr::fn2(sym::PLUS, int(1), name))
+    });
+    let mut g = g;
+    for (n, d) in &parts {
+        if !cx.glance(&put("Limit[dd, xx -> Infinity]", &[("dd", d), ("xx", x)]), 50_000_000)?.is_some_and(|v| v.is_int(0)) { return Ok(None); }
+        g = at(&g, n, &put(if more { "dd + dd^2/2 + dd^3/6 + dd^4/24 + dd^5" } else { "dd + dd^2/2 + dd^3/6 + dd^4/24" }, &[("dd", d)]));
+    }
+    Ok(cx.glance(&put("Expand[gg]", &[("gg", &g)]), 50_000_000)?.filter(|g| g != f))
+}
 /// Limits towards Infinity of harmonic numbers and their like, and of a sign that changes all the time.
 pub fn limit(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr) -> F {
-    if !to.is(sym::INFINITY) { return Ok(Found::Nothing); }
+    if !to.is(sym::INFINITY) {
+        if to.any(&mut |t| t.is(sym::INFINITY)) || to.contains(x) { return Ok(Found::Nothing); }
+        // The functions as they are near that place. If more orders change nothing, there are enough
+        let mut ends = vec![];
+        for n in [3, 6] {
+            let Some(g) = nearby(cx, f, x, to, n)?.filter(|g| g != f) else { return Ok(Found::Nothing) };
+            let Some(v) = cx.glance(&put("Limit[gg, xx -> aa]", &[("gg", &g), ("xx", x), ("aa", to)]), 200_000_000)?.filter(|v| !has_head(v, "Limit") && !v.contains(&Expr::sym(NAMELESS))) else { return Ok(Found::Nothing) };
+            ends.push(v);
+        }
+        return Ok(if ends[0] == ends[1] { Found::Weak(ends[0].clone(), Basis::Certified) } else { Found::Nothing });
+    }
+    // What is left out of an exponential series is less than one more power of it. That much more must change nothing
+    let mut seen: Option<Expr> = None;
+    for more in [false, true] {
+        let Some(g) = leading(cx, f, x, more)? else { break };
+        let Some(v) = cx.glance(&put("Limit[gg, xx -> Infinity]", &[("gg", &g), ("xx", x)]), 300_000_000)?.filter(|v| !has_head(v, "Limit")) else { return Ok(Found::Nothing) };
+        match seen { None => seen = Some(v), Some(s) => return Ok(if s == v { Found::Weak(v, Basis::Certified) } else { Found::Nothing }) }
+    }
     // (-1)^n: along the even and along the odd numbers
     let turns = |t: &Expr| t.args_if(sym::POWER).is_some_and(|p| p[0].is_int(-1) && p[1].contains(x));
     if f.any(&mut |t| turns(t)) {
@@ -463,9 +527,14 @@ pub fn limit(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr) -> F {
                 (Some("PolyGamma"), [o, _]) if o.is_int(0) => "Log[uu] - 1/(2 uu) - 1/(12 uu^2) + 1/(120 uu^4) - 1/(252 uu^6) + 1/(240 uu^8) + ee/uu^9",
                 (Some("PolyGamma"), [o, _]) if o.is_int(1) => "1/uu + 1/(2 uu^2) + 1/(6 uu^3) - 1/(30 uu^5) + 1/(42 uu^7) + ee/uu^8",
                 (Some("LogGamma"), [_]) => "(uu - 1/2) Log[uu] - uu + Log[2 Pi]/2 + 1/(12 uu) - 1/(360 uu^3) + 1/(1260 uu^5) + ee/uu^7",
+                (Some("Erfc"), [_]) => "Exp[-uu^2]/(uu Sqrt[Pi]) (1 - 1/(2 uu^2) + 3/(4 uu^4) - 15/(8 uu^6) + ee/uu^8)",
+                (Some("Erf"), [_]) => "1 - Exp[-uu^2]/(uu Sqrt[Pi]) (1 - 1/(2 uu^2) + 3/(4 uu^4) - 15/(8 uu^6) + ee/uu^8)",
+                (Some("Erfi"), [_]) => "Exp[uu^2]/(uu Sqrt[Pi]) (1 + 1/(2 uu^2) + 3/(4 uu^4) + 15/(8 uu^6) + ee/uu^8)",
+                (Some("ExpIntegralEi" | "LogIntegral"), [_]) => "Exp[uu]/uu (1 + 1/uu + 2/uu^2 + 6/uu^3 + 24/uu^4 + ee/uu^5)",
                 _ => return t,
             };
-            let u = t.args()[t.len() - 1].clone();
+            // LogIntegral[u] is ExpIntegralEi[Log[u]]
+            let u = if t.head_name() == Some("LogIntegral") { Expr::fn1(sym::LOG, t.args()[0].clone()) } else { t.args()[t.len() - 1].clone() };
             if !u.contains(x) { return t; }
             any = true;
             put(way, &[("uu", &u), ("ee", &int(extra))])
@@ -473,7 +542,7 @@ pub fn limit(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr) -> F {
         if !any { return Ok(Found::Nothing); }
         // All arguments have to grow
         let mut us = vec![];
-        f.visit(&mut |t| { if matches!(t.head_name(), Some("HarmonicNumber" | "PolyGamma" | "LogGamma")) && t.contains(x) { us.push(t.args()[t.len() - 1].clone()); } true });
+        f.visit(&mut |t| { if matches!(t.head_name(), Some("HarmonicNumber" | "PolyGamma" | "LogGamma" | "Erf" | "Erfc" | "Erfi" | "ExpIntegralEi" | "LogIntegral")) && t.contains(x) { us.push(t.args()[t.len() - 1].clone()); } true });
         for u in us { if !cx.glance(&put("Limit[uu, xx -> Infinity]", &[("uu", &u), ("xx", x)]), 60_000_000)?.is_some_and(|v| v.is(sym::INFINITY)) { return Ok(Found::Nothing); } }
         let Some(v) = cx.glance(&put("Limit[gg, xx -> Infinity]", &[("gg", &g), ("xx", x)]), 300_000_000)?.filter(|v| !has_head(v, "Limit")) else { return Ok(Found::Nothing) };
         ends.push(v);
@@ -517,6 +586,59 @@ pub fn abel(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> F {
     Ok(Found::Weak(v, Basis::Certified))
 }
 
+// ---------- recurrences that are not linear ----------
+/// `a[n + 1]` as a fraction of linear formulas of `a[n]`, by the power of a matrix; and the quadratic ones that a change of the
+/// letter brings to `b -> b^2` or to `b -> b^2 - 2`, which doubles an angle. Powers `c a[n]^k` with a whole `k` as well.
+pub fn curved(cx: &mut Cx, eqs: &Expr, f: &Expr, n: &Expr) -> R<Option<Expr>> {
+    let eqs = crate::within::parts(eqs);
+    let calls = |e: &Expr| -> Vec<Expr> { let mut v = vec![]; e.visit(&mut |t| { if let (true, [u]) = (t.head() == f && !t.is_atom(), t.args()) { v.push(u.clone()); } true }); v };
+    let (steps, starts): (Vec<Expr>, Vec<Expr>) = eqs.into_iter().partition(|q| calls(q).iter().any(|u| u.contains(n)));
+    let ([step], [start]) = (&steps[..], &starts[..]) else { return Ok(None) };
+    let Some([k0, v0]) = start.args_if(sym::EQUAL).and_then(|q| { let (l, r) = if q[0].head() == f { (&q[0], &q[1]) } else { (&q[1], &q[0]) }; (l.head() == f && l.len() == 1).then(|| [l.args()[0].clone(), r.clone()]) }) else { return Ok(None) };
+    let mut shifts = vec![];
+    for u in calls(step) { let Some(s) = quod_engine::simplify::simplify(&minus(&u, n)).as_i64() else { return Ok(None) }; if !shifts.contains(&s) { shifts.push(s); } }
+    shifts.sort();
+    let [low, high] = shifts[..] else { return Ok(None) };
+    if high - low != 1 { return Ok(None); }
+    let (now, next) = (Expr::sym("\u{1}a"), Expr::sym("\u{1}b"));
+    let e = step.rebuild_with(&|_| None, &mut |t| if t.head() == f && t.len() == 1 && !t.is_atom() { if quod_engine::simplify::simplify(&minus(&t.args()[0], n)).as_i64() == Some(low) { now.clone() } else { next.clone() } } else { t });
+    let Some(r) = found(cx, "bb /. First[Solve[qq, bb]]", &[("bb", &next), ("qq", &e)])?.filter(|r| !r.contains(n) && !r.contains(&next) && r.contains(&now)) else { return Ok(None) };
+    if found(cx, "D[rr, aa]", &[("rr", &r), ("aa", &now)])?.is_none_or(|d| !d.contains(&now)) { return Ok(None); }
+    let m = put("nn - kk", &[("nn", n), ("kk", &k0)]);
+    let mut out = None;
+    let Some(parts) = found(cx, "{Numerator[Together[rr]], Denominator[Together[rr]]}", &[("rr", &r)])?.and_then(|p| elements(&p)) else { return Ok(None) };
+    let Some(cs) = found(cx, "{CoefficientList[pp, aa], CoefficientList[qq, aa]}", &[("pp", &parts[0]), ("qq", &parts[1]), ("aa", &now)])?.and_then(|p| p.args().iter().map(elements).collect::<Option<Vec<_>>>()) else { return Ok(None) };
+    let of = |v: &[Expr], k: usize| v.get(k).cloned().unwrap_or(int(0));
+    if cs.iter().all(|c| c.len() <= 2) {
+        let mat = list(vec![list(vec![of(&cs[0], 1), of(&cs[0], 0)]), list(vec![of(&cs[1], 1), of(&cs[1], 0)])]);
+        out = found(cx, "Simplify[Assuming[Element[nn, Integers], With[{v = MatrixPower[mm, kk] . {aa, 1}}, v[[1]]/v[[2]]]]]", &[("nn", n), ("mm", &mat), ("kk", &m), ("aa", &v0)])?;
+        cx.note("A fraction of linear formulas: its steps one after the other are the power of a matrix.");
+    } else if cs[1].len() == 1 && cs[0].len() == 3 {
+        let (c, b, a) = (put("cc/dd", &[("cc", &of(&cs[0], 0)), ("dd", &cs[1][0])]), put("cc/dd", &[("cc", &of(&cs[0], 1)), ("dd", &cs[1][0])]), put("cc/dd", &[("cc", &of(&cs[0], 2)), ("dd", &cs[1][0])]));
+        let w = &[("aa", &a), ("bb", &b), ("cc", &c), ("vv", &v0), ("mm", &m)];
+        let kind = found(cx, "Simplify[bb/2 + aa cc - bb^2/4]", w)?;
+        // b = a x + b/2 goes to b^2 + kind
+        let b0 = found(cx, "Simplify[aa vv + bb/2]", w)?;
+        let (Some(kind), Some(b0)) = (kind, b0) else { return Ok(None) };
+        let w = &[("aa", &a), ("bb", &b), ("zz", &b0), ("mm", &m)];
+        if kind.is_int(0) { out = found(cx, "Simplify[(zz^(2^mm) - bb/2)/aa]", w)?; }
+        if kind.is_int(-2) { out = found(cx, "Simplify[(2 Cos[2^mm ArcCos[zz/2]] - bb/2)/aa]", w)?; cx.note("Every step doubles an angle."); }
+    } else if cs[1].len() == 1 && cs[0].iter().rev().skip(1).all(|c| c.is_int(0)) {
+        let w = &[("cc", &cs[0][cs[0].len() - 1]), ("dd", &cs[1][0]), ("kk", &int(cs[0].len() as i64 - 1)), ("vv", &v0), ("mm", &m)];
+        out = found(cx, "Simplify[(cc/dd)^((kk^mm - 1)/(kk - 1)) vv^(kk^mm)]", w)?;
+    }
+    let Some(out) = out else { return Ok(None) };
+    // The first steps one by one
+    let set = |e: &Expr| letters(&list(vec![r.clone(), v0.clone()])).into_iter().filter(|l| *l != now).enumerate().fold(e.clone(), |e, (i, l)| at(&e, &l, &Expr::frac([3, 5, 7, 4][i % 4], 11)));
+    let (r, mut a, Some(k0)) = (set(&r), set(&v0), k0.as_i64()) else { return Ok(None) };
+    for k in 0..5 {
+        let (Some(x), Some(y)) = (value_of(cx, &a)?, value_of(cx, &at(&set(&out), n, &int(k0 + k)))?) else { return Ok(None) };
+        if (x - y).abs() > 1e-9 * (1e-3 + x.abs()) { return Ok(None); }
+        a = at(&r, &now, &a);
+        a = match cx.glance(&a, 5_000_000)? { Some(a) => a, None => return Ok(None) };
+    }
+    Ok(Some(out))
+}
 // ---------- recurrences for several sequences ----------
 /// As many sequences as equations, each next term made of the last ones with constant factors: the powers of a matrix.
 pub fn sequences(cx: &mut Cx, a: &[Expr]) -> F {
@@ -682,6 +804,37 @@ fn mellin(cx: &mut Cx, a: &[Expr]) -> F {
     if unfinished(&v) { return Ok(Found::Nothing); }
     Ok(Found::Weak(v, Basis::Certified))
 }
+/// The different real zeros and how often each is one.
+fn real_zeros(cx: &mut Cx, p: &Expr, x: &Expr) -> R<Vec<(quod_reals::ralg::RealAlg, u32)>> {
+    let cs: Option<Vec<quod_num::Rat>> = found(cx, "CoefficientList[pp, xx]", &[("pp", p), ("xx", x)])?.and_then(|c| elements(&c)).and_then(|c| c.iter().map(crate::decimals::exactly).collect());
+    let Some(cs) = cs.filter(|c| c.iter().any(|c| !c.is_zero())) else { return cx.refuse(Kind::Unsupported, format!("{} is no polynomial of {x} with fractions", p.text(60).0)) };
+    cx.spend(1000 * (cs.len() * cs.len()) as u64)?;
+    match quod_reals::ralg::RealAlg::roots_of(&cs) { Ok(r) => Ok(r), Err(_) => cx.refuse(Kind::Budget, "The real zeros took too long") }
+}
+fn count_roots(cx: &mut Cx, a: &[Expr]) -> F {
+    let (x, ends) = match a[1].args_if(sym::LIST) { Some([x, lo, hi]) => (x.clone(), Some((lo.clone(), hi.clone()))), Some(_) => return cx.refuse(Kind::Input, "The range of CountRoots is {x, a, b}"), None => (a[1].clone(), None) };
+    unknown(cx, &x)?;
+    let z = real_zeros(cx, &a[0], &x)?;
+    let ends = match ends { None => None, Some((lo, hi)) => { let (Some(l), Some(h)) = (lo.as_rat(), hi.as_rat()) else { return cx.refuse(Kind::Unsupported, "The ends of the range have to be fractions") }; Some((quod_reals::ralg::RealAlg::rat(l.clone()), quod_reals::ralg::RealAlg::rat(h.clone()))) } };
+    let n: u32 = z.iter().filter(|z| ends.as_ref().is_none_or(|(l, h)| z.0 >= *l && z.0 <= *h)).map(|z| z.1).sum();
+    Ok(Found::Weak(int(n as i64), Basis::Certified))
+}
+fn root_intervals(cx: &mut Cx, a: &[Expr]) -> F {
+    let [x] = &a[0].variables()[..] else { return cx.refuse(Kind::Input, "RootIntervals needs a polynomial of one letter") };
+    let z = real_zeros(cx, &a[0], x)?;
+    let pair = |r: &quod_reals::ralg::RealAlg| { let (l, h) = r.bounds(8); list(vec![Expr::rat(l), Expr::rat(h)]) };
+    Ok(Found::Weak(list(vec![list(z.iter().map(|z| pair(&z.0)).collect()), list(z.iter().map(|z| int(z.1 as i64)).collect())]), Basis::Certified))
+}
+/// The transform with Cos or Sin over the positive numbers; each is its own inverse.
+fn half_wave(cx: &mut Cx, a: &[Expr], wave: &str) -> F {
+    unknown(cx, &a[1])?;
+    unknown(cx, &a[2])?;
+    let body = put("ff hh[ww xx]", &[("ff", &a[0]), ("hh", &Expr::sym(wave)), ("ww", &a[2]), ("xx", &a[1])]);
+    let q = put("Assuming[ww > 0, Integrate[bb, {xx, 0, Infinity}]]", &[("bb", &body), ("ww", &a[2]), ("xx", &a[1])]);
+    let v = cx.value(&q)?;
+    if unfinished(&v) { return Ok(Found::Nothing); }
+    Ok(Found::Again(put("Simplify[Sqrt[2/Pi] vv]", &[("vv", &v)])))
+}
 /// Where a formula with cases, steps or absolute values changes, as numbers.
 fn breaks(cx: &mut Cx, f: &Expr, x: &Expr) -> R<Option<Vec<(f64, Expr)>>> {
     let mut at_: Vec<Expr> = vec![];
@@ -800,12 +953,11 @@ const fn f(name: &'static str, usage: &'static str, lo: usize, hi: usize) -> Fun
 }
 pub const FUNCTIONS: &[Function] = &[
     f("Dt", "Dt[f] is the total derivative, where every letter may depend on the others; Dt[f, x] the one by x; Constants -> {a} names letters that stand still", 1, usize::MAX).search(total, claims::never).examples(&[("Dt[x y]", "y Dt[x]+x Dt[y]"), ("Dt[a x^2,x,Constants->{a}]", "2 a x")]),
-    f("ImplicitD", "ImplicitD[equation, y, x] is the derivative of the y that the equation makes a function of x; {x, 2} in place of x the second one", 3, 4).search(implicit, claims::never).examples(&[("ImplicitD[x^2+y^2==1,y,x]", "-x/y")]),
-    f("DifferenceQuotient", "DifferenceQuotient[f, {x, h}] is (f(x + h) - f(x))/h", 2, usize::MAX).binds(second).search(quotient, claims::never).examples(&[("DifferenceQuotient[x^2,{x,h}]", "h+2 x")]),
+    f("ImplicitSlope", "ImplicitSlope[equation, y, x] is the derivative of the y that the equation makes a function of x; {x, 2} in place of x the second one", 3, 4).search(implicit, claims::never).examples(&[("ImplicitSlope[x^2+y^2==1,y,x]", "-x/y")]),
+    f("StepQuotient", "StepQuotient[f, {x, h}] is (f(x + h) - f(x))/h", 2, usize::MAX).binds(second).search(quotient, claims::never).examples(&[("StepQuotient[x^2,{x,h}]", "h+2 x")]),
     f("DifferenceDelta", "DifferenceDelta[f, x] is f(x + 1) - f(x); {x, n} takes it n times, and {x, n, h} in steps of h", 2, usize::MAX).binds(second).search(|cx, a| steps(cx, a, "DifferenceDelta"), claims::never).examples(&[("DifferenceDelta[x^2,x]", "1+2 x")]),
     f("DiscreteRatio", "DiscreteRatio[f, x] is f(x + 1)/f(x)", 2, usize::MAX).binds(second).search(|cx, a| steps(cx, a, "DiscreteRatio"), claims::never).examples(&[("DiscreteRatio[n!,n]", "n+1")]),
     f("DiscreteShift", "DiscreteShift[f, x] is f(x + 1), and DiscreteShift[f, {x, n}] is f(x + n)", 2, usize::MAX).binds(second).search(|cx, a| steps(cx, a, "DiscreteShift"), claims::never).examples(&[("DiscreteShift[a^n,{n,2}]", "a^(n+2)")]),
-    f("ArcLength", "ArcLength[f, {x, a, b}] is the length of the graph of f, ArcLength[{x, y}, {t, a, b}] the length of the way of a point, and ArcLength[Circle[{0, 0}, r]] the length of a figure", 1, 3).attrs(HOLD_FIRST).binds(ranged).search(length, claims::never).examples(&[("ArcLength[{3 Cos[t],3 Sin[t]},{t,0,Pi/2}]", "3 Pi/2")]),
     f("FourierCoefficient", "FourierCoefficient[f, x, n] is the factor of E^(I n x) in the Fourier series of f on the range from -Pi to Pi", 3, 3).binds(ranged).search(|cx, a| coefficient(cx, a, Wave::Both), claims::never).examples(&[("FourierCoefficient[x^2,x,1]", "-2")]),
     f("FourierSinCoefficient", "FourierSinCoefficient[f, x, n] is the factor of Sin[n x] in the series of sines on the range from 0 to Pi", 3, 3).binds(ranged).search(|cx, a| coefficient(cx, a, Wave::Sin), claims::never).examples(&[("FourierSinCoefficient[x,x,2]", "-1")]),
     f("FourierCosCoefficient", "FourierCosCoefficient[f, x, n] is the factor of Cos[n x] in the series of cosines on the range from 0 to Pi", 3, 3).binds(ranged).search(|cx, a| coefficient(cx, a, Wave::Cos), claims::never).examples(&[("FourierCosCoefficient[x^2,x,2]", "1")]),
@@ -813,5 +965,12 @@ pub const FUNCTIONS: &[Function] = &[
     f("FourierSinSeries", "FourierSinSeries[f, x, n] is the series of sines of f on the range from 0 to Pi, up to Sin[n x]", 3, 3).binds(ranged).search(|cx, a| waves(cx, a, Wave::Sin), claims::never).examples(&[("FourierSinSeries[1,x,3]", "4 Sin[x]/Pi+4 Sin[3 x]/(3 Pi)")]),
     f("FourierCosSeries", "FourierCosSeries[f, x, n] is the series of cosines of f on the range from 0 to Pi, up to Cos[n x]", 3, 3).binds(ranged).search(|cx, a| waves(cx, a, Wave::Cos), claims::never).examples(&[("FourierCosSeries[x,x,1]", "Pi/2-4 Cos[x]/Pi")]),
     f("MellinTransform", "MellinTransform[f, x, s] is the integral of x^(s - 1) f over x from 0 to Infinity", 3, 3).binds(ranged).search(mellin, claims::never).examples(&[("MellinTransform[E^(-x),x,s]", "Gamma[s]")]),
+    f("FourierCosTransform", "FourierCosTransform[f, x, w] is Sqrt[2/Pi] times the integral of f Cos[w x] over x from 0 to Infinity, for w > 0", 3, 3).binds(ranged).search(|cx, a| half_wave(cx, a, "Cos"), claims::never).examples(&[("FourierCosTransform[E^(-x),x,w]", "Sqrt[2/Pi]/(1+w^2)")]),
+    f("FourierSinTransform", "FourierSinTransform[f, x, w] is Sqrt[2/Pi] times the integral of f Sin[w x] over x from 0 to Infinity, for w > 0", 3, 3).binds(ranged).search(|cx, a| half_wave(cx, a, "Sin"), claims::never).examples(&[("FourierSinTransform[E^(-x),x,w]", "Sqrt[2/Pi] w/(1+w^2)")]),
+    f("InverseFourierCosTransform", "InverseFourierCosTransform[f, x, w] is Sqrt[2/Pi] times the integral of f Cos[w x] over x from 0 to Infinity, for w > 0", 3, 3).binds(ranged).search(|cx, a| half_wave(cx, a, "Cos"), claims::never).examples(&[("InverseFourierCosTransform[E^(-x),x,w]", "Sqrt[2/Pi]/(1+w^2)")]),
+    f("InverseFourierSinTransform", "InverseFourierSinTransform[f, x, w] is Sqrt[2/Pi] times the integral of f Sin[w x] over x from 0 to Infinity, for w > 0", 3, 3).binds(ranged).search(|cx, a| half_wave(cx, a, "Sin"), claims::never).examples(&[("InverseFourierSinTransform[E^(-x),x,w]", "Sqrt[2/Pi] w/(1+w^2)")]),
+    f("CountRoots", "CountRoots[p, x] is the number of real zeros of a polynomial, each as often as it is one; CountRoots[p, {x, a, b}] counts those from a to b", 2, 2).search(count_roots, claims::never).examples(&[("CountRoots[x^5-3x+1,x]", "3"), ("CountRoots[(x-1)^2(x+2),{x,0,5}]", "2")]),
+    f("RootIntervals", "RootIntervals[p] gives for each different real zero of a polynomial an interval that has no other, and how often it is one", 1, 1).search(root_intervals, claims::never).examples(&[("Length[First[RootIntervals[x^5-3x+1]]]", "3"), ("RootIntervals[(x-1)^2(x+2)]", "{{{-2,-2},{1,1}},{1,2}}")]),
+    f("PathLength", "PathLength[f, {x, a, b}] is the length of the graph of f, PathLength[{x, y}, {t, a, b}] the length of the way of a point, and PathLength[Circle[{0, 0}, r]] the length of a figure", 1, 3).attrs(HOLD_FIRST).binds(ranged).search(length, claims::never).examples(&[("PathLength[{3 Cos[t],3 Sin[t]},{t,0,Pi/2}]", "3 Pi/2")]),
     f("Convolve", "Convolve[f, g, x, y] is the integral of f(x) g(y - x) over all x", 4, 4).binds(|a| vec![a[2].clone()]).search(convolve, claims::never).examples(&[("Convolve[E^(-x^2),E^(-x^2),x,y]", "Sqrt[Pi/2] E^(-y^2/2)")]),
 ];

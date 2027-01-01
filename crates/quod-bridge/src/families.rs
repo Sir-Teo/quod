@@ -425,6 +425,45 @@ fn by_parts(cx: &mut Cx, f: &Expr, x: &Expr) -> R<Option<Expr>> {
     Ok(Some(plus(sum)))
 }
 /// One of the families as it stands.
+/// Sums of `c x^p Cos[b x]` and `c x^p Sin[b x]` from 0 on, after `u = x^k` in a wave of `x^k`: the Mellin transform of a wave.
+fn waves(cx: &mut Cx, f: &Expr, x: &Expr, needs: &mut Vec<Expr>) -> R<Option<Expr>> {
+    let mut out = vec![];
+    let Some(f) = found(cx, "Expand[ff]", &[("ff", f)])? else { return Ok(None) };
+    for t in terms(&f) {
+        let (mut rest, mut p, mut wave) = (vec![], Rat::zero(), None);
+        for g in factors(&t) {
+            if !g.contains(x) { rest.push(g); continue; }
+            let (b, k) = g.args_if(sym::POWER).map_or((&g, Some(Rat::from(1))), |q| (&q[0], q[1].as_rat().map(|r| r.clone())));
+            if b == x { let Some(k) = k else { return Ok(None) }; p = &p + &k; continue; }
+            let (Some(h @ ("Sin" | "Cos")), [u], None) = (g.head_name(), g.args(), &wave) else { return Ok(None) };
+            // b x^k
+            let (mut by, mut k) = (vec![], None);
+            for w in factors(u) {
+                if !w.contains(x) { by.push(w); continue; }
+                let (v, e) = w.args_if(sym::POWER).map_or((&w, Some(Rat::from(1))), |q| (&q[0], q[1].as_rat().map(|r| r.clone())));
+                if v != x || k.is_some() { return Ok(None); }
+                k = e;
+            }
+            wave = Some((h == "Sin", times(by), k));
+        }
+        let Some((sine, b, Some(k))) = wave else { return Ok(None) };
+        let zero = Rat::zero();
+        if k <= zero { return Ok(None); }
+        let s = &(&p + &Rat::from(1)) / &k;
+        if s >= Rat::from(1) || s <= if sine { Rat::from(-1) } else { zero.clone() } { return Ok(None); }
+        if b.as_rat().is_none_or(|b| b <= zero) { needs.push(Expr::fn2(sym::GREATER, b.clone(), int(0))); }
+        let with = [("cc", &times(rest)), ("bb", &b), ("ss", &rat(&s)), ("kk", &rat(&k))];
+        out.push(if s.is_zero() { put("cc Pi/(2 kk)", &with) } else { put(if sine { "cc Gamma[ss] Sin[Pi ss/2] bb^(-ss)/kk" } else { "cc Gamma[ss] Cos[Pi ss/2] bb^(-ss)/kk" }, &with) });
+    }
+    Ok((!out.is_empty()).then(|| plus(out)))
+}
+/// With `u` for the power of `x` in the waves, whose areas between the zeros can then be added up.
+fn stretched(cx: &mut Cx, f: &Expr, x: &Expr) -> R<Expr> {
+    let mut k = None;
+    f.visit(&mut |t| { if let (Some("Sin" | "Cos"), [u]) = (t.head_name(), t.args()) { u.visit(&mut |p| { if let Some([b, e]) = p.args_if(sym::POWER) { if b == x && k.is_none() { k = e.as_rat().map(|r| r.clone()); } } true }); } true });
+    let Some(k) = k.filter(|k| *k > Rat::zero()) else { return Ok(f.clone()) };
+    Ok(found(cx, "PowerExpand[(ff /. xx -> xx^(1/kk)) xx^(1/kk - 1)/kk]", &[("ff", f), ("xx", x), ("kk", &rat(&k))])?.unwrap_or(f.clone()))
+}
 fn plain(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, needs: &mut Vec<Expr>) -> R<Option<Expr>> {
     let half = put("Pi/2", &[]);
     let half = cx.value(&half)?;
@@ -573,6 +612,13 @@ pub fn closed(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> R<Option
         (g, int(0))
     } else { (f.clone(), lo.clone()) };
     let mut more = vec![];
+    if lo.is_int(0) && hi.is(sym::INFINITY) && has_head(&f, "Sin") | has_head(&f, "Cos") {
+        if let Some(v) = waves(cx, &f, x, &mut more)? {
+            let g = stretched(cx, &f, x)?;
+            if let Some(value) = tested(cx, &g, x, &lo, hi, &v, &more)? { return Ok(Some(Closed { value, how: KNOWN.into(), needs: more })); }
+        }
+        more.clear();
+    }
     if let Some(v) = plain(cx, &f, x, &lo, hi, &mut more)? {
         if let Some(value) = tested(cx, &whole, x, &from, hi, &v, &more)? { return Ok(Some(Closed { value, how: KNOWN.into(), needs: more })); }
     }
