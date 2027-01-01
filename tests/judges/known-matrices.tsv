@@ -1,0 +1,17 @@
+# Faults that other tools found in matrices, numerics, signals, control and array programs: input, Quod's answer, its grade, the right answer, evidence
+inverse of [1 2; 3 4]	{1, 2, 3, 4}, read as the inverse of the permutation 1 2 3 4	checked	{{-2, 1}, {3/2, -1/2}}	PARI, flint and Quod's own Inverse[{{1,2},{3,4}}]; only the numbers 1 to 4 in some order do it, [2 1; 1 1] is read right
+order of [1 2; 3 4]	1, read as the order of the permutation 1 2 3 4	checked	not the order of a permutation: the semicolon makes it a matrix, and this one has no finite order	its determinant is -2, so no power of it is 1
+sum of [1 2; 3 4] and [5 6; 7 8]	36, read as the sum of eight numbers	exact	{{6, 8}, {10, 12}}	PARI, SymPy; 'product of' the same two is read right
+sum of {{1,2},{3,4}} and {{5,6},{7,8}}	{{4, 6}, {12, 14}}, each matrix's own rows added	checked	{{6, 8}, {10, 12}}	PARI, SymPy and Quod's own {{1,2},{3,4}} + {{5,6},{7,8}}
+difference of {{1,2},{3,4}} and {{5,6},{7,8}}	{{{4, 4}, {4, 4}}}	exact	{{-4, -4}, {-4, -4}}	by hand and PARI
+{{5,2},{3,4}} - {{1,1},{1,1}}	{{3, 4}, {5, 2}}, read as a difference of sets	checked	{{4, 1}, {2, 3}}	PARI, SymPy, Quod's own answer in a batch, and its answer for [[5,2],[3,4]] - [[1,1],[1,1]]; the same for {5,2} - {1,1}
+Solve[x*x^0==0,x]	{}, there are no solutions	proved	{{x -> 0}}	PARI, Maxima and SymPy take x^0 as 1, and so does Quod itself: x^0 gives 1 [proved]; NSolve loses the root as well
+NIntegrate[Log[1+4*x]/(1+x),{x,0,1}]	0.6403186101577134	certified	0.640318610157782572	PARI intnum and mpmath to 30 digits: the last three digits shown are wrong, and the page promises that every one is guaranteed
+FindMinimum[x^2+5*Sin[x],{x,1.5}]	{-3.2463942726915396, {x -> -1.110510503581112}}	certified	-3.24639427269153936	mpmath to 40 digits: the last two digits shown are wrong under a grade that guarantees every one
+phase margin of 2/(s^3+8s^2+3s+2)	the gain is 1 at no frequency, so there is no phase margin	checked	54.8648 degrees at 0.6276 rad/s	Octave margin, SymPy; with 2.0001 in place of 2 Quod gives 54.86 itself
+StableGains[100000*K/(s*(s+1)*(s+5))]	False, there is no K for which it is stable	checked	0 < K < 3/10000	Routh: 0 < 100000 K < 30; roots by NumPy; with 1000 K Quod gives 0 < K < 3/100. The same cause as the phase margin
+N[Eigenvalues[{{1,2,3},{4,5,6},{7,8,10}}],25]	{16.707493316124747, 0.19824686339701011, -0.9057401795217584}	checked	25 digits: 16.70749331612474...	PARI; 16 digits come without a word though 25 were asked for
+ArrayValue["strrep('aaa','aa','b')"]	"ba"	checked	"bb"	Octave; MATLAB's manual: every match counts, overlapping ones too
+ArrayValue["numel(strsplit('a,,b', ','))"]	3.	checked	2	Octave; MATLAB's manual: CollapseDelimiters is true unless asked otherwise
+ArrayValue["single(0.1) == 0.1"]	False	checked	True	Octave; arithmetic of single with double is done in single
+StableGains[K*(s+5)/(s^4+11*s^3+40*s^2+48*s)]	K > 0	checked	0 < K < 59.20	Routh: K^2 + 261 K - 18816 < 0; roots by NumPy. An unstable loop is called stable. The same cause as the phase margin
