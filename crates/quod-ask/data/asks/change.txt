@@ -1,6 +1,6 @@
 # Something grows or falls by a share of what it was.
 frame A change in percent
-key grew grow grows grown rose rise rises risen increase increased increases increasing fell fall falls fallen drop dropped drops decrease decreased decreases discount reduction reduced off up down percent change raise cheaper sale inflation shrank shrunk climbed jumped sank lost
+key service tip vat tax grew grow grows grown rose rise rises risen increase increased increases increasing fell fall falls fallen drop dropped drops decrease decreased decreases discount reduction reduced off up down percent change raise cheaper sale inflation shrank shrunk climbed jumped sank lost
 q before number value before
 q after number value after
 q part percent change
@@ -26,6 +26,10 @@ tell [price|rent|cost|number of <thing>|<thing>] [was|were|is|are] (reduced|lowe
 tell [price|rent|cost|number of <thing>|<thing>] [has|have] (grew|grown|grows|rose|risen|rises|increased|increases|went up|gone up|goes up|climbed|jumped|fell|fallen|falls|dropped|drops|decreased|decreases|went down|gone down|goes down|sank|shrank|shrunk|changed|changes) from {before} to {after}
 tell [it|and] (is|are|costs|cost) now {after}
 tell now [it] (is|are|costs|cost) {after}
+tell [the|my] (bill|meal|price|total|restaurant bill) [is|was|of|comes to|came to] {before}
+tell (with|plus|and) {part} (service|tip|vat|tax|sales tax) [on top|added|charge]
+tell [and] {part} (service|tip|vat|tax|sales tax) (is|are) added
+ask after: [how much|what] (do|does|must|should|will) (i|we|he|she) [have to] pay [in all|in total|altogether]
 tell from {before} [<thing>] to {after} [<thing>]
 tell after [a|an] {part} (increase|rise|raise|growth|pay rise|price increase) [(it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are)] [now] {after}
 tell after [a|an] {drop} (decrease|drop|fall|discount|reduction|price cut|cut) [(it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are)] [now] {after}
@@ -52,6 +56,8 @@ ask drop: (decrease|drop|fall|discount|reduction) (in percent|percent|percentage
 = my electricity bill rose from 80 to 92, by what percent | 15%
 = the number of members fell by 12% to 440 | 500
 = the price was reduced by 15% and is now 68. What was it before? | 80
+= The bill is 84 with 5% service on top. What do I pay? | 88.2
+= The price is 50 plus 20% vat. How much do I pay? | 60
 = population grew 5% to 2100 | 2,000
 = sales rose 20% to 360 | 300
 = after a 25% discount it costs 60 | 80

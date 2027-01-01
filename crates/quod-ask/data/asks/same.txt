@@ -93,11 +93,13 @@ how many divisors|factors (does|do|has) # (have|has) => number of divisors of $1
 (what) (is) (find) (the) sum of (the) different|distinct|unique prime factors|divisors of # => Total[First /@ FactorInteger[$1]] | Each prime counts once
 (what) (is) (find) (the) sum of (all) (the) prime factors|divisors of # => Total[Times @@@ FactorInteger[$1]] | Each prime counts as often as it occurs in the product. For once each, ask for the sum of the different prime factors of $1
 = sum of the prime factors of 84 => Total[Times @@@ FactorInteger[84]]
-(what) (is) (the) (find) (number) (how) (many) (of) (integer) partitions (are) (there) (of) # into (exactly) # (positive) parts|summands|pieces|addends where $2 <= 60 => Length[IntegerPartitions[$1, {$2}]] | The order of the parts does not matter. Where it does, they are compositions
+(what) (is) (the) (find) number of (integer) partitions (are) (there) (of) # into (exactly) # (positive) parts|summands|pieces|addends where $2 <= 60 => Length[IntegerPartitions[$1, {$2}]] | The order of the parts does not matter. Where it does, they are compositions
+(find) how many (integer) partitions (are) (there) (of) # into (exactly) # (positive) parts|summands|pieces|addends where $2 <= 60 => Length[IntegerPartitions[$1, {$2}]] | The order of the parts does not matter. Where it does, they are compositions
 = how many partitions of 10 into 3 parts => Length[IntegerPartitions[10, {3}]]
 = number of partitions of 10 into exactly 3 parts => Length[IntegerPartitions[10, {3}]]
 (what) (is) (the) (find) (number) (how) (many) (of) compositions (are) (there) (of) # into (exactly) # (positive) parts|summands|pieces|addends => Binomial[$1 - 1, $2 - 1] | The order of the parts matters, and each part is 1 or more. $2 parts need $2 - 1 cuts among the $1 - 1 gaps between $1 ones
 = how many compositions of 10 into 3 parts => Binomial[10 - 1, 3 - 1]
+! partitions of 6 into 3 parts
 ! how many partitions of a set of 5 into 3 parts
 (what|which|find) (is) (a|the) (smallest|least|lowest|number) (positive|whole|natural) (number|integer) (is|that) (is) divisible by|by-all|by-both (of) # and # => lcm of $1 and $2 | Every multiple of it is divisible by them as well, and it is the smallest above 0
 (what|which|find) (is) (a|the) (smallest|least|lowest|number) (positive|whole|natural) (number|integer) (is|that) (is) divisible by|by-all|by-both (of) # # and # => lcm of $1, $2, $3 | Every multiple of it is divisible by them as well, and it is the smallest above 0
@@ -138,6 +140,41 @@ how many payments|instalments|installments|rates (of) # (each) (do) (i) (need) (
 (find) (what) (are) (is) (the) (all) (real) fixed points|point of (the) (function|map) (f(x)) (=) * => solve $1 = x | A fixed point is a number that the function gives back as it is
 = fixed points of x^2 - 2 => solve x^2 - 2 = x
 = fixed point of cos x => solve cos x = x
+
+# ---------- tax and percent ----------
+(what) (is) (the) vat|tax|sales-tax of # on # => what is the vat on $2 at $1%
+= VAT of 19% on 200 => what is the vat on 200 at 19%
+gross # minus|less # tax|taxes => $1 minus $2%
+= gross 3000 minus 20% tax => 3000 minus 20%
+(what) (is) (the) annual|effective percentage yield|rate of|for (a) # compounded monthly => effective annual rate of $1% compounded monthly
+(what) (is) (the) annual|effective percentage yield|rate of|for (a) # compounded daily => effective annual rate of $1% compounded daily
+(what) (is) (the) annual|effective percentage yield|rate of|for (a) # compounded quarterly => effective annual rate of $1% compounded quarterly
+(what) (is) (the) annual|effective percentage yield|rate of|for (a) # compounded weekly => effective annual rate of $1% compounded weekly
+= annual percentage yield of 5% compounded monthly => effective annual rate of 5% compounded monthly
+
+# ---------- more about whole numbers ----------
+(what) (is) (the) (find) product of (the) first # primes|prime-numbers where $1 < 200 => Times @@ Prime[Range[$1]]
+= what is the product of the first 5 primes => Times @@ Prime[Range[5]]
+how many multiples of # (are) (there) below|under|less-than # where $1 > 0 => Floor[($2 - 1)/$1] | From $1 on, without 0 and without $2 itself
+= how many multiples of 6 are below 100 => Floor[(100 - 1)/6]
+(what) (is) (the) largest|biggest|greatest two|2 digit prime (number) => largest prime below 100
+(what) (is) (the) largest|biggest|greatest three|3 digit prime (number) => largest prime below 1000
+(what) (is) (the) largest|biggest|greatest four|4 digit prime (number) => largest prime below 10000
+= largest two digit prime => largest prime below 100
+(what) (is) (the) smallest|least two|2 digit prime (number) => next prime after 10
+(what) (is) (the) smallest|least three|3 digit prime (number) => next prime after 100
+what|which power of # is|gives|equals # => Log[$1, $2]
+= what power of 2 is 1024 => Log[2, 1024]
+(what) (is) (the) distance between # and # on a|the number line => Abs[($1) - ($2)]
+= distance between -3 and 5 on the number line => Abs[(-3) - (5)]
+
+# ---------- sharing and decibels ----------
+how many decibels|db is|are (a) # times|fold (increase) (in) (the) (sound) power|intensity => decibels of $1 times the power
+how many decibels|db is|are (a) twofold|double|doubled|twice (increase) (in) (the) (sound) power|intensity => decibels of 2 times the power
+how many decibels|db is|are (a) tenfold (increase) (in) (the) (sound) power|intensity => decibels of 10 times the power
+decibels of|for (a) twice|double|doubling (of) (the) sound power|intensity => decibels of 2 times the power
+= how many decibels is a tenfold increase in power => decibels of 10 times the power
+= decibels of twice the sound power => decibels of 2 times the power
 
 # ---------- figures ----------
 (what) (is) (the) (find) third|missing|last angle (of) (a) (triangle) if|when|where (the) (other) two (angles) (are) # and # => third angle of a triangle with angles $1 and $2

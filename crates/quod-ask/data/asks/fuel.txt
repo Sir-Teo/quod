@@ -11,9 +11,14 @@ rule fuel = distance*use/100
 rule use = fuel/distance*100
 rule distance = fuel/use*100
 rule cost = fuel*litre
-rule cost = fuel/3.785411784*gallon
+rule cost = fuel*125000000/473176473*gallon
 rule fuel = cost/litre
-rule fuel = cost/gallon*3.785411784
+rule fuel = cost/gallon*473176473/125000000
+in gallons fuel mpg
+in uk gallons fuel mpg-uk
+in uk gallons fuel uk-mpg
+in miles distance mpg
+in miles distance mpg-uk
 check distance > 0 | The distance has to be more than 0
 check use > 0 | The fuel used has to be more than 0
 tell [for|to drive|to go|to travel|driving|drive|going|on|over|drives|drove|goes|travels|went|needs for] [a|an|the] {distance} [trip|drive|journey|ride|way|road trip]
@@ -45,6 +50,9 @@ ask cost: does (it|the fuel|the petrol|the gas) cost [to]
 = fuel 40 mpg in l per 100 km | 5.88036 litres per 100 km
 = how many litres do I need for 300 miles at 30 mpg | 37.8541 litres
 = how many gallons for 300 miles at 30 mpg | 10 gallons
+= how much gas for 300 miles at 25 mpg | 12 gallons
+= how far can I drive on 12 gallons at 30 mpg | 360 miles
+= gas cost 300 miles 25 mpg $3.50 per gallon | $42.00
 = litres per 100 km if 45 l lasts 750 km | 6 litres per 100 km
 = how many litres for 250 km at 6 l per 100 km | 15 litres
 = how far can I drive with 40 l at 8 l/100km | 500 km

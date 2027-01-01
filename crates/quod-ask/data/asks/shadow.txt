@@ -1,0 +1,25 @@
+# Two things that stand upright throw shadows at the same time: as tall as the one is for its shadow, so tall is the other for its own.
+frame Shadows at the same time
+key shadow shadows
+q first in:m height of the first thing
+q throws in:m its shadow
+q second in:m height of the other thing
+q other in:m shadow of the other thing
+rule second = first*other/throws
+rule other = second*throws/first
+check throws > 0 | Without a shadow nothing can be compared
+check first > 0 | The thing has to have a height
+note second | Both shadows are taken at the same time, on level ground.
+note other | Both shadows are taken at the same time, on level ground.
+tell (a|an|the|my) <thing> [of|that is] {first} [tall|high|in height] [which|that] (casts|throws|has|cast|threw) a shadow of {throws} [length]
+tell (a|an|the|my) <thing> [of|that is] {first} [tall|high|in height] [which|that] (casts|throws|has|cast|threw) a {throws} [long] shadow
+tell (a|an|the|my) {first} [tall|high] <thing> (casts|throws|has|cast|threw) a shadow of {throws}
+tell (a|an|the|my) {first} [tall|high] <thing> (casts|throws|has|cast|threw) a {throws} [long] shadow
+ask second: how (tall|high) is (a|an|the|my) <thing> [with|that has|which has|that casts|which casts|that throws|whose shadow is] [a] [shadow of] {other} [long|shadow]
+ask second: how (tall|high) is (a|an|the|my) <thing> (with|that has|which has|that casts|which casts|that throws) a {other} [long] shadow
+ask other: how long is the shadow of (a|an|the|my) <thing> [of|that is] {second} [tall|high|in height]
+ask other: how long is the shadow of (a|an|the|my) {second} [tall|high] <thing>
+= A tree of 4 m casts a shadow of 6 m. How tall is a tower with a shadow of 30 m? | 20 m
+= A stick of 1 m casts a shadow of 80 cm. How high is the house whose shadow is 9.6 m long? | 12 m
+= A man 1.8 m tall casts a 2.4 m shadow. How long is the shadow of a 12 m pole? | 16 m
+! A tree of 4 m casts a shadow of 6 m. How high is the sun?

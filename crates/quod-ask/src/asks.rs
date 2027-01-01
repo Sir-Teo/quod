@@ -1,6 +1,7 @@
 //! Questions whose shape is known, so that what is wanted is read from their own words before anybody guesses it from the numbers:
-//! `frames` has situations with several quantities, `roots` what stands under a root.
+//! `frames` has situations with several quantities, `roots` what stands under a root, `parts` two named parts of a whole.
 mod frames;
+mod parts;
 mod roots;
 pub(crate) mod same;
 use crate::found::{Found, Reply};
@@ -31,8 +32,10 @@ pub(crate) fn asked(text: &str, others: impl FnOnce() -> Asked) -> Result<Asked,
 }
 fn heard(t: &str) -> Option<(Result<Found, String>, bool)> {
     let sure = |r: Reply, s: bool| r.map(|r| (r, s));
-    sure(roots::read(t), true).or_else(|| sure(frames::read(t), false))
+    sure(roots::read(t), true).or_else(|| sure(frames::read(t), false)).or_else(|| sure(parts::read(t), false))
 }
+/// Two parts with names: who finds that the story is open did not see that they make up the whole
+pub(crate) fn parted(text: &str) -> bool { parts::read(text.trim()).is_some_and(|r| r.is_ok()) }
 /// An answer from the shape of the question alone.
 pub(crate) fn shaped(text: &str) -> Option<Page> {
     heard(text.trim()).and_then(|(r, _)| r.ok()).map(|f| read::page(text, f).0)
@@ -47,6 +50,13 @@ pub(crate) fn same(old: &Page, mine: &Page) -> bool {
         let n: String = t[d..].chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
         n.trim_end_matches('.').parse::<f64>().ok().map(|x| if neg { -x } else { x })
     };
+    // A table that begins with what was asked for: "cost = 49.14; fuel = 27.3 L"
+    if let Some((name, v)) = a.lines.first().filter(|_| a.grade.is_badge() && old.reading.left.is_empty() && old.reading.corrected.is_empty()).and_then(|l| l.text.split_once(" = ")) {
+        let end = |t: &str| t.trim_start_matches(|c: char| !c.is_alphabetic() && c != '%').trim_end_matches('.').to_lowercase();
+        let line = b.lines.first().map_or("", |l| l.text.as_str());
+        let named = b.title.to_lowercase().split(' ').next() == Some(name);
+        return named && first(v).zip(first(line)).is_some_and(|(x, y)| (x - y).abs() <= 2e-5 * x.abs().max(y.abs())) && end(v) == end(line) && v.starts_with(['$', '€', '£']) == line.trim_start_matches("≈ ").starts_with(['$', '€', '£']);
+    }
     let text = |a: &Answer| a.lines.first().and_then(|l| first(&l.text));
     let unit = |a: &Answer| a.lines.first().map(|l| l.text.trim_start_matches(|c: char| !c.is_alphabetic() && c != '%').to_lowercase());
     let near = |x: f64, y: f64| (x - y).abs() <= 2e-5 * x.abs().max(y.abs());

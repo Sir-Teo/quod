@@ -19,6 +19,8 @@ fn rows() -> &'static [Row] {
     }).collect())
 }
 fn filled(t: &str, c: &[&str]) -> Option<String> {
+    // `$1%` is a percentage as it was typed
+    let t = &c.iter().enumerate().filter(|(_, x)| x.ends_with('%')).fold(t.to_string(), |t, (k, x)| t.replace(&format!("${}%", k + 1), x));
     let t = c.iter().enumerate().rev().fold(t.to_string(), |t, (k, x)| t.replace(&format!("${}", k + 1), &match x.strip_suffix('%') { Some(p) => format!("{p}/100"), None => x.trim_end_matches(['.', ',']).to_string() }));
     let Some((a, r)) = t.split_once('{').filter(|(_, r)| r.split_once('}').is_some_and(|(x, _)| x.ends_with("-1"))) else { return Some(t) };
     let (x, b) = r.split_once('}')?;
@@ -27,7 +29,7 @@ fn filled(t: &str, c: &[&str]) -> Option<String> {
 pub(crate) fn read(t: &str) -> Turn {
     let t = t.trim_end_matches(['?', '.', ' ']);
     if t.len() > 200 { return Turn::No }
-    coded(t).or_else(|| sequence(t)).or_else(|| country(t)).or_else(|| clock(t)).or_else(|| check(t)).or_else(|| listed(t)).map_or(Turn::No, Turn::To)
+    coded(t).or_else(|| sequence(t)).or_else(|| country(t)).or_else(|| clock(t)).or_else(|| check(t)).or_else(|| share(t)).or_else(|| dealt(t)).or_else(|| priced(t)).or_else(|| listed(t)).map_or(Turn::No, Turn::To)
 }
 /// "Day 366 of 2027": a year ends, and the next one is not meant.
 pub(crate) fn beyond(t: &str) -> Option<String> {
@@ -50,14 +52,16 @@ fn listed(t: &str) -> Option<Said> {
 }
 /// Does what was found belong into the places: numbers in those for a number and no second sentence in those for words?
 fn places(r: &Row, c: &[&str]) -> bool {
-    let holds = r.guard.is_none_or(|(k, sign, n)| c.get(k - 1).and_then(|x| x.parse::<i64>().ok()).is_some_and(|x| match sign { "<" => x < n, "<=" => x <= n, _ => false }));
-    let whole = r.to.contains("Prime") || r.to.contains("Partitions") || r.to.contains("Binomial") || r.to.contains("lcm") || r.to.contains("{$1-1}");
+    let holds = r.guard.is_none_or(|(k, sign, n)| c.get(k - 1).and_then(|x| x.parse::<i64>().ok()).is_some_and(|x| match sign { "<" => x < n, "<=" => x <= n, ">" => x > n, _ => false }));
+    let whole = r.to.contains("Prime") || r.to.contains("Partitions") || r.to.contains("Binomial") || r.to.contains("lcm") || r.to.contains("Floor") || r.to.contains("{$1-1}");
     let kinds = r.pattern.split(' ').filter(|x| x.contains(['#', '*']));
-    let number = |x: &str| Rat::parse(x.strip_suffix('%').filter(|_| r.to.contains("(1 - $2)")).unwrap_or(x)).is_some() || x.split_once('/').is_some_and(|(a, b)| Rat::parse(a).is_some() && Rat::parse(b).is_some());
+    let number = |x: &str| Rat::parse(x.strip_suffix('%').filter(|_| r.to.contains("(1 - $2)") || r.to.contains('%')).unwrap_or(x)).is_some() || x.split_once('/').is_some_and(|(a, b)| Rat::parse(a).is_some() && Rat::parse(b).is_some());
     let unit = |x: &str| quod_area::unit::unit(x).is_some();
     // Metres and kilograms have no ratio without a unit
     let sort = |x: Option<&&str>| x.and_then(|x| quod_area::unit::unit(x)).map(|u| u.dim);
     if r.pattern.starts_with("ratio") && sort(c.get(1)) != sort(c.get(3)) { return false }
+    let shares = |k: usize| r.to.contains(&format!("${}%", k + 1));
+    if r.to.contains('%') && (0..c.len()).any(|k| shares(k) != c[k].ends_with('%')) { return false }
     holds && kinds.zip(c).map(|(k, x)| (k, x.trim_end_matches([',', '.']))).all(|(k, x)| match k {
         "*" if r.pattern.starts_with("ratio") => unit(x),
         "*" if r.to.contains("weighted") => x.split(' ').count() < 3,
@@ -102,9 +106,32 @@ fn clock(t: &str) -> Option<Said> {
     let c = fits(t, "what time (is) (it) (is) in * when|if (it) (is) * in * in *").into_iter().find(|c| MONTHS.contains(&c[3].to_lowercase().as_str()) && c[1].split(' ').count() < 3 && !c[0].contains(" in ") && !c[2].contains(" in "))?;
     Some(Said::from((format!("{} on 15 {} in {} in {}", c[1], c[3], c[2], c[0]), Some(format!("The middle of {} is taken, because clocks are changed in some weeks of spring and autumn", c[3])))).by("asked", "a clock in a month"))
 }
+/// "Half of a third of 60": fractions said one after the other, behind them a number, which may have a unit
+fn share(t: &str) -> Option<Said> {
+    let c = fits(t, "(what) (is) (calculate) (a|an|one) half|third|quarter|fifth|sixth|eighth|tenth of (a|an|one) half|third|quarter|fifth|sixth|eighth|tenth of #").into_iter().next()?;
+    let (n, u) = c[0].split_once(' ').unwrap_or((c[0], ""));
+    if Rat::parse(n).is_none() || !u.is_empty() && quod_area::unit::unit(u).is_none() { return None }
+    let k: Vec<&str> = t.split(' ').filter_map(|w| ["half:2", "third:3", "quarter:4", "fifth:5", "sixth:6", "eighth:8", "tenth:10"].iter().find_map(|x| x.strip_prefix(w.to_lowercase().as_str())?.strip_prefix(':'))).collect();
+    let [a, b] = k.as_slice() else { return None };
+    Some(Said::from((format!("1/{a} * 1/{b} * {n}{}{u}", if u.is_empty() { "" } else { " " }), None)).by("asked", "a share of a share"))
+}
+/// "Share 84 sweets among 7 children". Money is left to those who write it as money, and what does not come out even to nobody.
+fn dealt(t: &str) -> Option<Said> {
+    let c = fits(t, "share|divide|split|deal # * equally|evenly among|between|with # (*)").into_iter().chain(fits(t, "share|divide|split|deal # * among|between # (*)")).next()?;
+    let (a, b) = (c[0].parse::<u64>().ok()?, c[2].parse::<u64>().ok()?);
+    let w = c[1].to_lowercase();
+    if b == 0 || a % b != 0 || w.split(' ').count() > 2 || quod_area::unit::unit(&w).is_some() || ["euro", "dollar", "pound", "franc", "yen", "cent", "pence", "in", "ratio"].iter().any(|x| w.split(' ').any(|w| w.trim_end_matches('s') == *x)) { return None }
+    Some(Said::from((format!("{a}/{b}"), None)).by("asked", "things that are shared"))
+}
+/// "The sale price of a 250 dollar coat with 35% off"
+fn priced(t: &str) -> Option<Said> {
+    let c = fits(t, "(what) (is) (the) (find) (calculate) sale|final|new|reduced|discounted price of|for (a|an|the|my) # dollar|dollars|euro|euros|pound|pounds (*) with|at|after (a|an) # off|discount").into_iter().next()?;
+    let w = ["dollar", "euro", "pound"].iter().find(|w| t.to_lowercase().split(' ').any(|x| x.trim_end_matches('s') == **w))?;
+    (Rat::parse(c[0]).is_some() && c[1].split(' ').count() < 4 && !c[1].contains(|c: char| c.is_ascii_digit()) && c[2].strip_suffix('%').is_some_and(|p| Rat::parse(p).is_some())).then(|| Said::from((format!("{} off {} {w}s", c[2], c[0]), None)).by("asked", "a price with something off"))
+}
 /// "checksum of isbn 978-0-306-40615-?"
 fn check(t: &str) -> Option<Said> {
-    let c = fits(t, "(what) (is) (find) (the) checksum|check-digit|check-number|last-digit|missing-digit (of|for|in) (the) isbn|ean|barcode (number) *").into_iter().next()?;
+    let c = fits(t, "(what) (is) (find) (the) checksum|check-digit|check-number|last-digit|missing-digit (of|for|in) (the) isbn (number) *").into_iter().next()?;
     let d: String = c[0].trim_end_matches(['?', 'x', 'X', '_', '-', ' ']).chars().filter(|c| !matches!(c, '-' | ' ')).collect();
     (matches!(d.len(), 9 | 12) && d.bytes().all(|b| b.is_ascii_digit())).then(|| Said::from(format!("check digit of isbn {d}")).by("asked", "a check digit"))
 }
@@ -209,7 +236,7 @@ mod tests {
     }
     #[test]
     fn clocks_and_check_digits() {
-        for (q, a) in [("what time is it in tokyo when it is 9 am in berlin in july", "9 am on 15 july in berlin in tokyo"), ("what time is it in tokyo when it is 9 am in berlin", "nothing"), ("checksum of isbn 978-0-306-40615-?", "check digit of isbn 978030640615"), ("checksum of isbn 978", "nothing"), ("ratio of 3 kg to 50 cm", "nothing"), ("day 366 of 2028", "January 1, 2028 + 365 days")] { assert_eq!(say(q), a, "{q}") }
+        for (q, a) in [("what time is it in tokyo when it is 9 am in berlin in july", "9 am on 15 july in berlin in tokyo"), ("what time is it in tokyo when it is 9 am in berlin", "nothing"), ("checksum of isbn 978-0-306-40615-?", "check digit of isbn 978030640615"), ("checksum of isbn 978", "nothing"), ("what is the sale price of a 250 dollar coat with 35% off", "35% off 250 dollars"), ("final price of a 40 euro book after a 10% discount", "10% off 40 euros"), ("final price of a 40 euro book with 2 off", "nothing"), ("share 84 sweets among 7 children", "84/7"), ("share 85 sweets among 7 children", "nothing"), ("split 84 euros between 7 people", "nothing"), ("what is half of a third of 60", "1/2 * 1/3 * 60"), ("a quarter of a half of 3 km", "1/4 * 1/2 * 3 km"), ("half of a third of the people", "nothing"), ("ratio of 3 kg to 50 cm", "nothing"), ("day 366 of 2028", "January 1, 2028 + 365 days")] { assert_eq!(say(q), a, "{q}") }
     }
     #[test]
     fn a_word_before_code() {

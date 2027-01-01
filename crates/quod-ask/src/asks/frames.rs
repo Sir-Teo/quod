@@ -14,6 +14,7 @@
 //! | `check price > 0 \| why not` | a condition, for a value that is given or worked out |
 //! | `else before after` | what is worked out if the text asks for nothing by name: the first of these that is not told |
 //! | `note margin \| sentence` | what the page says beside an answer |
+//! | `in gallons fuel mpg` | the unit of a quantity if an amount was given in the last one |
 //! | `tell bought [<thing>] (for\|at) {cost}` | how people give a quantity |
 //! | `ask margin: [profit] margin` | how they ask for it |
 //! | `= sentence \| answer` | an example; `! sentence` is one that this file must leave |
@@ -41,6 +42,7 @@ const FILES: &[&str] = &[
     include_str!("../../data/asks/loan.txt"),
     include_str!("../../data/asks/fuel.txt"),
     include_str!("../../data/asks/even.txt"),
+    include_str!("../../data/asks/shadow.txt"),
 ];
 
 // ---------- the files ----------
@@ -93,6 +95,7 @@ pub(crate) struct Frame {
     unless: Vec<(usize, Rat, String)>,
     checks: Vec<(Expr, String)>,
     notes: Vec<(usize, String)>,
+    units: Vec<(String, usize, String)>,
     /// What is worked out if nothing is asked for: the first of these that the numbers give
     other: Vec<usize>,
     turns: Vec<Turn>,
@@ -175,6 +178,7 @@ impl Frame {
                 "unless" => { let (a, say) = pair(rest); let (n, v) = a.split_once('=').expect("a value"); f.unless.push((f.named(n.trim()), Rat::parse(v.trim()).expect("a number"), say)) }
                 "check" => { let (a, say) = pair(rest); f.checks.push((quod_expr::parse(&a).expect("a condition"), say)) }
                 "note" => { let (a, say) = pair(rest); f.notes.push((f.named(&a), say)) }
+                "in" => { let (r, given) = rest.rsplit_once(' ').expect("a unit"); let (u, q) = r.rsplit_once(' ').expect("a quantity"); f.units.push((u.into(), f.named(q), given.into())) }
                 "else" => f.other = rest.split(' ').map(|n| f.named(n)).collect(),
                 "tell" => { let t = f.turn(None, rest); f.turns.push(t) }
                 "ask" => { let (n, p) = rest.split_once(": ").expect("how it is asked"); let t = f.turn(Some(f.named(n)), p); f.turns.push(t) }
@@ -489,6 +493,9 @@ fn answer(f: &Frame, s: &Said) -> Option<Result<Worked, String>> {
         if s.given.len() < 2 { return None }
         return f.other.iter().filter(|q| !s.given.iter().any(|g| g.0 == **q)).find_map(|q| answer(f, &Said { asks: Some(*q), ..s.clone() }));
     };
+    // Who counts in miles and gallons gets gallons
+    let usual = || f.units.iter().find(|u| u.1 == want && s.typed.iter().any(|t| t.1.to_lowercase().replace(['-', '(', ')'], " ").ends_with(u.2.replace('-', " ").as_str()))).map(|u| u.0.clone());
+    let s = &Said { unit: s.unit.clone().or_else(usual), ..s.clone() };
     // "40 mpg in l/100 km" gives what it asks for, in another unit
     let same = s.given.iter().any(|g| g.0 == want);
     if same && (s.unit.is_none() || s.given.len() > 1) { return None }

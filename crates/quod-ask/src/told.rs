@@ -90,7 +90,7 @@ pub fn told(text: &str, others: impl FnOnce() -> Asked) -> Option<Asked> {
             return Some(Asked::done(Page { problem: Some(Problem { message, word: None, nearest: vec![] }), ..Page::of(text) }));
         }
     }
-    let sure = match &new { Outcome::NotRead { why, .. } => !quod_story::doubt(why), Outcome::NotStory => true, _ => false };
+    let sure = match &new { Outcome::NotRead { why, .. } => !quod_story::doubt(why), Outcome::NotStory => true, Outcome::Open(..) => crate::asks::parted(text), _ => false };
     if sure && shaped.is_some() { return shaped.map(Asked::done) }
     let mut a = shaped.or(mine).map_or_else(others, Asked::done);
     settle(text, &mut a, new);
