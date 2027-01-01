@@ -82,6 +82,8 @@ impl Finder<'_> {
             "part" => one(self.part(i).map(|(k, r)| (k, Val::num(r)))),
             "clock" => match &self.t[i].k { Kind::Time(m, _) => vec![(i + 1, Got::Q(Val::of(int(*m), dim("clock"))))], Kind::Num(r) if lax && r.is_int() && *r > int(0) && *r < int(25) => vec![(i + 1, Got::Q(Val::of(r * &int(60), dim("clock"))))], _ => vec![] },
             // Days and months count on, so that "from Monday to Thursday" is a number of days
+            // The day, the month or the part of the day, by its word
+            "date" => { let w = self.w(i); if DAYS.split(' ').chain(MONTHS.split(' ')).any(|x| x == w) || ["yesterday", "today", "tomorrow", "morning", "afternoon", "evening", "noon", "night"].contains(&w) { vec![(i + 1, Got::K(w.into()))] } else { vec![] } }
             "day" => { let w = self.w(i); DAYS.split(' ').position(|x| x == w).map(|k| k as i64).or_else(|| MONTHS.split(' ').position(|x| x == w).map(|k| 100 + k as i64)).map(|k| (i + 1, count(k))).into_iter().collect() }
             // "a day", "per hour", "every 3 hours", "each week", "daily"
             "each" => self.each(i),
@@ -191,7 +193,8 @@ impl Finder<'_> {
         if (["he", "she", "it", "they", "him", "her", "them"].contains(&w) || amount && w == "his") && kind != "kind" && !named {
             let fits = |t: &&Topic| match w { "it" => (!t.person || t.either) && !t.many, "he" | "him" | "his" => (t.person || t.either) && !t.many && t.sex != "she", "she" | "her" => (t.person || t.either) && !t.many && t.sex != "he", _ => t.many };
             let v: Vec<&Topic> = self.topics.iter().filter(fits).collect();
-            return if let [t] = v.as_slice() { got(i + 1, t.key.clone()) } else { vec![] };
+            // Where two can be meant, both are tried, and they have to lead to the same answer
+            return if v.len() == 1 || w != "it" && v.len() <= 3 { v.iter().map(|t| (i + 1, Got::K(t.key.clone()))).collect() } else { vec![] };
         }
         let mut k = i;
         let det = ["a", "an", "the", "this", "that", "these", "those", "my", "his", "her", "their", "our", "its", "your"].contains(&w);

@@ -2,7 +2,7 @@
 #
 #   scene NAME            a kind of story. "scene all" is shared by all of them
 #   about WORDS           one of these words is in every such story (several lines: one of each)
-#   name x = TEXT : KIND  what a quantity is called; with a KIND it can be spoken of before it is told
+#   name x = TEXT : KIND  what a quantity is called; with a KIND (any: what the story measures) it can be spoken of before it is told
 #   whole x y             quantities that are whole numbers
 #   signed                numbers may be less than nothing here
 #   loose x y             quantities that may be told and not be needed
@@ -15,7 +15,7 @@
 #
 # Patterns: a|b one word of these; (x / y) can be there; [x / y] one of these; ~rise|fall any form of these verbs;
 #   {a:n} a number, :part a share ("a third", "20 percent"), :len :mass :vol :area :time :year :money :speed :temp with their units
-#   ("?": or without one, where the story has only one unit for it), :clock, :nth, :day, :each ("a day", "every 3 hours"), :unit,
+#   ("?": or without one, where the story has only one unit for it), :clock, :nth, :day (its number), :date ("Monday", "May", "yesterday", "evening" as a name), :each ("a day", "every 3 hours"), :unit,
 #   {A:who} a person, {A:thing} a person or thing, {K:kind} things without an article, :period ("day", "week"), {X:phrase} up to five words that come back,
 #   {_:thing} somebody or something that has no part in the sums.
 # Acts: x = SUM it is so; x := SUM from now on; test (a number that is tested did its part), new, known, still (told and not changed), moved, differ, kin (K F: K are F, as roses are flowers), male, female, never K WORDS (K is none of these), then W and then at W (when it changed last, and whether that is asked),

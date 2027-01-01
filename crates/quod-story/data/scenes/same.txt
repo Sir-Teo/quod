@@ -1,0 +1,92 @@
+scene things that take as long together as alone
+about dry dries dried bake bakes baked flight fly flies passengers orchestra play plays pregnancy women runner runners run boil boils boiled cook cooks candle candles burn burns bus buses concert choir sing sings song film people watch ripen hatch
+name t = how long it takes
+set join = ( to|into|home|there|in|on {_:thing} )
+set does = does|do|will|would
+say (a|an|one|the) {K:kind} ~dry|boil|bake|cook|burn|ripen|hatch (for) (in) {x:time} <join> => role good K; new t; t = x; mark alone_too
+say (if) {n:n} {K:kind} ~dry|boil|bake|cook|burn|ripen|hatch (in|for) {x:time} => role good K; new t; t = x; test n > 0; mark alone_too
+say a|one|the {K:kind} of {n:n} ({_:kind}) plays|sings a|the piece|song|symphony in {x:time} => role good K; new t; t = x; test n > 0; mark music
+say a|an flight <join> takes {x:time} => new t; t = x; mark flight
+say a|an bus|train|ferry takes {x:time} <join> => new t; t = x; mark ride
+say a|an pregnancy takes|lasts {x:time} => new t; t = x; mark child
+ask how_long @does {n:n} {K:kind} (take|need) (to) (dry|boil|bake|cook|burn|ripen|hatch|take|need) => role good K; marked alone; assume All of them at the same time.; test n > 0; t
+ask how_long @does {n:n} (men|women|musicians|people|players|singers) (play|sing|need|take) (for|it|to_play_it|for_it) => marked music; assume A piece of music takes its time, however many play it.; test n > 0; t
+ask how_long @does {n:n} passengers|people (take|need|fly) => marked flight; assume All of them fly together.; test n > 0; t
+ask how_long @does {n:n} buses|trains|ferries (take|need) => marked ride; assume Each of them takes as long as one.; test n > 0; t
+ask how_long @does {n:n} women take|need => marked child; assume Each of them takes as long as one.; test n > 0; t
+read If 5 shirts dry in 4 hours, how long do 10 shirts take? => 4 hours
+read A cake bakes 40 minutes. How long do two cakes bake? => 40 minutes
+read One orchestra of 60 plays a piece in 40 minutes. How long do 120 play it? => 40 minutes
+read A flight takes 2 hours. How long do 3 passengers take? => 2 hours
+refuse A cake bakes 40 minutes. How long do two loaves bake? => loaves are no cakes
+
+scene the same thing one after the other
+about in minutes seconds hours takes needs
+name t = how long one takes
+set do = ~eat|read|write|knit|sew|paint|bake|build|wash|iron|pack|peel|solve|mow|fold|repair|drill|carve
+set need = need|take|spend
+set who = ( he|she|i|we|they / {A:thing} )
+say {A:thing} <do> a|an|one {K:kind} in {x:time} => role who A; role good K; new t; t = x
+say {A:thing} needs|takes {x:time} (for|to <do>) a|an|one|each {K:kind} => role who A; role good K; new t; t = x
+say {A:thing} needs|takes {x:time} to <do> a|an|one|each {K:kind} => role who A; role good K; new t; t = x
+ask how_long does|do|will <who> @need for {n:n} ( of_them|such|{K:kind} ) => role who A; role good K; assume One after the other, each as long as the first.; t * n
+ask how_long does|do|will <who> @need to <do> {n:n} ( of_them|such|{K:kind} ) => role who A; role good K; assume One after the other, each as long as the first.; t * n
+ask how_many {K:kind} does|do|can|will <who> <do> in {x:time} => role who A; role good K; down(x / t) as K
+read A boy eats an apple in 5 minutes. How long does he need for 3? => 15 minutes
+twin A boy eats an apple in 5 minutes. How long does he need for 4? => 20 minutes
+read Ann needs 12 minutes to iron a shirt. How many shirts can she iron in 1 hour? => 5
+refuse A boy eats an apple in 5 minutes. How long does he need for 3 pears? => pears
+
+scene giving until both have the same
+about gives give gave same more
+name a = what * has at first : any
+name d = what goes over
+name e = how many more the giver has then
+signed e
+set has = has|have|had|owns
+set give = gives|give|gave|passes|hands
+set same = ( now|then ) [ ( the ) same|equally ( number|amount|many|much ) ] ( of {_:kind} ) ( now )
+of: twice|double => 2
+of: {n:n} times => n
+q: {x:n} ({K:kind}) => role good K; x
+q: {x:money?} => x
+say {A:thing} @has (at_first) {x:n} more ({K:kind}) than {B:thing} => role good K; differ A B; a[A] = a[B] + x
+say {A:thing} @has (at_first) {x:q} => a[A] = x
+say {A:thing} @has {k:of} as many|much ({K:kind}) as {B:thing} => differ A B; role good K; a[A] = k * a[B]
+say (if|now) {A:thing} @give {B:thing} {x:q} ( and|, ) ( then|now ) (both|they) (both|now|then) @has <same> => differ A B; new d; d = x; a[A] - d = a[B] + d
+say (if|now) {A:thing} @give {x:q} to {B:thing} ( and|, ) ( then|now ) (both|they) (both|now|then) @has <same> => differ A B; new d; d = x; a[A] - d = a[B] + d
+say (if|now) {A:thing} @give {B:thing} {x:q} => differ A B; new d; d = x; role from A; role to B; e = a[A] - a[B] - 2 * d
+say (if|now) {A:thing} @give {x:q} to {B:thing} => differ A B; new d; d = x; role from A; role to B; e = a[A] - a[B] - 2 * d
+say (then|now) (both|they) (both|now|then) @has <same> => known e; e = 0 * d
+ask how_many|how_much ({K:kind}) did|does|do|had {A:thing} (have) (at_first|before) => role good K; a[A] as K
+ask how_many|how_much more ({K:kind}) has|have|does {A:thing} (have) (then|now) (than {B:thing}) => role good K; role from A; role to B; known e; e as K
+read Tom gives Ann 5 euros. Then both have the same. Tom had 30 euros. How much did Ann have? => 20 euros
+read Eva has twice as many coins as Max. She gives him 5 and now they have the same. How many did Eva have? => 20
+twin Eva has three times as many coins as Max. She gives him 5 and now they have the same. How many did Eva have? => 15
+read Pete has 7 more nuts than Sue. If he gives her 2, how many more has he then? => 3
+refuse Eva has twice as many coins as Max. She gives him 5. How many did Eva have? => the end is missing
+refuse Tom gives Ann 5 euros. Then both have the same. How much did Ann have? => how much one of them had
+
+scene coins or animals of two kinds
+about coins notes legs wheels tickets stamps
+name n = how many of the first : n
+name k = how many of the second : n
+name a = the worth of the first
+name b = the worth of the second
+name m = how many in all
+whole n k m
+set who = ( i|he|she|we|they|there|you / {_:thing} )
+set thing = coins|notes|stamps|tickets|bills|pieces
+set worth = ( , ) [ ( together|all|altogether ) worth / with a value of / that are worth / which make ]
+set per = coin|piece|note|stamp|ticket
+say <who> has|have|are (got) {x:n} @thing ( of ) (,) (all|either) {p:money?} (@per) or|and {q:money} (@thing) <worth> {t:money} (together|in_all|altogether) => test p != q; m = x; a = p; b = q; n + k = m; n * a + k * b = t
+say <who> has|have|are (got) {x:n} @thing (,) (all|either) {p:money?} (@thing) or|and {q:money} (@thing) => test p != q; m = x; a = p; b = q; n + k = m
+say they|the @thing are worth {t:money} (together|in_all|altogether) => known a; n * a + k * b = t
+ask how_many {p:money} @per|@thing (does|do|has|have|are) <who> (have|there) => test p = a; n as whole
+ask how_many {p:money} @per|@thing (does|do|has|have|are) <who> (have|there) => test p = b; k as whole
+ask how_many of them are {p:money} @per|@thing => test p = a; n as whole
+ask how_many of them are {p:money} @per|@thing => test p = b; k as whole
+read I have 20 coins of 1 and 2 euros, worth 33 euros. How many 2 euro coins do I have? => 13
+twin I have 20 coins of 1 and 2 euros, worth 30 euros. How many 2 euro coins do I have? => 10
+refuse I have 20 coins of 1 and 2 euros, worth 43 euros. How many 2 euro coins do I have? => so much cannot be
+refuse I have 20 coins of 1 and 2 euros, worth 33 euros. How many 5 euro coins do I have? => there are none of these

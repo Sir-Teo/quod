@@ -52,8 +52,10 @@ impl State {
         match (n.contains('_') || n.contains('*'), of.is_empty()) { (true, _) => n.replace('*', &k), (_, true) => n, _ => format!("{n} of {k}") }
     }
     /// What a quantity measures that may be looked for before it is told: `name a = the age of * : n`
-    fn hidden(s: &Scene, name: &str) -> Option<Dims> {
+    fn hidden(&self, s: &Scene, name: &str) -> Option<Dims> {
         let (_, k) = s.names.get(name)?.rsplit_once(" : ")?;
+        // What the story measures: euros, or a plain number
+        if k.trim() == "any" { return Some(self.w.units.iter().find(|u| u.dims != dim("time") && u.dims != dim("year")).map_or(Dims::new(), |u| u.dims.clone())) }
         Some(dims_of(k.trim()).unwrap_or_else(|| panic!("no kind: {k}")))
     }
     fn make(&mut self, s: &Scene, key: &str, dims: &Dims) -> Val {
@@ -108,7 +110,7 @@ impl State {
             },
             Expr::Name(n, of) => {
                 let k = State::key(n, of, env)?;
-                match self.vals.get(&k).and_then(|v| v.last()) { Some(v) => v.clone(), None => match (State::hidden(s, n), book().unit(&n.replace('_', " ")), book().unit(n)) { (Some(d), ..) => self.make(s, &k, &d), (None, [u, ..], _) | (None, _, [u, ..]) if of.is_none() && n.len() > 3 => Val::of(u.size.clone(), u.dims.clone()), _ => return Err(Off) } }
+                match self.vals.get(&k).and_then(|v| v.last()) { Some(v) => v.clone(), None => match (self.hidden(s, n), book().unit(&n.replace('_', " ")), book().unit(n)) { (Some(d), ..) => self.make(s, &k, &d), (None, [u, ..], _) | (None, _, [u, ..]) if of.is_none() && n.len() > 3 => Val::of(u.size.clone(), u.dims.clone()), _ => return Err(Off) } }
             }
             Expr::Bin(c, a, b) => {
                 let (a, b) = (self.eval(s, a, env)?, self.eval(s, b, env)?);
@@ -225,7 +227,7 @@ impl State {
                 // "t = 3", where t is a phrase of the sentence
                 if !up && of.is_none() && env.iter().any(|x| x.0 == *n) { let (a, b) = (self.eval(s, &Expr::Name(n.clone(), None), env)?, self.eval(s, e, env)?); return self.equal(&a, &b, From::Said(self.w.now)) }
                 let key = State::key(n, of, env)?;
-                if *up && !self.vals.contains_key(&key) { if let Some(d) = State::hidden(s, n) { self.make(s, &key, &d); } }
+                if *up && !self.vals.contains_key(&key) { if let Some(d) = self.hidden(s, n) { self.make(s, &key, &d); } }
                 let old = self.vals.get(&key).and_then(|v| v.last()).cloned();
                 // What was there before is not known: it is looked for
                 if *up && old.is_none() && self.clone().eval(s, e, env).is_err() { let d = self.guess(s, e, env)?; self.make(s, &key, &d); }

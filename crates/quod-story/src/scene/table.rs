@@ -307,6 +307,7 @@ pub fn scenes() -> &'static [Scene] {
                     _ => { let (n, r) = l.split_once(": ").unwrap_or_else(|| panic!("what is this: {l}")); s.parts.entry(n.trim().into()).or_default().extend(rules(r, &own, false)) }
                 }
             }
+            lost.extend(s.names.iter().filter(|(_, v)| v.rsplit_once(" : ").is_some_and(|(_, k)| k.trim() != "any" && super::find::dims_of(k.trim()).is_none())).map(|(n, v)| format!("no kind for {n}: {v}")));
             lost.extend(s.say.iter().chain(&s.ask).chain(s.parts.values().flatten()).flat_map(check));
             if common_block { sets.clone_from(&own); common.clone_from(&s.parts) } else { all.push(s) }
         }

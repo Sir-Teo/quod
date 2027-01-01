@@ -1,0 +1,113 @@
+scene the whole from a part of it
+about that third half quarter % percent fifth tenth sixth 1/2 1/3 1/4 1/5 2/3 3/4 2/5 3/5 fourth eighth 1/6 1/8 1/10 rest left
+settles of what
+name n = the whole
+name d = the parts that are told
+name r = the rest
+set does = is|are|was|were|has|have|did|do|does
+set what = [ the|his|her|my|their|all|a|our {_:kind} / it|them ]
+set when = ( on|in|by|for {_:thing} / yesterday|today|tomorrow|first|then / on {_:day} )
+set do = ~read|drive|walk|ride|spend|use|eat|sell|drink|run|pay|give|cycle|travel|plant|paint|write|save|hike|cover|finish|lose
+set who = [ he|she|they|i|we|you|it / {_:thing} ]
+q: {x:len} => x
+q: {x:money} => x
+q: {x:mass} => x
+q: {x:vol} => x
+q: {x:time} => x
+q: {x:n} ({K:kind}) => role good K; x
+p: {p:part} => p
+p: half => 1 / 2
+say <who> (have|has) (already) <do> {x:q} ( for {_:kind} ) (,) {p:p} of <what> => new n; n = x / p; mark part_too
+say <who> ( have|has|had ) (already) {x:q} (,) that|this is {p:p} of <what> => new n; n = x / p
+say <who> (have|has) (already) <do> {x:q} <when> => new n; new y; y = x
+say that|this is {p:p} of <what> => known y; new n; n = y / p
+say <who> (have|has) (already) <do> {p:p} (of <what>) <when> (and {q:p} (of <what>|of_it) <when>) => new n; new y; d := or(d, 0) + p + or(q, 0)
+say (and) (then) {p:p} (of <what>|of_it) <when> => known d; d := d + p
+say {p:p} of <what> are|is|was|were (already) taken|occupied|sold|used|spent|gone|eaten|read|done|booked|finished|drunk|driven|paid|full => new n; new y; d := or(d, 0) + p
+say {x:q} are|is left|free|missing|remaining|over|empty => known d; new n; test d < 1; r = x; n = x / (1 - d); mark over_too
+say there are {x:q} left|over => known d; new n; test d < 1; r = x; n = x / (1 - d); mark over_too
+say <who> ( still|now ) has|have {x:q} ( left|now ) after spending|using|selling|eating|paying|losing {p:p} ( of <what> ) => new n; r = x; n = x / (1 - p)
+ask how_many|how_much|how_far|how_long|what ({K:kind}) @does <who> have|has (at_first|before|in_all|at_the_start|altogether) => role good K; n as K
+ask how_many|how_much ({K:kind}) has|have <what> => role good K; n as K
+ask how_many|how_much ({K:kind}) (@does) (there) (in) <what> (have|has|cost) (altogether|in_all) => role good K; n as K
+ask how_many|how_much ({K:kind}) are|were there (in <what>) (altogether|in_all|at_first) => role good K; n as K
+ask how_long|how_far is <what> ( in all / altogether ) => n
+ask how_many|how_much ({K:kind}) (@does) <what> have|cost|contain (altogether|in_all) => role good K; n as K
+ask how_far is it|there still|left => known y; n - y
+ask how_far is still|left => known y; n - y
+ask how_many|how_much ({K:kind}) is|are (still) left|missing (to go) => known y; role good K; n - y as K
+ask how_many|how_much ({K:kind}) @does <who> (still) (have|need) (to) (<do>) (left) => known y; role good K; n - y as K
+read We drove 240 km. That is two thirds of the way. How far is it still? => 120 km
+twin We drove 240 km. That is three quarters of the way. How far is it still? => 80 km
+read I read 1/4 of the book on Monday and 1/3 on Tuesday. 50 pages are left. How many pages does it have? => 120
+read Sam pays 12 euros for lunch, a third of his money. How much did he have? => 36 euros
+read Ann has 30 euros after spending a third. What did she have? => 45 euros
+read 60% of the seats are taken. 80 are free. How many seats are there? => 200
+refuse We drove 240 km. How far is it still? => how long the way is
+refuse I read 1/4 of the book on Monday. How many pages are left? => no pages
+
+scene one day after the other
+about monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december morning afternoon evening
+name a = the amount on *
+set do = ( ~read|sell|run|walk|drive|eat|bake|save|earn|pick|collect|ride|cycle|write|swim|make|drink|spend|get|play|work|learn|plant|find|catch|cook|count )
+set who = ( he|she|they|i|we|it|you / {A:thing} )
+set all = [ in all / altogether / in total / together / on all days / total ]
+set none = nothing|none
+set on = ( on|in (the) {D:date} )
+set on2 = [ on|in (the) {D:date} / {D:date} ]
+q: {x:n} ({K:kind}) => role good K; x
+q: {x:len} => x
+q: {x:money} => x
+q: {x:time} => x
+q: {x:mass} => x
+q: {x:vol} => x
+of: twice|double => 2
+of: half => 1 / 2
+of: three times => 3
+of: {n:n} times => n
+of: {p:part} => p
+say <who> <do> {x:q} <on2> => role who A; new a[D]; a[D] = x; l := x
+say <on2> <who> <do> {x:q} => role who A; new a[D]; a[D] = x; l := x
+say (then) {x:q} <on2> => known a; new a[D]; a[D] = x; l := x; mark bare_too
+say (then) <on2> {x:q} => known a; new a[D]; a[D] = x; l := x; mark bare_too
+say (<who> <do>) @none <on2> => known a; new a[D]; role who A; a[D] = 0 * l
+say <on2> (<who>) (<do>) @none => known a; new a[D]; role who A; a[D] = 0 * l
+say (<who> <do>) {k:of} (as) (many|much|long|far) <on2> => role who A; known l; new a[D]; a[D] = k * l; l := k * l
+say <on2> (<who>) (<do>) {k:of} (as) (many|much|long|far) => role who A; known l; new a[D]; a[D] = k * l; l := k * l
+say (<who> <do>) {k:of} (as) many|much|far|long <on2> as on (the) {E:date} => role who A; new a[D]; a[D] = k * a[E]; l := k * a[E]
+say (<who> <do>) {x:q} more|further|longer (than on|in {E:date}) <on2> => role who A; known l; new a[D]; a[D] = or(a[E], l) + x; l := or(a[E], l) + x
+say (<who> <do>) {x:q} fewer|less (than on|in {E:date}) <on2> => role who A; known l; new a[D]; a[D] = or(a[E], l) - x; l := or(a[E], l) - x
+say (<who> <do>) {x:q} fewer|less than {E:date} <on2> => role who A; known l; new a[D]; a[D] = a[E] - x; l := a[E] - x
+say (<who> <do>) {x:q} more than {E:date} <on2> => role who A; known l; new a[D]; a[D] = a[E] + x; l := a[E] + x
+say (<who> <do>) {x:n} more|further ({K:kind}) <on2> (than on|in {E:date}) => role who A; role good K; known l; new a[D]; a[D] = or(a[E], l) + x; l := or(a[E], l) + x
+say (<who> <do>) {x:n} fewer|less ({K:kind}) <on2> (than on|in {E:date}) => role who A; role good K; known l; new a[D]; a[D] = or(a[E], l) - x; l := or(a[E], l) - x
+say <on2> (<who> <do>) {x:n} more|further ({K:kind}) (than on|in {E:date}) => role who A; role good K; known l; new a[D]; a[D] = or(a[E], l) + x; l := or(a[E], l) + x
+say <on2> (<who> <do>) {x:n} fewer|less ({K:kind}) (than on|in {E:date}) => role who A; role good K; known l; new a[D]; a[D] = or(a[E], l) - x; l := or(a[E], l) - x
+say <on2> (<who> <do>) as many|much|far|long as on both days ( together ) => role who A; test count(a) = 2; new a[D]; a[D] = sum(a)
+say (<who> <do>) as many|much|far|long <on2> as on both|the other days ( together ) => role who A; test count(a) = 2; new a[D]; a[D] = sum(a)
+set does = does|do|did|has|have|were|are|was|is
+set verb = ( read|sell|sold|run|walk|drive|eat|eaten|bake|save|earn|pick|collect|ride|cycle|write|swim|make|drink|spend|get|play|work|learn|plant|find|catch|cook|count|there )
+ask how_many|how_much|how_far|how_long ({K:kind}) (@does) (<who>) <verb> <all> => role who A; role good K; test count(a) > 1; sum(a) as K
+ask how_many|how_much|how_far|how_long ({K:kind}) @does <who> <verb> => role who A; role good K; test count(a) > 1; sum(a) as K
+ask how_many|how_much|how_far|how_long ({K:kind}) (@does) (<who>) <verb> on|in (the) {E:date} => role who A; role good K; test count(a) > 1; a[E] as K
+ask how_many|how_much more ({K:kind}) @does <who> <verb> on|in (the) {D:date} than on|in {E:date} => role who A; role good K; differ D E; test a[D] > a[E]; a[D] - a[E] as K
+ask how_many|how_much|how_far|how_long (@does) (<who>) <verb> on|in average|the_average (a day) => role who A; sum(a) / count(a)
+read A shop sells 45 shirts on Monday, twice as many on Tuesday and 15 fewer than Tuesday on Wednesday. How many in all? => 210
+twin A shop sells 45 shirts on Monday, twice as many on Tuesday and 20 fewer than Tuesday on Wednesday. How many in all? => 205
+read Sara reads 20 pages on Monday, 30 on Tuesday and on Wednesday as many as on both days together. How many pages in all? => 100
+read Jill reads 40 pages on Friday, twice as many on Saturday and none on Sunday. How many pages does she read? => 120
+read Ben ran 5 km on Monday and 3 km more on Tuesday. How far did he run on Tuesday? => 8 km
+refuse Jill reads 40 pages on Friday and twice as many on Saturday. How many pages does she read on Sunday? => nothing said of Sunday
+
+scene a part that is told
+about that third half quarter % percent fifth tenth sixth 1/2 1/3 1/4 1/5 2/3 3/4 more less than
+name n = what it was
+set does = is|are|was|were|has|have|did|do|does|sell|sells|sold
+say {_:thing} ~sell|make|have|get|earn|produce|bake|count|win {x:n} {K:kind} , {p:part} more than {D:date} => role good K; role day D; new n; n = x / (1 + p)
+say {_:thing} ~sell|make|have|get|earn|produce|bake|count|win {x:n} {K:kind} , {p:part} less|fewer than {D:date} => role good K; role day D; new n; n = x / (1 - p)
+say {x:n} is {p:part} more than {D:date} => role day D; new n; n = x / (1 + p)
+say {x:n} is {p:part} less|fewer than {D:date} => role day D; new n; n = x / (1 - p)
+ask how_many|what ({K:kind}) (@does) (it|they|he|she) (was|were|sell|make|have) {D:date} => role good K; role day D; n as K
+read A shop sold 120 tickets, 25% more than yesterday. How many yesterday? => 96
+twin A shop sold 120 tickets, 20% more than yesterday. How many yesterday? => 100
+read 120 is 25% more than yesterday. What was yesterday? => 96
