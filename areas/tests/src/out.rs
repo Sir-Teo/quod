@@ -29,6 +29,8 @@ impl Result {
         Result { name, rows: vec![rule("Test", s(test))], names: vec![] }
     }
     pub fn row(mut self, key: &str, v: Expr) -> Result {
+        // A machine number has lost what is smaller than it can be: p is never 0
+        let v = if matches!(key, "P" | "P1" | "P2") && v.as_i64() == Some(0) { s("less than 10^-15") } else { v };
         self.rows.push(rule(key, v));
         self
     }

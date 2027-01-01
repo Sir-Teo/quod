@@ -151,13 +151,13 @@ pub fn percent_off(cx: &mut Cx, a: &[Expr]) -> R {
     if !coin.is_empty() && !unit.is_empty() && coin != unit { return cx.refuse(No::Input, "The two prices are in two currencies") }
     if was <= int(0) || now > was { return cx.refuse(No::Input, "The price went up or began at 0, so nothing is off") }
     let off = &was - &now;
-    let v = vec![rule("off", percent(&(&off * &was.recip()))), rule("saved", money(cx, &off, if coin.is_empty() { &unit } else { &coin }))];
+    let v = vec![rule("off", percent(cx, &(&off * &was.recip()))), rule("saved", money(cx, &off, if coin.is_empty() { &unit } else { &coin }))];
     Ok(Out::Done(Expr::list(v)))
 }
 pub fn second_half(cx: &mut Cx, a: &[Expr]) -> R {
     let (x, coin) = sum(cx, &a[0])?;
     let two = &x * &Rat::frac(3, 2);
-    let v = vec![rule("for 2", money(cx, &two, &coin)), rule("for one of them", money(cx, &(&two * &Rat::frac(1, 2)), &coin)), rule("saved", percent(&Rat::frac(1, 4)))];
+    let v = vec![rule("for 2", money(cx, &two, &coin)), rule("for one of them", money(cx, &(&two * &Rat::frac(1, 2)), &coin)), rule("saved", percent(cx, &Rat::frac(1, 4)))];
     cx.note("Two things of the same price. If they differ, the cheaper one is mostly the one at half price");
     Ok(Out::Done(Expr::list(v)))
 }
@@ -173,7 +173,7 @@ pub fn buy_sell(cx: &mut Cx, a: &[Expr]) -> R {
     if !coin.is_empty() && !unit.is_empty() && coin != unit { return cx.refuse(No::Input, "The two prices are in two currencies") }
     if c <= int(0) || p <= int(0) { return cx.refuse(No::Input, "Both prices have to be above 0") }
     let gain = &p - &c;
-    let v = vec![rule(if gain.is_neg() { "loss" } else { "profit" }, money(cx, &gain.abs(), if coin.is_empty() { &unit } else { &coin })), rule("margin", percent(&(&gain * &p.recip()))), rule("markup", percent(&(&gain * &c.recip())))];
+    let v = vec![rule(if gain.is_neg() { "loss" } else { "profit" }, money(cx, &gain.abs(), if coin.is_empty() { &unit } else { &coin })), rule("margin", percent(cx, &(&gain * &p.recip()))), rule("markup", percent(cx, &(&gain * &c.recip())))];
     cx.note("A margin is a part of the price, a markup is a part of the cost");
     Ok(Out::Done(Expr::list(v)))
 }
@@ -215,13 +215,13 @@ pub fn per_use(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn to_margin(cx: &mut Cx, a: &[Expr]) -> R {
     let m = part(cx, &a[0])?;
     cx.note("A markup is a part of the cost, a margin is a part of the price");
-    Ok(Out::Done(percent(&(&m * &(&int(1) + &m).recip()))))
+    Ok(Out::Done(percent(cx, &(&m * &(&int(1) + &m).recip()))))
 }
 pub fn to_markup(cx: &mut Cx, a: &[Expr]) -> R {
     let m = part(cx, &a[0])?;
     if m >= int(1) { return cx.refuse(No::Undefined, "A margin is a part of the price, so it stays below 100 %. A markup can be more") }
     cx.note("A margin is a part of the price, a markup is a part of the cost");
-    Ok(Out::Done(percent(&(&m * &(&int(1) - &m).recip()))))
+    Ok(Out::Done(percent(cx, &(&m * &(&int(1) - &m).recip()))))
 }
 pub fn recurring(cx: &mut Cx, a: &[Expr]) -> R {
     let (x, coin) = sum(cx, &a[0])?;
@@ -278,8 +278,13 @@ fn share(e: &Expr) -> Option<Rat> {
 pub fn part(cx: &Cx, e: &Expr) -> R<Rat> {
     match share(e) { Some(r) => Ok(r), None => cx.refuse(No::Input, "This needs a percentage, such as Quantity[18, \"%\"]") }
 }
-fn percent(r: &Rat) -> Expr {
-    quantity(shown(&(r * &int(100)), 2), "%")
+fn percent(cx: &mut Cx, r: &Rat) -> Expr {
+    rounded(cx, &(r * &int(100)), 2)
+}
+/// A percentage with at most so many places, and a note if digits were left out.
+fn rounded(cx: &mut Cx, r: &Rat, places: i64) -> Expr {
+    if round(r, places) != *r { cx.note(say!("Percentages are rounded to {places} decimal places", places = Expr::from(places))) }
+    quantity(shown(r, places), "%")
 }
 /// The number itself if it ends after so many places, else a decimal: a rounded number is no fraction.
 fn shown(r: &Rat, places: i64) -> Expr {
@@ -296,7 +301,7 @@ pub fn offer(cx: &mut Cx, a: &[Expr]) -> R {
     if !(1..=1_000_000).contains(&n) { return cx.refuse(No::Input, "The number of things has to be 1 or more") }
     let count = n / get * paid + (n % get).min(paid);
     let total = &x * &int(count);
-    let v = vec![rule(format!("for {n}"), money(cx, &total, &coin)), rule("for one of them", money(cx, &(&total * &Rat::frac(1, n)), &coin)), rule("saved", percent(&(&int(1) - &Rat::frac(count, n))))];
+    let v = vec![rule(format!("for {n}"), money(cx, &total, &coin)), rule("for one of them", money(cx, &(&total * &Rat::frac(1, n)), &coin)), rule("saved", percent(cx, &(&int(1) - &Rat::frac(count, n))))];
     if n % get != 0 { cx.note(say!("Of {n} things {k} are paid: the offer counts whole groups of {g}", n = Expr::from(n), k = Expr::from(count), g = Expr::from(get))) }
     Ok(Out::Done(Expr::list(v)))
 }
@@ -305,14 +310,14 @@ pub fn markup(cx: &mut Cx, a: &[Expr]) -> R {
     let price = &cost * &(&int(1) + &m);
     let gain = &price - &cost;
     let mut v = vec![rule("price", money(cx, &price, &coin)), rule("profit", money(cx, &gain, &coin))];
-    if !price.is_zero() { v.push(rule("margin", percent(&(&gain * &price.recip())))) }
+    if !price.is_zero() { v.push(rule("margin", percent(cx, &(&gain * &price.recip())))) }
     cx.note("A markup is a part of the cost, a margin is a part of the price");
     Ok(Out::Done(Expr::list(v)))
 }
 /// The part of the cost that a part of the price comes to.
-fn over_cost(cx: &Cx, m: &Rat) -> R<Expr> {
+fn over_cost(cx: &mut Cx, m: &Rat) -> R<Expr> {
     if *m >= int(1) { return cx.refuse(No::Undefined, "A margin is a part of the price, so it stays below 100 %. A markup can be more") }
-    Ok(percent(&(m * &(&int(1) - m).recip())))
+    Ok(percent(cx, &(m * &(&int(1) - m).recip())))
 }
 pub fn margin(cx: &mut Cx, a: &[Expr]) -> R {
     let ((cost, coin), m) = (sum(cx, &a[0])?, part(cx, &a[1])?);
@@ -344,7 +349,7 @@ pub fn depreciation(cx: &mut Cx, a: &[Expr]) -> R {
     if y <= int(0) || y > int(1000) || rest > new { return cx.refuse(No::Input, "The value at the end has to be below the price, and the time between 0 and 1000 years") }
     let each = &(&new - &rest) * &y.recip();
     let mut v = vec![rule("a year", money(cx, &each, &coin))];
-    if !new.is_zero() { v.push(rule("of the price", percent(&(&each * &new.recip())))) }
+    if !new.is_zero() { v.push(rule("of the price", percent(cx, &(&each * &new.recip())))) }
     if let Some(n) = y.to_i64().filter(|_| y.is_int()).filter(|n| (2..=12).contains(n)) {
         for k in 1..n { v.push(rule(format!("value after {k} {}", if k == 1 { "year" } else { "years" }), money(cx, &(&new - &(&each * &int(k))), &coin))) }
     }
@@ -365,11 +370,13 @@ pub fn effective(cx: &mut Cx, a: &[Expr]) -> R {
     let (r, n) = (part(cx, &a[0])?, a[1].as_i64().unwrap_or(0));
     if !(1..=366).contains(&n) || r > int(10) { return cx.refuse(No::Input, "Interest can be added between once and 366 times a year, at a rate of up to 1000 %") }
     let v = &(&int(1) + &(&r * &Rat::frac(1, n))).pow(n) - &int(1);
-    cx.note(say!("Each of {n} times a year {p} is added, and earns interest from then on", n = Expr::from(n), p = percent_long(&(&r * &Rat::frac(1, n)))));
-    Ok(Out::Done(quantity(shown(&(&v * &int(100)), 4), "%")))
+    let p = percent_long(cx, &(&r * &Rat::frac(1, n)));
+    cx.note(say!("Each of {n} times a year {p} is added, and earns interest from then on", n = Expr::from(n), p));
+    let v = percent_long(cx, &v);
+    Ok(Out::Done(v))
 }
-fn percent_long(r: &Rat) -> Expr {
-    quantity(shown(&(r * &int(100)), 4), "%")
+fn percent_long(cx: &mut Cx, r: &Rat) -> Expr {
+    rounded(cx, &(r * &int(100)), 4)
 }
 pub fn read_times(t: &str) -> Option<Expr> {
     let t = t.trim().to_lowercase();

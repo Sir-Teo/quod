@@ -41,12 +41,21 @@ pub fn at_rate(cx: &mut Cx, a: &[Expr]) -> R {
     let x = &(&n * &t) * &(&own.factor * &per.factor.recip());
     Ok(Out::Done(cx.value(&Expr::call("Exp", vec![Expr::rat(-&x)]))?))
 }
+/// E^x below the smallest machine number, with the digits that x leaves.
+fn tiny(x: f64) -> Expr {
+    let x = x * std::f64::consts::LOG10_E;
+    let digits = 14 - x.abs().log10().ceil() as i64;
+    let front = (10f64.powf(x - x.floor()) * 10f64.powi(digits as i32 - 1)).round() as i64;
+    Expr::dec(&Rat::from(front) * &Rat::from(10).pow(x.floor() as i64 - digits + 1), digits as u32)
+}
 pub fn weibull(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(k) = num(&a[1]).filter(|k| *k > 0.0) else { return cx.refuse(No::Input, "The shape is a number above 0") };
     let x = ratio(cx, &a[0], &a[2])?;
     cx.note(if k < 1.0 { "With a shape below 1 things fail less and less often as they get older" } else if k > 1.0 { "With a shape above 1 things fail more and more often as they get older" } else { "With a shape of 1 the age makes no difference" });
     cx.rests_on(Basis::Machine);
-    Ok(Out::Done(Expr::real((-x.powf(k)).exp())))
+    let x = x.powf(k);
+    if x > 1e9 { return cx.refuse(No::Unsupported, "The chance is smaller than 10^-400000000: nothing works for so long") }
+    Ok(Out::Done(if x < 600.0 { Expr::real((-x).exp()) } else { tiny(-x) }))
 }
 pub fn weibull_life(cx: &mut Cx, a: &[Expr]) -> R {
     let (Some(p), Some(k), Some((scale, u))) = (num(&a[2]).filter(|p| *p > 0.0 && *p < 1.0), num(&a[0]).filter(|k| *k > 0.0), time(&a[1]).filter(|t| t.0 > 0.0)) else { return cx.refuse(No::Input, "This takes a share between 0 and 1, a shape above 0 and a time above 0") };
