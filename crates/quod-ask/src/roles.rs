@@ -316,16 +316,22 @@ fn names(t: &str) -> Vec<&str> {
 fn big(n: &str) -> String {
     n.split(' ').map(|w| if w == "the" { w.into() } else { crate::found::capital(w) }).collect::<Vec<_>>().join(" ")
 }
+/// The shortest round through towns as the crow flies is worked out by areas/graphs, and no rule here may take it.
+fn round(t: &str) -> bool {
+    t.contains("shortest") && ["round trip", "round-trip", "roundtrip", "tour", "route", "loop"].iter().any(|w| t.contains(w))
+}
 /// "Shortest round trip through Paris, Rome, Vienna" asks for a way and not for the word with the fewest letters.
 fn tour(t: &str) -> Option<Heard> {
     let way = "round-trip|roundtrip|route|tour|trip|path|way|loop|drive|journey|flight";
     let c = [format!("(what) (is) (the) (find) (plan) (me) (a|the) shortest|fastest|quickest|best {way} (that) (goes|going) (starting) (through|visiting|via|between|of|for|from|visits|to|over) *"), format!("(what) (is) (the) (a|the) round-trip|roundtrip (through|visiting|via|between|of|from|over) *")].iter().flat_map(|p| fits(t, p)).find(|c| names(c[0]).len() > 2 && ![" to ", " in ", " with "].iter().any(|w| c[0].contains(w)) && !c[0].contains(|c: char| c.is_ascii_digit() || matches!(c, '>' | '(' | ':' | '='))  && names(c[0]).iter().all(|n| n.chars().filter(|c| c.is_alphabetic()).count() > 1))?;
+    if round(t) { return None }
     let v = names(c[0]);
     let (a, b) = (big(v[0]), big(v[1]));
     Some(Err(format!("Quod does not plan a tour through several places. It knows how far two of them are from each other in a straight line, as in \"distance from {a} to {b}\", and it finds the shortest tour where the distances are given, as in \"shortest tour a-b 4, b-c 8, a-c 5\".")))
 }
 /// "Longest of Rhine, Nile, Danube" asks for the river and not for the word with the most letters.
 fn longest(t: &str) -> Option<Heard> {
+    if round(t) { return None }
     let c = fits(t, "(which|what) (one) (is) (the) longest|shortest (one) (of|among|from|between|in|out-of) (the|these) (*) :|,|of|among *").into_iter().next().map(|c| c[1]).or_else(|| fits(t, "(which|what) (one) (is) (the) longest|shortest (one) (of|among|out-of|in|between) (the|these) *").into_iter().map(|c| c[0]).next()).or_else(|| fits(t, "which|what (one) is (the) longest|shortest *").into_iter().map(|c| c[0]).next())?;
     let v: Vec<String> = names(c).into_iter().map(big).collect();
     // Of words and texts the letters are counted, and measures are compared as such

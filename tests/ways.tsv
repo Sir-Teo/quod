@@ -90,7 +90,7 @@ hours between 30 february 2025 14:00 and 5 march 2025 09:30	refuse
 hours between 5 march 2025 09:30 and 3 march 2025 14:00	refuse
 days between 3 march 2025 and 5 march 2025	2
 ## names that are no words
-shortest round trip through Paris, Rome, Vienna	refuse
+shortest round trip through Paris, Rome, Vienna	2909 km
 shortest route through Paris, Rome and Vienna	refuse
 round trip through Paris, Rome, Vienna	refuse
 what is the shortest tour visiting Paris, Rome, Vienna	refuse
@@ -171,7 +171,7 @@ hours from 2026-05-31 23:15 to 2026-06-01 06:45	7.5 hours
 how many hours between 30 december 2025 8:00 and 2 january 2026 8:00	72 hours
 minutes between 1 july 2025 10:20 and 1 july 2025 18:05	465 minutes
 hours between 3 march 2025 25:00 and 5 march 2025 09:30	refuse
-shortest round trip through Madrid, Lisbon, Porto, Seville	refuse
+shortest round trip through Madrid, Lisbon, Porto, Seville	1403 km
 best route via Oslo, Stockholm, Helsinki	refuse
 shortest path through London, Leeds, York	refuse
 longest of Thames, Seine, Loire	refuse
