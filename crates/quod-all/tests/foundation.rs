@@ -263,3 +263,13 @@ fn whoever_reaches_out_has_to_say_so() {
     let e = r.value().unwrap_err();
     assert!(e.kind == Kind::Unsupported && e.text.contains("not marked"), "{}", e.text);
 }
+/// A command before a formula in the language is no letter of it, also where no page is asked; a word with a value stays that value.
+#[test]
+fn a_command_before_a_formula_is_a_command() {
+    let mut k = quod_all::shared().kernel();
+    let mut said = |q: &str| quod_all::reply(&mut k, q, &Context::default()).ok().unwrap().reply.result.unwrap().to_string();
+    assert_eq!(said("solve Abs[x] < 3"), "-3 < x < 3");
+    assert_eq!(said("factor Sin[x]^2 - 1"), "(Sin[x] - 1)*(Sin[x] + 1)");
+    said("factor = 2");
+    assert_eq!(said("factor Sin[0] + factor"), "2");
+}

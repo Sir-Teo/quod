@@ -173,7 +173,7 @@ pub(super) fn read(t: &str) -> Reply {
     };
     let v = Expr::rat(parts[want].clone());
     let read = match &x.kind { Kind::Ratio(p, q) => format!("{n1} to {n2} as {} to {}, {} is {}{u}", show(p), show(q), of(a.of), show(&a.n)), Kind::More(d) => format!("{} {} {n1} than {n2}, {} is {}", show(&d.abs()), if d.is_neg() { "fewer" } else { "more" }, of(a.of), show(&a.n)) };
-    let f = Found::new("Word problems", read).answer(&crate::found::capital(&named(want)), vec![format!("{}{u}", show(&parts[want])).as_str().into()], Grade::EXACT, "Every word and every number has its place in the working").value(&v);
+    let f = Found::new("Word problems", read).answer(&crate::found::capital(&named(want)), vec![show(&parts[want]).as_str().into()], Grade::EXACT, "Every word and every number has its place in the working").value(&v);
     Some(Ok(f.unit(&a.unit).steps(steps)))
 }
 #[cfg(test)]

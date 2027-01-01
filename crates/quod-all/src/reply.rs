@@ -57,6 +57,9 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     let src = named.as_deref().unwrap_or(src);
     let shorter = door::stepwise(src);
     let src = shorter.as_deref().unwrap_or(src);
+    // "solve Abs[x] < 3": the word is the command that it is on the page, unless it has a value here
+    let coded = quod_ask::coded(src.trim()).filter(|_| !k.valued(Sym::new(src.split_whitespace().next().unwrap_or(""))));
+    let src = coded.as_deref().unwrap_or(src);
     if let Some(small) = names::read(k, src).filter(|s| s.last != names::Last::Nothing) {
         // The names stay, for the questions that follow. A letter alone goes on to mean itself, as in solve x^2 = 4
         for (n, v) in small.names.iter().filter(|n| n.0.chars().count() > 1) {

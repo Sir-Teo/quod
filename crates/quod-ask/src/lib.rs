@@ -134,6 +134,10 @@ pub fn day_number(y: i32, m: u8, d: u8) -> i64 {
 pub fn formula(text: &str) -> Option<quod_expr::Expr> {
     words::math(text)
 }
+/// A command in front of a formula in the language as its call: `solve Abs[x] < 3` is `Reduce[Abs[x] < 3, x]`.
+pub fn coded(text: &str) -> Option<String> {
+    asks::same::coded(text).map(|s| s.text)
+}
 /// The page of a curve with letters in it, `y = a x^2 + b x + c`, if the text is one.
 pub fn family(text: &str) -> Option<Page> {
     Some(read::page(text, family::read(&words::tidy(text).0)?.ok()?).0)

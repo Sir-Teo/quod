@@ -73,7 +73,7 @@ fn places(r: &Row, c: &[&str]) -> bool {
     })
 }
 /// A word of school before a formula in the language: "solve Abs[x] < 3". Read as a product it would be s*o*l*v*e.
-fn coded(t: &str) -> Option<Said> {
+pub(crate) fn coded(t: &str) -> Option<Said> {
     let (w, f) = t.split_once(' ')?;
     let f = f.trim();
     // Each bracket belongs to a name such as Sin: "over [0, 3]" is no call
