@@ -179,7 +179,7 @@ pub(super) fn read(t: &str) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn say(t: &str) -> String { read(t).map_or("none".into(), |r| r.map_or_else(|_| "refused".into(), |f| f.answer.expect("an answer").lines[0].text.clone())) }
+    fn say(t: &str) -> String { read(t).map_or("none".into(), |r| r.map_or_else(|_| "refused".into(), |f| { let a = f.answer.expect("an answer"); format!("{} {}", a.lines[0].text, a.unit.unwrap_or_default()).trim().to_string() })) }
     #[test]
     fn a_share_with_a_name() {
         for (q, a) in [

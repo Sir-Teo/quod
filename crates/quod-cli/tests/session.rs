@@ -51,7 +51,7 @@ fn lines_from_others_get_nothing_from_outside() {
         String::from_utf8(c.wait_with_output().unwrap().stdout).unwrap()
     };
     let out = ask("?EvenQ\n$Context\n{$Failed}\n");
-    assert!(out.contains("is it an even number?") && out.contains("Global`") && out.contains("{$Failed}"), "{out}");
+    assert!(out.contains("Is it an even number?") && out.contains("Global`") && out.contains("{$Failed}"), "{out}");
     let out = ask("Get[\"/etc/hostname\"]\nTiming[1]\nRandomInteger[10^20]\n");
     assert!(out.contains("Files cannot be read here") && out.contains("There is no clock here"), "{out}");
     assert_eq!(out, ask("Get[\"/etc/hostname\"]\nTiming[1]\nRandomInteger[10^20]\n"));

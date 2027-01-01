@@ -316,9 +316,10 @@ fn names(t: &str) -> Vec<&str> {
 fn big(n: &str) -> String {
     n.split(' ').map(|w| if w == "the" { w.into() } else { crate::found::capital(w) }).collect::<Vec<_>>().join(" ")
 }
-/// The shortest round through towns as the crow flies is worked out by areas/graphs, and no rule here may take it.
+/// The shortest round through towns as the crow flies is worked out by areas/graphs, and no rule here may take it. A route is
+/// no round: it need not come back to where it began, and then it is shorter.
 fn round(t: &str) -> bool {
-    t.contains("shortest") && ["round trip", "round-trip", "roundtrip", "tour", "route", "loop"].iter().any(|w| t.contains(w))
+    t.contains("shortest") && ["round trip", "round-trip", "roundtrip", "round route", "tour", "loop"].iter().any(|w| t.contains(w))
 }
 /// "Shortest round trip through Paris, Rome, Vienna" asks for a way and not for the word with the fewest letters.
 fn tour(t: &str) -> Option<Heard> {
@@ -327,7 +328,7 @@ fn tour(t: &str) -> Option<Heard> {
     if round(t) { return None }
     let v = names(c[0]);
     let (a, b) = (big(v[0]), big(v[1]));
-    Some(Err(format!("Quod does not plan a tour through several places. It knows how far two of them are from each other in a straight line, as in \"distance from {a} to {b}\", and it finds the shortest tour where the distances are given, as in \"shortest tour a-b 4, b-c 8, a-c 5\".")))
+    Some(Err(format!("Does the way come back to where it began? Quod does not plan roads, and it does not plan a tour through several places that ends somewhere else. In straight lines it knows \"shortest round trip through {}\" and \"distance from {a} to {b}\", and where the distances are given \"shortest tour a-b 4, b-c 8, a-c 5\".", v.iter().map(|n| big(n)).collect::<Vec<_>>().join(", "))))
 }
 /// "Longest of Rhine, Nile, Danube" asks for the river and not for the word with the most letters.
 fn longest(t: &str) -> Option<Heard> {
