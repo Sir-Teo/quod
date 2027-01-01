@@ -33,6 +33,8 @@ pub(crate) fn story(t: &str) -> bool {
     let Some((told, _)) = crate::rates::split(&low) else { return sentences(t).len() > 1 };
     // "work when power is 60 W and time is 10 s" names what it wants and gives the values: a line for a calculator too
     if sentences(t).len() < 2 && told.first().is_some_and(|s| !s.contains(|c: char| c.is_ascii_digit())) { return false }
+    // "There are 12 boys in a class of 30, what percentage are girls" tells with two numbers, though only what there is
+    if told.iter().any(|s| ["there are ", "there is "].iter().any(|w| s.trim_start().starts_with(w)) && s.split_whitespace().filter(|w| w.starts_with(|c: char| c.is_ascii_digit())).count() > 1) { return true }
     // To be tells nothing by itself, and "30 is what percent of 120" need not wait for the list of verbs
     sentences(t).len() > 1 || told.iter().any(|s| s.split(|c: char| !c.is_alphabetic() && c != '\'').any(|w| !BE.contains(&w) && quod_story::verb(w)))
 }

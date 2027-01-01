@@ -1,4 +1,5 @@
 scene one who travels
+settles price of a pace
 about km mile miles m metre metres km/h mph
 name s = the way
 name t = the time on the way
@@ -34,7 +35,8 @@ ask how_long does|did {A:thing} (@ride|take|need) (for {W:thing}) (in all|total 
 ask how_long does|did {A:thing} @ride (in all|total / altogether) => role who A; t
 ask how_long does|did {A:thing} [take|need / @ride] (in all|total / altogether) => role who A; new p; t
 ask how_long does|did the whole trip|journey|tour|ride|way take|last (in all) => t + or(p, 0)
-ask what is|was his|her|its|the average speed => new p; s / t
+ask what is|was my|his|her|its|the average speed => new p; s / t
+ask what is|was my|our|his|her|its|the (average) pace => new p; t / s
 ask what is|was his|her|its|the average speed for|of|on the whole|entire|total trip|journey|tour|way|ride => s / (t + or(p, 0))
 ask how_long does|do|did|am {A:who} (@ride|on_the_way) (in_total|in_all|altogether) => role who A; marked back; t
 ask how_long does|will it take at {k:speed} => known s; aside; s / k
@@ -47,6 +49,7 @@ read I walk to work at 5 km/h and cycle back at 15 km/h. The way is 3 km. How lo
 twin I walk to work at 5 km/h and cycle back at 20 km/h. The way is 4 km. How long do I travel in total? => 1 hour
 read A journey of 360 km takes 4 hours. How long does it take at 120 km/h? => 3 hours
 twin A journey of 360 km takes 4 hours. How long does it take at 90 km/h? => 4 hours
+read I run 10 km in 52 minutes. What is my pace? => 5.2 minutes
 refuse A cyclist rides 40 km in 3 hours, then rests an hour, then 30 km in 3 hours. What is his average speed? => with the rest or without
 refuse A car drives 2 hours at 80 km/h, stops for 30 minutes and drives on. How far has it gone? => no number for the rest
 

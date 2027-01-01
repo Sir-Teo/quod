@@ -99,6 +99,8 @@ impl Work {
             },
             T::Call(n, a) => {
                 let a = self.all(a, d)?;
+                // A list or matrix of Python is the list in its brackets
+                if let (true, [l], None) = (["np.array", "array", "np.asarray", "Matrix", "matrix", "np.matrix", "list"].contains(&n.as_str()), &a[..], self.value(n)) { if matches!(l, T::Rows(..)) { self.foreign = true; return Ok(l.clone()) } }
                 match self.value(n) {
                     Some(Val::Does(p, b)) if p.len() == a.len() => { self.foreign = true; return self.put(&p, &a, &b, d) }
                     Some(Val::Does(..)) => return Err(No::Quiet),
@@ -296,6 +298,8 @@ impl Work {
     }
     /// A call that the table knows.
     fn call(&mut self, name: &str, a: &[T]) -> R<Option<Expr>> {
+        // N(N - 1) is a product, and N(pi) a number
+        if name == "N" && !a.first().is_some_and(|t| words::constant(&t.text()).is_some()) { return Ok(None) }
         if name == "round" && a.len() == 2 { return self.round(&a[0], &a[1]).map(Some) }
         let mut known = false;
         for r in rows(name) {
@@ -320,8 +324,9 @@ impl Work {
     fn unfit(&mut self, name: &str, a: &[T]) -> R<Option<Expr>> {
         // With one value, or several numbers, nobody takes the comma for a list
         let many = ["max", "min", "gcd", "lcm", "log", "mod", "rem", "atan2"].contains(&name);
+        let data = ["mean", "average", "avg", "median", "mode", "sum", "std", "stdev", "var", "variance", "product", "prod"].contains(&name) && a.iter().all(|t| number(t).is_some());
         let single = |t: &T| !t.any(&|t| is_list(t) || matches!(t, T::Range(..) | T::Makes(..) | T::All | T::Text(_)));
-        if (a.len() == 1 || many) && a.iter().all(single) { return Ok(None) }
+        if (a.len() == 1 || many || data) && a.iter().all(single) { return Ok(None) }
         // A program with arrays knows more forms of it than the table
         if a.iter().any(|t| t.any(&|t| is_list(t) || matches!(t, T::Makes(..) | T::Name(_)) && letter(t) == Some("end"))) { return Err(No::Quiet) }
         let f = a.first().map_or(String::new(), T::text);
@@ -505,17 +510,26 @@ pub fn notation(text: &str) -> Option<Notation> {
     // Most questions are sentences, and have none of these
     if !raw.contains(['(', '[', '{', '%', '#', '\\', ':', '&', '|', '\'']) && !raw.contains("//") && !raw.contains("->") && !raw.contains(".*") && !raw.contains("./") && !raw.contains(".^") { return None }
     let code = raw.contains("[[") && !raw.contains("([[") && !raw.starts_with("[[") || raw.contains(":=") && raw.contains("_") || raw.contains("/.") && !raw.contains("./.") || raw.contains("=>") || raw.contains("<->");
+    // N behind // is the language, and a word before a colon is a word: "mean: 3, 4, 5"
+    let code = code || raw.split("//").skip(1).any(|r| r.trim_start().starts_with(|c: char| c.is_ascii_uppercase()));
+    let code = code || raw.match_indices(": ").any(|(k, _)| { let w = raw[..k].rsplit(|c: char| !c.is_alphabetic()).next().unwrap_or(""); w.chars().count() > 2 && !raw.contains("lambda") && !raw.contains(['{', ';']) && !raw.contains(":=") });
+    // 3:45 + 1:20 are times, and so is 10:30:15. 1:5 can be a ratio as well
+    let time = |w: &str| { let p: Vec<&str> = w.split(':').collect(); matches!(p.len(), 2 | 3) && p.iter().all(|x| !x.is_empty() && x.bytes().all(|c| c.is_ascii_digit())) && p[1..].iter().all(|x| x.len() == 2 && x.parse::<u32>().is_ok_and(|n| n < 60)) };
+    let words_: Vec<&str> = raw.split_whitespace().collect();
+    let two = |w: &str| w.split_once(':').is_some_and(|(a, b)| [a, b].iter().all(|x| !x.is_empty() && x.bytes().all(|c| c.is_ascii_alphanumeric())));
+    let code = code || words_.iter().any(|w| time(w)) && words_.iter().all(|w| time(w) || w.len() == 1 || w.bytes().all(|c| c.is_ascii_digit())) || words_.len() == 1 && two(raw);
     let named = ["maths:", "math:", "facts:", "everyday:", "matlab", "octave", "dates:"].iter().any(|n| raw.to_lowercase().starts_with(n));
     // Sin[x] is the language
     let call = raw.char_indices().any(|(k, c)| c == '[' && { let w = raw[..k].rsplit(|c: char| !c.is_alphanumeric()).next().unwrap_or(""); w.starts_with(|c: char| c.is_ascii_uppercase()) && w.len() > 1 || matches!(w, "D" | "N") });
     if code || named || call { return None }
+    if let Some(n) = half(raw) { return Some(n) }
     let (t, comment) = tree::bare(raw);
     let to = |s: Said| Some(Notation::To(s.by("notation", "")));
     let said = |t: String, notes: Vec<String>| to(Said { text: t, notes, ..Said::default() });
     let Some((lines, declared)) = tree::read(&t) else { return in_sentence(&t).and_then(|(t, n)| said(t, n)) };
     let mut w = Work { names: vec![], foreign: declared, notes: vec![], holes: vec![] };
     if let Some(n) = drawing(&lines) { return Some(n) }
-    if let Some(n) = points(&lines) { return Some(n) }
+    if let Some(n) = points(&lines).or_else(|| valued(&lines)) { return Some(n) }
     let (last, before) = lines.split_last()?;
     for l in before {
         match l {
@@ -547,9 +561,13 @@ pub fn notation(text: &str) -> Option<Notation> {
     let steps = (!before.is_empty() || several(last).is_some()) && free.is_empty() && !py && !declared;
     let program = || said(format!("matlab code\n{raw}"), vec!["Read as a program in the notation of MATLAB".into()]);
     // Results with names of their own exist only in a program
-    if steps && lines.iter().any(|l| several(l).is_some()) { return program() }
+    let into = |l: &Line| matches!(l, Line::Value(v) if matches!(&v[..], [T::Chain(c, o)] if o.len() == 1 && o[0] == "=" && matches!(&c[0], T::Call(n, _) if names.contains(n))));
+    if steps && lines.iter().any(|l| several(l).is_some() || into(l)) { return program() }
     match out {
         Ok(q) if w.foreign && (value || declared) => { if comment { w.say("What stands behind the sign of a comment was left out") } return said(q, w.notes) }
+        // x = 7 // 2
+        Ok(_) if w.foreign && array && free.is_empty() && lines.len() == 1 && !py => return program(),
+        Ok(q) if w.foreign && lines.len() == 1 => if let Line::Set(n, _) = last { return said(format!("{n} = {q}"), w.notes) },
         Err(No::Stop(..)) if array && free.is_empty() || steps => return program(),
         Err(No::Stop(why, form)) => return Some(Notation::Stop(why, form)),
         Err(No::Quiet) if array || list && value => {
@@ -567,6 +585,41 @@ pub fn notation(text: &str) -> Option<Notation> {
     }
     if let Some(n) = all.iter().find_map(|t| strange(t)) { return Some(n) }
     comment.then(|| t.clone()).and_then(|t| said(t, vec!["What stands behind the sign of a comment was left out".into()]))
+}
+/// `{1, 2; 3, 4}`: rows with braces, which is neither a matrix of MATLAB nor one of Quod.
+fn half(t: &str) -> Option<Notation> {
+    let (mut open, mut quote) = (vec![], false);
+    for (k, c) in t.char_indices() {
+        match c {
+            '"' => quote = !quote,
+            _ if quote => {}
+            '{' | '[' | '(' => open.push((c, k, false)),
+            '}' | ']' | ')' => {
+                let (o, from, rows) = open.pop()?;
+                let part = &t[from + 1..k];
+                if (o, c, rows) == ('{', '}', true) && !part.contains(['{', '\'', ':']) {
+                    let m = part.split(';').map(|r| format!("{{{}}}", r.split(',').map(str::trim).collect::<Vec<_>>().join(", "))).collect::<Vec<_>>().join(", ");
+                    let form = format!("{}{{{m}}}{}", &t[..from], &t[k + 1..]);
+                    return Some(Notation::Stop(format!("A semicolon has no meaning in braces. Each row of a matrix stands in braces of its own, as in \"{form}\", or the whole in square brackets as MATLAB has it."), Some(form)));
+                }
+            }
+            ';' => if let Some(x) = open.last_mut() { x.2 = true },
+            _ => {}
+        }
+    }
+    None
+}
+/// `y = a sin(b x), a = 2, b = 3`: the letters get their values.
+fn valued(lines: &[Line]) -> Option<Notation> {
+    let [Line::Value(v)] = lines else { return None };
+    let pair = |t: &T| if let T::Chain(c, o) = t { if let ([a, b], [eq]) = (&c[..], &o[..]) { if eq == "=" { return Some((letter(a)?.to_string(), b.clone())) } } None } else { None };
+    let (y, f) = pair(v.first()?)?;
+    let given: Vec<(String, T)> = v[1..].iter().map(pair).collect::<Option<_>>()?;
+    if y != "y" || given.is_empty() || !given.iter().all(|(n, t)| n != "x" && n != "y" && number(t).is_some() && f.any(&|t| letter(t) == Some(n))) || !f.any(&|t| letter(t) == Some("x")) { return None }
+    let mut w = Work { names: given.iter().map(|(n, t)| (n.clone(), Val::Is(t.clone()))).collect(), foreign: false, notes: vec![], holes: vec![] };
+    let e = w.settle(&f).and_then(|t| w.expr(&t)).ok()?;
+    let notes = vec![format!("With {}", given.iter().map(|(n, t)| format!("{n} = {}", t.text())).collect::<Vec<_>>().join(", "))];
+    Some(Notation::To(Said { text: format!("y = {e}"), notes, ..Said::default() }.by("notation", "values")))
 }
 /// A formula for the page: as it was typed if it can be, or as it was read.
 fn shown(e: &Expr, t: &T) -> String { let s = t.text(); if words::math(&s).as_ref() == Some(e) { s } else { e.to_string() } }
@@ -744,10 +797,16 @@ fn in_sentence(t: &str) -> Option<(String, Vec<String>)> {
             if let Some(Notation::To(s)) = tree::read(r).filter(|_| r.contains('{')).and_then(|(l, _)| drawing(&l)) { return Some((s.text, s.notes)) }
         }
     }
+    if let Some((k, e)) = t.find("tf(").and_then(|k| Some((k, t[k..].find(')')? + k + 1))) {
+        if let Some(f) = tree::read(&t[k..e]).and_then(|(l, _)| match &l[..] { [Line::Value(v)] if v.len() == 1 => transfer(&v[0]), _ => None }) {
+            let head = t[..k].trim_end();
+            return Some((format!("{}{f}{}", if head.eq_ignore_ascii_case("bode of") { "bode plot of ".into() } else if head.eq_ignore_ascii_case("nyquist of") { "nyquist plot of ".into() } else { t[..k].to_string() }, &t[e..]), vec![]));
+        }
+    }
     let low = t.to_lowercase();
     for (w, h) in [("mean of ", "Mean"), ("average of ", "Mean"), ("median of ", "Median"), ("std of ", "StandardDeviation"), ("standard deviation of ", "StandardDeviation"), ("variance of ", "Variance"), ("sum of ", "Total")] {
         let r = low.trim_start_matches("the ").strip_prefix(w).map(|r| r.trim_matches(['[', ']', ' ', '?']));
-        let n: Option<Vec<f64>> = r.filter(|r| r.contains(':')).map(|r| r.split(':').map(|x| x.trim().parse::<f64>().ok()).collect::<Option<_>>())?;
+        let n: Option<Vec<f64>> = r.filter(|r| r.contains(':')).and_then(|r| r.split(':').map(|x| x.trim().parse::<f64>().ok()).collect());
         if let (Some(_), Some(r)) = (n.filter(|n| matches!(n.len(), 2 | 3)), r) {
             let p: Vec<&str> = r.split(':').map(str::trim).collect();
             return Some((format!("{h}[Range[{}]]", if p.len() == 3 { format!("{}, {}, {}", p[0], p[2], p[1]) } else { p.join(", ") }), vec![format!("{r} is the list of numbers from {} to {}", p[0], p[p.len() - 1])]));

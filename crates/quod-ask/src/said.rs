@@ -297,6 +297,7 @@ pub(crate) const MEANT: &[(&str, &str)] = &[
     ("is # a power of #", "is $1 an exact power of $2"),
     ("is # a|an integer|whole|exact|perfect power of #", "is $1 an exact power of $2"),
     ("is # a square", "is $1 a perfect square"),
+    ("(in) how many ways (are) (there) (can|to) (i|we|you) (write|express) # (be) (written) as a|the sum of # (positive) (whole) numbers|integers", "number of partitions of $1 into exactly $2 parts"),
     ("is # a cube", "is $1 a perfect cube"),
     ("(how) (many) (of) (the) (whole) numbers|integers (from|between) # to|and # (are) (that) (are) divisible by # and #", "how many numbers from $1 to $2 are divisible by both $3 and $4"),
     ("(a|the|on|if) (a|the) (map) (scale) (of) (is) # (and|,) # on|in the|a map (is|are|means|,) (how) (far|long|much|many) (km|metres|meters) (is|are|in) (that|it) (in) (reality|real-life|really)", "scale $1 map distance $2 real distance"),
