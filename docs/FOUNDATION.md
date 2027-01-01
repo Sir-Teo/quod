@@ -628,16 +628,16 @@ What was wrong: every start parsed all signatures, wordings, laws and units, and
 
 *With the second reader of stories* the first half has 7.61 and 3.06 MB, 26 KB more than before it, the other half 29.9 and 11.3 MB. `quod-story` costs the first download 9 KB: of its 811 KB everyday questions run 10, the part that takes a text into sentences to see whether it is a story. Its grammar and its lists of words wait in the other half. So a story waits for both halves.
 
-*A core, and parts on demand.* Whoever looked at the two halves with questions that are not in the list saw that the list had hidden something: of 239 fresh questions, as people type them, the first half alone answered about 20. Everybody else waited for all 14.5 MB, half a minute on a line of 8 Mbit/s. Now there are the core and 252 parts by subject, and a question fetches those it comes to, 10 in the middle with about 1.0 MB, and they stay. Each measured on the same machine, shared with other work, in Chromium with a line of 8 Mbit/s, 0.1 s delay and a processor slowed four times (`node scripts/first-answer.js`):
+*A core, and parts on demand.* Whoever looked at the two halves with questions that are not in the list saw that the list had hidden something: of 239 fresh questions, as people type them, the first half alone answered about 20. Everybody else waited for all 14.5 MB, half a minute on a line of 8 Mbit/s. Now there are the core and 252 parts by subject, and a question fetches those it comes to, 9 on average with about 1.2 MB, and they stay. Each measured on the same machine, shared with other work, in Chromium with a line of 8 Mbit/s, 0.1 s delay and a processor slowed four times (`node scripts/first-answer.js`):
 
 | | before | now |
 |---|---|---|
 | first download of the engine | 3.07 MB | 2.34 MB |
 | everything | 14.5 MB | 12.7 MB |
-| first visit, the answer to an everyday question (the middle of three) | 5.8 s | 4.0 s |
-| first visit, the answer to a fresh question (the middle of five) | 27.7 s | 5.1 s |
-| second visit, everyday | 2.4 s | 2.2 s |
-| second visit, fresh | 13.5 s | 1.9 s |
+| first visit, the answer to an everyday question (the middle of ten) | 4.2 s | 3.1 s |
+| first visit, the answer to a fresh question (the middle of five) | 27.3 s | 5.3 s |
+| second visit, everyday | 1.5 s | 1.2 s |
+| second visit, fresh | 12.8 s | 1.5 s |
 
 What did it: the parts themselves; a packer that follows the instructions of WebAssembly (`crates/quod-unpack`), a quarter to a third smaller than `gzip -9`; the core asked for in the head of the page, before any script runs; a worker that starts while the core comes in; the unpacked core kept for the next visit. A question that nobody understands fetches 1.2 MB, because the entries of all areas are looked through for something like it. In making it, a function that gives several values to another module lost some of them in the optimizing compiler of a browser engine, now and then and only after it had run for a while; so a piece that is cut out of a function gives one value back and the others in globals.
 
