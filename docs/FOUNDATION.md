@@ -633,6 +633,8 @@ Building for size does not make the page slower than it was, because reading a q
 
 The module of the notebook's document is 2.1 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement.
 
+*Heavy calculations.* `scripts/speed.sh` works out 63 ordinary tasks at three sizes (long products, factors of polynomials, determinants, integrals, sums, equations) and compares the times with tests/speed/tasks.tsv; a task that became three times slower makes it fail. The times are scaled by a small calculation of the machine's pace, and `--write` sets them anew. Long integers are multiplied by transforms, divided by reciprocals, and their common divisors found by halves; factors and common divisors of polynomials in one variable, determinants, row reductions and characteristic polynomials of whole matrices are found modulo primes of one word and accepted only with a bound or an exact test. At the largest sizes a product takes 104 ms instead of 952, the factors of a dense polynomial 39 instead of 335, a common divisor of polynomials 8 instead of 3235, 100,000 digits of Pi 80 ms where the budget ended before.
+
 Mathematica was not available for comparison.
 
 Lists, texts and associations in the kernel, wall time in seconds without the start and the making of the data, one run each on a busy machine. Every line grows in proportion to n, or to n log n.
