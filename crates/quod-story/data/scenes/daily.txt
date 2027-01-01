@@ -185,3 +185,41 @@ ask how_long does|will the pack|bag|box|sack|stock|bottle last => known v; known
 ask how_many {U:unit} does|will a|the {_:thing} (of {x:q}) last => or(x, v) / r as U
 read A pack of 500 sheets costs 4 euros. I print 40 sheets a day. How long does the pack last? => 12.5 days
 read Anna has 100 kg of flour. She uses 15 kg a day. How long will the stock last? => 6 2/3 days
+
+scene more every day of the week
+about following next more
+name a = how much on the first day
+name d = how much more every day
+name f = the first day
+set go = ~run|swim|walk|cycle|ride|read|write|do|save|climb|hike|jog|learn
+q: {x:len} => x
+q: {x:n} {K:kind} => role stuff K; x
+say {_:who} <go> {x:q} on {D:day} and {y:q} more on every|each following|next|further day => a = x; d = y; f = D; mark dayly_too
+ask how_far does {_:who} (run|swim|walk|cycle|ride|climb|hike|jog) on {E:day} => test E > f; a + d * (E - f)
+ask how_many {K:kind} does {_:who} (run|swim|walk|cycle|ride|read|write|do|climb|learn) on {E:day} => role stuff K; test E > f; a + d * (E - f) as K
+read Tom runs 5 km on Monday and 2 km more on every following day. How far does he run on Thursday? => 11 km
+twin Tom runs 5 km on Monday and 2 km more on every following day. How far does he run on Friday? => 13 km
+read Lisa swims 10 lengths on Monday and 3 lengths more on each following day. How many lengths does she swim on Friday? => 22 lengths
+
+scene a part of it every day, and the days by name
+about every each day
+name p = the part that goes in a day
+name a = how much on the first day
+name f = the first day
+say {A:thing} loses {q:part} of its water|weight|value|content|air every|each day => role it A; p = q
+say on {D:day} it has|weighs|holds|contains {x:vol} => f = D; a = x
+say on {D:day} it has|weighs|holds|contains {x:mass} => f = D; a = x
+ask how_much is (there|still) left|in_it on {E:day} => test E > f; a * pow(1 - p, E - f)
+read A tank loses a tenth of its water every day. On Monday it has 1000 litres. How much is left on Wednesday? => 810 litres
+twin A tank loses a tenth of its water every day. On Monday it has 1000 litres. How much is left on Tuesday? => 900 litres
+
+scene so long a day, on some day longer
+about day sunday saturday twice week
+name t = how long on other days
+name k = how much longer on that day
+set do = practises|practise|reads|read|runs|run|trains|train|works|work|plays|play|sleeps|sleep|walks|walk|swims
+say {_:who} @do (for) {x:time} a|every|each day (,) (but|and) on {_:day} {q:times} as long|much => t = x; k = q
+say {_:who} @do (for) {x:time} a|every|each day (,) (but|and) on {_:day} {y:time} => t = x; k = y / x
+ask how_long does {_:who} practise|read|run|train|work|play|sleep|walk|swim in a|one week => 6 * t + k * t
+ask how_long does {_:who} practise|read|run|train|work|play|sleep|walk|swim a|per|every|each week => 6 * t + k * t
+read Zoe practises 25 minutes a day, on Sunday twice as long. How long does she practise in a week? => 3 hours 20 minutes

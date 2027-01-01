@@ -133,3 +133,72 @@ twin A bus has 52 seats. 38 seats are taken. 6 people get on. How many seats are
 read A car park has 120 places. Half are taken and 15 cars leave. How many places are free? => 75
 read Of 90 seats 2/3 are taken. 12 people leave. How many seats are free? => 42
 refuse A bus has 52 seats. 38 seats are taken. 16 people get on. How many seats are free? => too many for the bus
+
+scene warmer and colder than yesterday
+about yesterday today degrees
+name a = the temperature on *
+set how = ( how warm|cold|hot / what temperature )
+say today it is {x:temp} (,) ({y:temp} (degrees) warmer than yesterday) => a[today] = x; a[yesterday] = x - y
+say today it is {x:temp} (,) ({y:temp} (degrees) colder than yesterday) => a[today] = x; a[yesterday] = x + y
+ask how warm|cold|hot was it yesterday => a[yesterday]
+read Today it is 5 degrees, 8 degrees colder than yesterday. How warm was it yesterday? => 13 degrees
+twin Today it is 5 degrees, 8 degrees warmer than yesterday. How warm was it yesterday? => -3 degrees
+
+scene from when to when
+about open sleep sleeps works work lasts school shop from
+name a = the beginning
+name b = the end
+name p = what does not count : time
+say {_:thing} is open|closed from {x:clock} to|until {y:clock} with a|one|an (lunch) break|pause of {h:time} => a = x; b = y; p = h
+say {_:thing} sleeps|sleep|works|work from {x:clock} to|until {y:clock} (,) (and|but|with) (a|one|an) (lunch) (break|pause) (of) (lies|lie|is|am|are|rests|rest) (awake|break) (for) {h:time} => a = x; b = y; p = h
+ask how_long is it open => aside; gap(a, b) - p
+ask how_long does|do|is|are|am {_:thing} (sleep|work|open|asleep|at_work) => aside; gap(a, b) - p
+read A shop is open from 9:00 to 18:30 with a lunch break of an hour. How long is it open? => 8 hours 30 minutes
+twin A shop is open from 9:00 to 18:30 with a lunch break of half an hour. How long is it open? => 9 hours
+read I sleep from 23:15 to 6:45 but lie awake for 1 hour. How long do I sleep? => 6 hours 30 minutes
+
+scene every so often, both together
+about every together
+name a = the time of the first
+name b = the time of the second
+name s = when both start
+say {n:n} {_:kind} ~leave|start|ring|flash|depart (together|at_the_same_time) at {x:clock} => s = x; test n = 2
+say one ~go|run|leave|ring|flash|come every {x:time} (,) (and) the_other|another (one) (every) {y:time} => a = x; b = y
+ask when do|will they (next|again) ~leave|start|ring|flash|depart (next|again) together (again|next) => s + lcm(in(a, minute), in(b, minute)) * minute as clock
+ask after how_long do|will they (next|again) ~leave|start|ring|flash|depart (next|again) together (again|next) => aside; lcm(in(a, minute), in(b, minute)) * minute
+read Two buses leave at 8:00. One goes every 12 minutes, the other every 20 minutes. When do they next leave together? => 9:00
+twin Two buses leave at 8:00. One goes every 12 minutes, the other every 18 minutes. When do they next leave together? => 8:36
+
+scene so much for every so many weeks
+about every weeks week year month months
+name r = how much in a minute
+say every {t:time} {_:who} pay|pays|save|saves|earn|earns|get|gets|spend|spends {m:money} => r = m / t; u = t
+say every {t:time} {_:who} ~eat|drink|use {x:q} => r = x / t
+name u = the time
+q: {x:mass} => x
+q: {x:vol} => x
+ask how_much is it|that for|in a year of {h:time} => r * h
+ask how_much is it|that for|in {h:time} => test in(h, minute) >= in(u, minute); r * h
+read Every 4 weeks I pay 60 euros. How much is it for a year of 52 weeks? => 780 euros
+twin Every 2 weeks I pay 60 euros. How much is it for a year of 52 weeks? => 1,560 euros
+
+scene how old a building is
+about built founded opened born
+name a = the year
+say {A:thing} was built|founded|opened|born in {x:n} => role it A; test x > 1000; test x < 2200; a = x
+ask how old is|was|will_be {A:thing} (be) in {y:n} => role it A; test y > a; test y < 2300; y - a as year
+read A house was built in 1932. How old is it in 2026? => 94 years
+
+scene owing and paying back
+about owes owe owed debt
+name d = what is still owed
+name b = what * has
+say {A:who} owes {_:who} {m:money} => role payer A; d = m
+say {A:who} owes {B:who} {m:money} and {C:who} {k:money} => differ B C; role payer A; d = m; d := m + k; mark two_too
+say {A:who} pays|gives (back) {m:money?} (back) => role payer A; known d; test m <= d; d := d - m
+say {A:who} has {m:money} => role payer A; b = m
+ask how_much does {A:who} (still) owe (him|her|them|{_:who}) (now|in_all|altogether) => role payer A; moved d; d
+ask how_much does {A:who} have|has|keep (left) after paying|he|she (paid|pays) (both|it_back|all|everything|them) => role payer A; test b >= d; b - d
+read Mick owes Ann 20 euros. He pays back 12. How much does he still owe? => 8 euros
+twin Mick owes Ann 20 euros. He pays back 15. How much does he still owe? => 5 euros
+read Mick owes Ann 20 euros and Ben 15 euros. He has 50 euros. How much does he have after paying both? => 15 euros

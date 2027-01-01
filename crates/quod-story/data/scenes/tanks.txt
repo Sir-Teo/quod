@@ -72,3 +72,25 @@ twin A van can carry 900 kg. 8 boxes of 80 kg are loaded. How much more can it c
 read A shelf holds 25 books. I have 4 shelves and 87 books. How many more books fit? => 13
 read A bridge can carry 3 tonnes. Two cars of 1200 kg are on it. How much more can it carry? => 600 kg
 refuse A van can carry 500 kg. 7 boxes of 80 kg are loaded. How much more can it carry? => too much on it
+
+scene filled or emptied at some speed
+about filled empties filling pump pipe pipes tap litres fill
+name v = how much it holds
+name r = how much flows in one minute
+set tank = pool|tank|cistern|bath|basin|barrel|cellar|pond|bucket
+set full = filled|emptied
+set per = a|per|each|every
+say a|the @tank (of) {x:len} by {y:len} by {z:len} is @full (at|with) {q:vol} @per {u:unit} => v = x * y * z; r = q / u
+say a|the @tank of|with {x:vol} is @full by two|2 pipes|pumps|taps with|of {p:vol?} and {q:vol} @per {u:unit} => v = x; r = (p + q) / u
+say a|the @tank of|with {x:vol} is @full at|with {q:vol} @per {u:unit} => v = x; r = q / u
+say a|the pump|pipe|tap empties a|the @tank of|with {x:vol} in {h:time} => v = x; r = x / h; mark out_too
+say a|the pump|pipe|tap fills a|the @tank of|with {x:vol} in {h:time} => v = x; r = x / h; mark in_too
+ask how_long does|will it|that|this take => v / r
+ask how_much (water) is (still|left) in the @tank after {h:time} => marked out; test v > r * h; v - r * h
+ask how_much (water) is in the @tank after {h:time} => marked in; test v > r * h; r * h
+ask how_much (water) flows (in|out) in {h:time} => marked out; test v > r * h; r * h
+read A pool 10 m by 5 m by 2 m is filled at 200 l per minute. How long does it take? => 8 hours 20 minutes
+twin A pool 10 m by 5 m by 1 m is filled at 200 l per minute. How long does it take? => 4 hours 10 minutes
+read A cistern of 900 litres is filled by two pipes with 20 and 25 litres a minute. How long does it take? => 20 minutes
+read A pump empties a pool of 9000 litres in 6 hours. How much is in the pool after 2 hours? => 6,000 litres
+twin A pump fills a pool of 9000 litres in 6 hours. How much is in the pool after 2 hours? => 3,000 litres

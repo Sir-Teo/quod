@@ -171,6 +171,8 @@ ask how_long is the fence|edge|border|rope|ribbon|hedge (all) around|round ( it 
 ask how_long is one|a|each side (of {_:thing}) => e
 ask how wide is (it|{A:thing}) => role form A; b
 ask how long is (it|{A:thing}) => role form A; a
+ask what are the|its sides => role form A; b, a
+ask how_long are the|its sides => role form A; b, a
 read A garden is 10 m long and half as wide. What is its area? => 50 m²
 twin A garden is 10 m long and 4 m narrower. What is its area? => 60 m²
 read A square has the same area as a rectangle of 4 by 9 cm. What is its side? => 6 cm
@@ -183,5 +185,6 @@ read A garden is 5 m longer than wide and has an area of 84 m^2. How long is the
 twin A garden is 2 m longer than wide and has an area of 80 m^2. How long is the fence around it? => 36 metres
 read A field is twice as long as it is wide. Its area is 200 m^2. How wide is the field? => 10 metres
 read A room has an area of 24 m^2 and is 6 m long. How wide is it? => 4 metres
+read A rectangle is 3 cm longer than wide and has an area of 70 cm². What are the sides? => 7 cm and 10 cm
 refuse A square room has an area of 30 m². How long is its wall? => no plain number
 refuse A garden is 5 m longer than wide. How long is the fence around it? => how wide it is
