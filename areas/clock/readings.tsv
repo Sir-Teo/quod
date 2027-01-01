@@ -49,6 +49,8 @@ which days in may 2027 are sundays	DaysOf["Sunday", {DateObject[{2027, 5, 1}], D
 how many working days are in may 2027 in germany	DaysIn["BusinessDay", {DateObject[{2027, 5, 1}], DateObject[{2027, 5, 31}]}, Country -> "germany"]	
 number of fridays in q3 2027	DaysIn["Friday", {DateObject[{2027, 7, 1}], DateObject[{2027, 9, 30}]}]	
 how many weekdays are there in 2027	DaysIn["Weekday", {DateObject[{2027, 1, 1}], DateObject[{2027, 12, 31}]}]	
+business days in march 2027	WorkingDaysIn[{DateObject[{2027, 3, 1}], DateObject[{2027, 3, 31}]}]	
+working days in may 2027	WorkingDaysIn[{DateObject[{2027, 5, 1}], DateObject[{2027, 5, 31}]}]	
 last day of february 2028	NthDayOf[-1, "Day", {DateObject[{2028, 2, 1}], DateObject[{2028, 2, 29}]}]	
 first monday of 2027	NthDayOf[1, "Monday", {DateObject[{2027, 1, 1}], DateObject[{2027, 12, 31}]}]	
 last working day of may 2027	NthDayOf[-1, "BusinessDay", {DateObject[{2027, 5, 1}], DateObject[{2027, 5, 31}]}]	

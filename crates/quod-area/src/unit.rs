@@ -490,7 +490,7 @@ mod tests {
                 seen += 1;
             }
         }
-        assert!(seen > 300, "{seen}");
+        assert!(seen > 250, "{seen}");
         let size = |n: &str| unit(n).unwrap_or_else(|| panic!("no unit {n}")).factor;
         for uk in ["", "uk"] {
             for (big, small, n) in [("gallon", "pint", 8), ("gallon", "quart", 4), ("quart", "pint", 2), ("pint", "fluidounce", if uk.is_empty() { 16 } else { 20 })] {

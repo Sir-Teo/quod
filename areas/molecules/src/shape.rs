@@ -148,7 +148,10 @@ impl Plan<'_> {
                     let gap = |i: usize| (u[(i + 1) % u.len()] - u[i]).rem_euclid(2.0 * PI + 1e-9);
                     let gap = |i: usize| if u.len() == 1 { 2.0 * PI } else { gap(i) };
                     let i = (0..u.len()).max_by(|a, b| gap(*a).total_cmp(&gap(*b))).unwrap_or(0);
-                    (0..n).map(|j| u[i] + gap(i) * (j as f64 + 1.0) / (n as f64 + 1.0)).collect()
+                    let mut v: Vec<f64> = (0..n).map(|j| u[i] + gap(i) * (j as f64 + 1.0) / (n as f64 + 1.0)).collect();
+                    // Two branches may change places
+                    if n > 1 && self.pick() { v.reverse() }
+                    v
                 }
             };
             for (n, w) in new.into_iter().zip(ways) {
@@ -184,12 +187,40 @@ pub fn places(m: &Mol) -> Option<(Vec<P>, f64)> {
             right = all.iter().flatten().map(|q| q[0]).fold(f64::MIN, f64::max);
         }
         let at: Vec<P> = all.into_iter().flatten().collect();
-        let mut close = 9.0f64;
-        for a in 0..n { for b in 0..a { if !near[a].contains(&b) { close = close.min(far(at[a], at[b])) } } }
+        let close = closest(&at, &near);
         if best.as_ref().is_none_or(|b| close > b.1 + 0.05) { best = Some((at, close)) }
         if close > 0.8 { break }
     }
-    best
+    // A bridge across a ring, as in atropine: what stands too close moves apart, and the bonds give a little
+    best.map(|(at, close)| if close < 0.5 { let eased = ease(at.clone(), &near); let now = closest(&eased, &near); if now > close { (eased, now) } else { (at, close) } } else { (at, close) })
+}
+/// The smallest distance of two atoms that are not bonded.
+fn closest(at: &[P], near: &[Vec<usize>]) -> f64 {
+    (0..at.len()).flat_map(|a| (0..a).map(move |b| (a, b))).filter(|(a, b)| !near[*a].contains(b)).map(|(a, b)| far(at[a], at[b])).fold(9.0, f64::min)
+}
+fn ease(mut at: Vec<P>, near: &[Vec<usize>]) -> Vec<P> {
+    for (k, p) in at.iter_mut().enumerate() { *p = add(*p, by(way(k as f64 * 2.4), 0.02)) }
+    for _ in 0..400 {
+        let mut push = vec![[0.0, 0.0]; at.len()];
+        for a in 0..at.len() {
+            for b in 0..a {
+                let (d, l) = (less(at[a], at[b]), far(at[a], at[b]).max(1e-6));
+                let k = if near[a].contains(&b) { 0.25 * (1.0 - l) } else if l < 1.0 { 0.12 * (1.0 - l) } else { continue };
+                push[a] = add(push[a], by(d, k / l));
+                push[b] = less(push[b], by(d, k / l));
+            }
+        }
+        for (p, q) in at.iter_mut().zip(push) { *p = add(*p, q) }
+    }
+    at
+}
+/// Do two bonds without a common atom cross in the drawing?
+pub fn crossing(m: &Mol, at: &[P]) -> bool {
+    let side = |a: P, b: P, c: P| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    m.bonds.iter().enumerate().any(|(k, x)| m.bonds[..k].iter().any(|y| {
+        let (a, b, c, d) = (at[x.0], at[x.1], at[y.0], at[y.1]);
+        x.0 != y.0 && x.0 != y.1 && x.1 != y.0 && x.1 != y.1 && side(a, b, c) * side(a, b, d) < 0.0 && side(c, d, a) * side(c, d, b) < 0.0
+    }))
 }
 fn small(n: i64) -> String {
     n.to_string().chars().map(|c| char::from_u32(0x2080 + c as u32 - 48).unwrap_or(c)).collect()

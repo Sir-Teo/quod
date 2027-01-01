@@ -102,6 +102,9 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     if close < 0.4 {
         cx.note("Some atoms stand very close to each other in this flat drawing, though they are not bonded");
     }
+    if shape::crossing(&m, &at) {
+        cx.note("Where two lines cross without a corner, the bonds pass over each other: the molecule is not flat");
+    }
     let name = name_of(text(&a[0])).unwrap_or("this molecule");
     Ok(Out::Done(shape::picture(&m, name, &at)))
 }
@@ -127,7 +130,7 @@ mod test {
         for k in known() {
             let m = smiles::read(k[1]).unwrap_or_else(|| panic!("{}", k[0]));
             let (at, close) = shape::places(&m).unwrap_or_else(|| panic!("no drawing of {}", k[0]));
-            assert!(close > 0.2, "{}: {close}", k[0]);
+            assert!(close > 0.45, "{}: {close}", k[0]);
             for b in &m.bonds {
                 let l = (at[b.0][0] - at[b.1][0]).hypot(at[b.0][1] - at[b.1][1]);
                 assert!((0.45..1.6).contains(&l), "{}: a bond of length {l}", k[0]);
