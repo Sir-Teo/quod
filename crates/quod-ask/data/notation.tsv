@@ -14,7 +14,7 @@ solve|linsolve|fsolve(G, X)	Solve[G, X]
 solve|linsolve(F, x, y)	Solve[Thread[F == 0], {x, y}]
 solve(G, x, y)	Solve[G, {x, y}]
 solve(G, x, y, z)	Solve[G, {x, y, z}]
-solve|linsolve(G)	Solve[G]
+solve|linsolve|Solve|NSolve(G)	Solve[G]
 solve(e, e)	Solve[{e, e2}]
 solve(e, e, e)	Solve[{e, e2, e3}]
 solve(e, e, x, y)	Solve[{e, e2}, {x, y}]
@@ -29,6 +29,7 @@ nsolve|fsolve(f, a)	FindRoot[f, {v, a}]
 Eq(f, g)	f == g
 Int|Integer(a)	a
 Rational|Fraction(n, m)	n/m
+Matrix(n, m, L)	Partition[L, m]
 # ---- derivatives
 diff|Diff|derivative|Derivative|D|differentiate(f)	D[f, v]
 diff|Diff|derivative|Derivative|D|differentiate|deriv(f, x)	D[f, x]
@@ -120,7 +121,7 @@ groebner|groebner_basis(F)	GroebnerBasis[F, X]
 groebner|groebner_basis(F, X)	GroebnerBasis[F, X]
 groebner|groebner_basis(F, x, y)	GroebnerBasis[F, {x, y}]
 piecewise(e, a, e, b, c)	Piecewise[{{a, e}, {b, e2}}, c]
-piecewise(e, a, b)	Piecewise[{{a, e}}, b]
+piecewise|If|IF(e, a, b)	Piecewise[{{a, e}}, b]
 # ---- transforms and differential equations
 laplace|laplace_transform(f)	LaplaceTransform[f, t, s]
 laplace|laplace_transform(f, t, s)	LaplaceTransform[f, t, s]
@@ -160,7 +161,7 @@ sum|np.sum|fsum(L)	~ sum of {L}
 mean|average|avg|np.mean|np.average(L)	~ mean of {L}
 median|np.median(L)	~ median of {L}
 mode|np.mode(L)	~ mode of {L}
-std|stdev|np.stdev(L)	~ sample standard deviation of {L}
+std|stdev|sd|np.stdev(L)	~ sample standard deviation of {L}
 np.std|pstdev(L)	~ population standard deviation of {L}	NumPy divides by n unless ddof = 1 is given
 np.std(L, ddof = 0)	~ population standard deviation of {L}
 np.var(L, ddof = 0)	~ population variance of {L}
@@ -172,10 +173,23 @@ std|stdev(L, 0)	~ sample standard deviation of {L}
 var(L, 0)	~ sample variance of {L}
 np.var|pvariance(L)	~ population variance of {L}	NumPy divides by n unless ddof = 1 is given
 np.var(L, ddof = 1)	~ sample variance of {L}
+sum|np.sum|fsum(L)	Total[L]
+mean|average|avg|np.mean|np.average(L)	Mean[L]
+median|np.median(L)	Median[L]
 max|np.max|np.amax(L)	Max[L]
 min|np.min|np.amin(L)	Min[L]
 prod|np.prod(L)	Apply[Times, L]
+seq|Sequence|Seq(f, k, a, b)	Table[f, {k, a, b}]
+seq|sequence(f, x = a..b)	Table[f, {x, a, b}]
+seq(a, b, by = c)	Range[a, b, c]
+seq(a, b)	Range[a, b]
+rep(a, n)	ConstantArray[a, n]
+choose(n, m)	Binomial[n, m]
 len|length|numel|np.size(L)	Length[L]
+plot(L, L)	ListLinePlot[Transpose[{L, L2}]]
+bin(n)	BaseForm[n, 2]
+hex(n)	BaseForm[n, 16]
+oct(n)	BaseForm[n, 8]
 sorted|np.sort(L)	Sort[L]
 np.cumsum(L)	Accumulate[L]
 np.diff(L)	Differences[L]
@@ -222,6 +236,26 @@ chi2cdf(a, b)	CDF[ChiSquareDistribution[b], a]
 chi2pdf(a, b)	PDF[ChiSquareDistribution[b], a]
 chi2inv(a, b)	Quantile[ChiSquareDistribution[b], a]
 fcdf(a, b, c)	CDF[FRatioDistribution[b, c], a]
+pnorm(a)	CDF[NormalDistribution[0, 1], a]
+pnorm(a, b, c)	CDF[NormalDistribution[b, c], a]	Read as in R: the value, the mean and the standard deviation
+dnorm(a)	PDF[NormalDistribution[0, 1], a]
+dnorm(a, b, c)	PDF[NormalDistribution[b, c], a]	Read as in R: the value, the mean and the standard deviation
+qnorm(a)	Quantile[NormalDistribution[0, 1], a]
+qnorm(a, b, c)	Quantile[NormalDistribution[b, c], a]
+normalcdf(a, b)	CDF[NormalDistribution[0, 1], b] - CDF[NormalDistribution[0, 1], a]
+normalcdf(a, b, c, d)	CDF[NormalDistribution[c, d], b] - CDF[NormalDistribution[c, d], a]	Read as on a calculator: from, to, the mean and the standard deviation
+dbinom(a, n, p)	PDF[BinomialDistribution[n, p], a]	Read as in R: the value, the number of trials and the chance
+pbinom(a, n, p)	CDF[BinomialDistribution[n, p], a]	Read as in R: the value, the number of trials and the chance
+binompdf(n, p, a)	PDF[BinomialDistribution[n, p], a]	Read as on a calculator: the number of trials, the chance and the value
+binomcdf(n, p, a)	CDF[BinomialDistribution[n, p], a]	Read as on a calculator: the number of trials, the chance and the value
+dpois(a, b)	PDF[PoissonDistribution[b], a]
+ppois(a, b)	CDF[PoissonDistribution[b], a]
+poissonpdf(b, a)	PDF[PoissonDistribution[b], a]	Read as on a calculator: the mean and the value
+poissoncdf(b, a)	CDF[PoissonDistribution[b], a]	Read as on a calculator: the mean and the value
+pt(a, b)	CDF[StudentTDistribution[b], a]
+qt(a, b)	Quantile[StudentTDistribution[b], a]
+pchisq(a, b)	CDF[ChiSquareDistribution[b], a]
+qchisq(a, b)	Quantile[ChiSquareDistribution[b], a]
 unifcdf(a, b, c)	CDF[UniformDistribution[{b, c}], a]
 gamcdf(a, b, c)	CDF[GammaDistribution[b, c], a]
 # ---- signals and control
@@ -232,9 +266,12 @@ plot|Plot|graph|ezplot|fplot(f)	Plot[f, {v, -10, 10}]
 plot|ezplot|fplot(f, x = a..b)	Plot[f, {x, a, b}]
 plot|ezplot|fplot(f, (x, a, b))	Plot[f, {x, a, b}]
 plot|ezplot|fplot(f, [a, b])	Plot[f, {v, a, b}]
+plot(x, f)	Plot[f, {x, -10, 10}]
 plot|ezplot|fplot(f, x, a, b)	Plot[f, {x, a, b}]
 plot|ezplot|fplot(j, [a, b])	Plot[j, {v, a, b}]
 plot|ezplot|fplot(j)	Plot[j, {v, -5, 5}]
+Curve|curve(f, g, t, a, b)	ParametricPlot[{f, g}, {t, a, b}]
+Function(f, a, b)	Plot[f, {v, a, b}]
 plot3d(f, x = a..b, y = c..d)	Plot3D[f, {x, a, b}, {y, c, d}]
 plot3d(f, (x, a, b), (y, c, d))	Plot3D[f, {x, a, b}, {y, c, d}]
 fsurf|ezsurf(j)	Plot3D[j, {x, -5, 5}, {y, -5, 5}]
@@ -258,4 +295,9 @@ Angle|angle(P, Q, R)	~ angle at {Q} between {P} and {R}
 Extremum|Extrema(f)	~ extrema of {f}
 Inflection|InflectionPoint(f)	~ inflection points of {f}
 Asymptote(f)	~ asymptotes of {f}
+TangentLine(f, a)	~ tangent to {f} at x = {a}
+Vector|vector(P, Q)	~ vector from {P} to {Q}
+FitLine|linregress(P, Q, R)	~ line of best fit through {P}, {Q}, {R}
+FitLine|linregress(P, Q, R, W)	~ line of best fit through {P}, {Q}, {R}, {W}
+FitLine|linregress(P, Q, R, W, U)	~ line of best fit through {P}, {Q}, {R}, {W}, {U}
 FitLine|linregress(P, Q)	~ line through {P} and {Q}

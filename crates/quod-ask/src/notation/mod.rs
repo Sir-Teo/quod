@@ -8,6 +8,7 @@
 //! 4. what is left and has no meaning in school notation is refused, with a form that works and has the numbers of the question.
 //!
 //! Where nothing of this is in the text, [`notation`] has nothing to say, and the text goes on as it is.
+mod spell;
 mod tree;
 use crate::teller::Said;
 use crate::words;
@@ -100,7 +101,20 @@ impl Work {
             T::Call(n, a) => {
                 let a = self.all(a, d)?;
                 // A list or matrix of Python is the list in its brackets
-                if let (true, [l], None) = (["np.array", "array", "np.asarray", "Matrix", "matrix", "np.matrix", "list"].contains(&n.as_str()), &a[..], self.value(n)) { if matches!(l, T::Rows(..)) { self.foreign = true; return Ok(l.clone()) } }
+                if let (true, [l], None) = (["np.array", "array", "np.asarray", "Matrix", "matrix", "np.matrix", "list"].contains(&n.as_str()), &a[..], self.value(n)) { if matches!(l, T::Rows(..) | T::Range(_, true)) { self.foreign = true; return Ok(l.clone()) } }
+                // range(1, 11) of Python is no spread of two values
+                if n == "range" && (1..4).contains(&a.len()) && self.value(n).is_none() && !a.iter().any(|t| t.any(&|t| is_list(t))) {
+                    self.foreign = true;
+                    self.say(if let [x, y] = &a[..] { format!("range counts as in Python, where the end is left out. The spread of data is asked with \"range of {}, {}\"", x.text(), y.text()) } else { "range counts as in Python, where the end is left out".into() });
+                    let (from, to, step) = match &a[..] { [n] => (T::Num("0".into()), n, None), [m, n] => (m.clone(), n, None), [m, n, k] => (m.clone(), n, Some(k.clone())), _ => return Err(No::Quiet) };
+                    let by = if step.as_ref().is_some_and(|k| number(k).is_some_and(|k| k.starts_with('-'))) { 1 } else { -1 };
+                    let to = match number(to).and_then(|t| t.parse::<i64>().ok()).and_then(|t| t.checked_add(by)) {
+                        Some(t) if t < 0 => T::Sign("-".into(), T::Num((-t).to_string()).into()),
+                        Some(t) => T::Num(t.to_string()),
+                        None => T::Two(if by > 0 { "+" } else { "-" }.into(), to.clone().into(), T::Num("1".into()).into()),
+                    };
+                    return Ok(T::Range([vec![from], step.into_iter().collect(), vec![to]].concat(), true));
+                }
                 match self.value(n) {
                     Some(Val::Does(p, b)) if p.len() == a.len() => { self.foreign = true; return self.put(&p, &a, &b, d) }
                     Some(Val::Does(..)) => return Err(No::Quiet),
@@ -300,13 +314,14 @@ impl Work {
     fn call(&mut self, name: &str, a: &[T]) -> R<Option<Expr>> {
         // N(N - 1) is a product, and N(pi) a number
         if name == "N" && !a.first().is_some_and(|t| words::constant(&t.text()).is_some()) { return Ok(None) }
-        if name == "round" && a.len() == 2 { return self.round(&a[0], &a[1]).map(Some) }
-        let mut known = false;
+        if name.eq_ignore_ascii_case("round") && a.len() == 2 { return self.round(&a[0], &a[1]).map(Some) }
+        let (mut known, mut worded) = (false, false);
         for r in rows(name) {
             known = true;
             let mut got = vec![];
             if r.args.len() != a.len() || !r.args.iter().zip(a).all(|(p, t)| self.fits(p, t, &mut got)) { continue }
-            if r.to.starts_with('~') { return Err(No::Quiet) }
+            // Inside of a formula the words are no use, and a line further down may have the function
+            if r.to.starts_with('~') { worded = true; continue }
             // sum(i^2, i, 1, 10)
             if let Some(n) = got.iter().find_map(|(p, t)| if matches!(p.as_str(), "x" | "y" | "z" | "t" | "s" | "k") { letter(t).filter(|n| matches!(*n, "i" | "j")).map(String::from) } else { None }) {
                 let (k, all) = self.counting(&n, &T::Group(got.iter().map(|g| g.1.clone()).collect()))?;
@@ -317,6 +332,7 @@ impl Work {
             r.note.into_iter().for_each(|n| self.say(n));
             return self.fill(r.to, &got).map(Some);
         }
+        if worded { return Err(No::Quiet) }
         if known || a.len() > 1 && ONE.split('|').any(|n| n == name) { return self.unfit(name, a) }
         Ok(None)
     }
@@ -368,7 +384,7 @@ impl Work {
                     "e" => relation(t),
                     "x" | "y" | "z" | "t" | "s" | "k" => letter(t).is_some_and(|n| !matches!(n, "pi" | "oo" | "inf" | "end")),
                     "n" | "m" => number(t).is_some_and(|n| n.parse::<i64>().is_ok()),
-                    "L" => matrix(t).is_none() && (matches!(t, T::Range(..)) || is_list(t) && many(&scalar)) || matches!(t, T::Two(..)) && t.any(&is_list) && !t.any(&|t| matrix(t).is_some()),
+                    "L" => matrix(t).is_none() && (matches!(t, T::Range(..) | T::Each(..)) || is_list(t) && many(&scalar)) || matches!(t, T::Two(..)) && t.any(&is_list) && !t.any(&|t| matrix(t).is_some()),
                     "M" => matrix(t).is_some(),
                     "F" => many(&scalar),
                     "G" => many(&relation),
@@ -507,6 +523,21 @@ pub fn notation(text: &str) -> Option<Notation> {
     let raw = text.trim();
     if raw.len() > 2000 || raw.is_empty() { return None }
     if let Some(n) = surface(raw) { return Some(n) }
+    if let Some(t) = spell::usual(raw) { return if t.contains("If[") { None } else { notation(&t) }.or_else(|| {
+        // A list alone stands in braces here
+        let list = t.strip_prefix('[').and_then(|r| r.strip_suffix(']')).filter(|r| !r.contains(['[', ']', ';'])).map(|r| format!("{{{r}}}"));
+        Some(Notation::To(Said { text: list.unwrap_or(t), ..Said::default() }.by("notation", "spelling")))
+    }) }
+    // 1 : 2 : 3 with room around its colons is a ratio, and 1:2:9 counts
+    let apart: Vec<&str> = raw.split(" : ").collect();
+    if apart.len() > 1 && apart.iter().all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit() || c == b'.')) {
+        let form = format!("divide 60 in the ratio {}", apart.join(":"));
+        return Some(Notation::Stop(format!("This looks like a ratio, and nothing is asked about it. What works is \"{form}\", or for numbers with a step \"Range[1, 9, 2]\"."), Some(form)));
+    }
+    // 6 & 3
+    if let Some((a, b)) = raw.split_once('&').filter(|(a, b)| [a, b].iter().all(|x| !x.trim().is_empty() && x.trim().bytes().all(|c| c.is_ascii_digit()))) { return Some(Notation::To(Said { text: format!("bitwise and of {} and {}", a.trim(), b.trim()), ..Said::default() }.by("notation", "bits"))) }
+    // fzero(@cos, 1)
+    if !raw.to_lowercase().contains("matlab") && raw.match_indices('@').any(|(k, _)| raw[k + 1..].starts_with(|c: char| c.is_alphabetic())) && ["fzero(", "integral(", "arrayfun(", "cellfun(", "quad("].iter().any(|f| raw.contains(f)) { return Some(Notation::To(Said { text: format!("matlab code\n{raw}"), notes: vec!["Read as a program in the notation of MATLAB".into()], ..Said::default() }.by("notation", "function"))) }
     // Most questions are sentences, and have none of these
     if !raw.contains(['(', '[', '{', '%', '#', '\\', ':', '&', '|', '\'']) && !raw.contains("//") && !raw.contains("->") && !raw.contains(".*") && !raw.contains("./") && !raw.contains(".^") { return None }
     let code = raw.contains("[[") && !raw.contains("([[") && !raw.starts_with("[[") || raw.contains(":=") && raw.contains("_") || raw.contains("/.") && !raw.contains("./.") || raw.contains("=>") || raw.contains("<->");
@@ -575,6 +606,8 @@ pub fn notation(text: &str) -> Option<Notation> {
         Ok(q) if w.foreign && (value || declared) => { if comment { w.say("What stands behind the sign of a comment was left out") } return said(q, w.notes) }
         // x = 7 // 2
         Ok(_) if w.foreign && array && free.is_empty() && lines.len() == 1 && !py => return program(),
+        // L = [1, 2, 3] says what L is, and is no equation
+        Ok(q) if lines.len() == 1 && matches!(last, Line::Set(_, v) if matches!(v, T::Rows(r, _) if r.len() == 1 && !r[0].is_empty() && r[0].iter().all(|x| number(x).is_some())) || matches!(v, T::Braces(v) if !v.is_empty() && v.iter().all(|x| number(x).is_some()))) => if let Line::Set(n, _) = last { return said(q, vec![format!("{n} is this list. What is to be done with it can stand behind a semicolon, as in \"{}; mean({n})\"", t.trim_end_matches(';'))]) },
         Ok(q) if w.foreign && lines.len() == 1 => if let Line::Set(n, _) = last { return said(format!("{n} = {q}"), w.notes) },
         Err(No::Stop(..)) if array && free.is_empty() || steps => return program(),
         Err(No::Stop(why, form)) => return Some(Notation::Stop(why, form)),
@@ -592,6 +625,8 @@ pub fn notation(text: &str) -> Option<Notation> {
         _ => {}
     }
     if let Some(n) = all.iter().find_map(|t| strange(t)) { return Some(n) }
+    // a := 5; a^2;
+    if let (Some(t), false) = (raw.strip_suffix(';').filter(|t| t.contains(":=")), comment) { return said(t.trim_end_matches(';').into(), vec![]) }
     comment.then(|| t.clone()).and_then(|t| said(t, vec!["What stands behind the sign of a comment was left out".into()]))
 }
 /// `{1, 2; 3, 4}`: rows with braces, which is neither a matrix of MATLAB nor one of Quod.
@@ -669,7 +704,7 @@ fn ten(t: &T, sign: char) -> String { match number(t).and_then(|n| n.parse::<f64
 /// A curve with its range in braces behind it, or a function in pieces.
 fn drawing(lines: &[Line]) -> Option<Notation> {
     let [l] = lines else { return None };
-    let t = match l { Line::Set(n, v) if n == "y" || n.chars().count() == 1 && matches!(v, T::Braces(_)) => v.clone(), Line::Function(_, a, v) if a.len() == 1 => v.clone(), Line::Value(v) if v.len() == 1 => v[0].clone(), _ => return None };
+    let t = match l { Line::Set(n, v) if n == "y" || n == "r" || n.chars().count() == 1 && matches!(v, T::Braces(_)) => v.clone(), Line::Function(_, a, v) if a.len() == 1 => v.clone(), Line::Value(v) if v.len() == 1 => v[0].clone(), _ => return None };
     let mut w = Work { names: vec![], foreign: false, notes: vec![], holes: vec![] };
     let to = |text: String, notes: Vec<String>| Some(Notation::To(Said { text, notes, ..Said::default() }.by("notation", "braces")));
     let no = |why: String, form: Option<String>| Some(Notation::Stop(why, form));
@@ -698,6 +733,11 @@ fn drawing(lines: &[Line]) -> Option<Notation> {
     if !v.iter().any(relation) && letter(f).is_some_and(|f| f.chars().count() > 1) { return None }
     if f.any(&|t| matches!(t, T::Where(..))) { return no(format!("Several ranges stand behind one formula in \"{typed}\". Ask for each of them alone."), None) }
     let Some((x, lo, hi)) = span(v) else { return no(format!("The braces in \"{typed}\" are its range in Desmos. Give one letter between two numbers, as in \"y = {} {{0 < x < 3}}\".", f.text()), Some(format!("y = {} {{0 < x < 3}}", f.text()))) };
+    if matches!(l, Line::Set(n, _) if n == "r") {
+        let (Some(lo), Some(hi)) = (&lo, &hi) else { return no("A curve needs both ends of its range.".into(), None) };
+        let e = w.expr(f).ok()?;
+        return to(format!("PolarPlot[{e}, {{{x}, {}, {}}}]", w.expr(lo).ok()?, w.expr(hi).ok()?), vec![]);
+    }
     if matches!(f, T::Group(p) if p.len() == 2) {
         let (Some(lo), Some(hi)) = (&lo, &hi) else { return no("A curve needs both ends of its range.".into(), None) };
         let e = w.expr(f).ok()?;
