@@ -48,13 +48,13 @@ fn sign(mut z: F) -> Option<F> {
         let next = with(&z, &back, |x, y| 0.5 * (k * x + y / k));
         let moved = largest(&with(&next, &z, |x, y| x - y));
         z = next;
-        if moved <= 1e-13 * largest(&z) { return Some(z) }
+        if moved <= 1e-9 * largest(&z) { return Some(z) }
         if !moved.is_finite() { return None }
     }
     None
 }
-/// The matrix p with a'p + p a - p s p + q = 0 for which a - s p comes to rest.
-fn riccati(a: &F, s: &F, q: &F) -> Option<F> {
+/// The matrix p with a'p + p a - p s p + q = 0 for which a - s p comes to rest, as far as the sign of a matrix gives it.
+fn first(a: &F, s: &F, q: &F) -> Option<F> {
     let n = a.len();
     let back = turned(a);
     let z: F = (0..2 * n).map(|i| (0..2 * n).map(|j| match (i < n, j < n) { (true, true) => a[i][j], (true, false) => -s[i][j - n], (false, true) => -q[i - n][j], _ => -back[i - n][j - n] }).collect()).collect();
@@ -64,13 +64,24 @@ fn riccati(a: &F, s: &F, q: &F) -> Option<F> {
     let right: F = (0..2 * n).map(|i| (0..n).map(|j| -w[i][j] - f64::from(u8::from(i == j))).collect()).collect();
     let t = turned(&left);
     let p = solved(&by(&t, &left), &by(&t, &right))?;
-    let p = with(&p, &turned(&p), |x, y| 0.5 * (x + y));
-    // Both are looked at again: the equation holds, and the loop comes to rest
-    let ps = by(&p, s);
-    let rest = with(&with(&by(&back, &p), &by(&p, a), |x, y| x + y), &with(&by(&ps, &p), q, |x, y| y - x), |x, y| x + y);
-    let size = largest(q).max(largest(&p) * largest(a)).max(largest(&by(&ps, &p)));
-    let calm = sign(with(a, &by(s, &p), |x, y| x - y)).is_some_and(|w| largest(&with(&w, &one(n), |x, y| x + y)) < 1e-6);
-    (calm && largest(&rest) <= 1e-9 * size).then_some(p)
+    Some(with(&p, &turned(&p), |x, y| 0.5 * (x + y)))
+}
+/// The same, made better by Newton's steps, and looked at again: the equation holds, and the loop comes to rest.
+fn riccati(a: &F, s: &F, q: &F) -> Option<F> {
+    let (n, back) = (a.len(), turned(a));
+    let mut p = first(a, s, q)?;
+    for _ in 0..4 {
+        let ps = by(&p, s);
+        let rest = with(&with(&by(&back, &p), &by(&p, a), |x, y| x + y), &with(&by(&ps, &p), q, |x, y| y - x), |x, y| x + y);
+        let size = largest(q).max(largest(&p) * largest(a)).max(largest(&by(&ps, &p)));
+        let closed = with(a, &by(s, &p), |x, y| x - y);
+        if !sign(closed.clone()).is_some_and(|w| largest(&with(&w, &one(n), |x, y| x + y)) < 1e-6) { return None }
+        // What is missing solves the same equation without its square
+        let more = first(&closed, &vec![vec![0.0; n]; n], &rest)?;
+        if largest(&rest) <= 1e-9 * size && largest(&more) <= 1e-12 * largest(&p) { return Some(p) }
+        p = with(&p, &more, |x, y| x + y);
+    }
+    None
 }
 /// Are all its directions above 0, or with `edge` not below it? By Cholesky's way.
 fn above(m: &F, edge: bool) -> bool {
@@ -107,7 +118,7 @@ pub fn regulator(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(20_000 * (x.len() as u64 + 1).pow(3))?;
     cx.rests_on(Basis::Machine);
     let gains = solved(&r, &turned(&b)).and_then(|k| { let p = riccati(&x, &by(&b, &k), &q)?; Some(by(&k, &p)) });
-    let Some(k) = gains else { return cx.refuse(No::Undefined, "No gains that are the best were found. Either the input cannot bring every state to rest, or a state that does not come to rest by itself has no weight") };
+    let Some(k) = gains else { return cx.refuse(No::Undefined, "No gains that are the best were found. Either the input cannot bring every state to rest, or a state that does not come to rest by itself has no weight, or the numbers are too delicate for machine arithmetic") };
     cx.note("The input is -K x. These gains make the integral of x'.Q.x + u'.R.u smallest. The equation of Riccati was put to the test with them, and the loop comes to rest");
     Ok(Out::Done(Expr::list(k.iter().map(|r| Expr::list(r.iter().map(|x| Expr::real(format!("{x:.11e}").parse().unwrap_or(*x))).collect())).collect())))
 }
