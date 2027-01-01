@@ -582,7 +582,9 @@ impl Reader {
         // three tests against one number each
         let each = |r: &Reading| { let mut some = false; r.expr.visit(&mut |t| { some |= t.head_name() == Some("Each"); !some }); some };
         let whole: Vec<String> = v.iter().filter(|r| !each(r)).filter_map(|r| r.expr.head_name().map(String::from)).collect();
-        v.retain(|r| r.expr.head_name().is_none_or(|h| !whole.iter().any(|w| w == h)) || !each(r));
+        // The same function, or one that is only another name for it: then the whole was meant and not its parts
+        let same = |r: &Reading, w: &String| r.expr.head_name() == Some(w) || r.form.is_some_and(|f| matches!(&self.table.at(f).does, Does::Means(e) if e.get().head_name() == Some(w)));
+        v.retain(|r| !each(r) || !whole.iter().any(|w| same(r, w)));
         v.into_iter().map(|mut r| { r.expr = spread(&r.expr); r }).collect()
     }
     /// A whole text that speaks for itself, such as the lines of a table: see `Entry::pasted`.

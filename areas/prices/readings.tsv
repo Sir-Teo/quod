@@ -62,6 +62,7 @@ how much is left of a loan of 180000 at 3.6% over 25 years after 10 years	LoanBa
 100 a month for 20 years at 4%	MonthlySaving[100, 20, Quantity[4, "%"]]	
 interest rate to double money in 9 years	RateToGrow[2, 9]	
 what interest rate is needed to turn 1000 into 1210 in 2 years	RateBetween[1000, 1210, 2]	
+average growth per year from 1000 to 1210 in 2 years	RateBetween[1000, 1210, 2]	
 how long to turn 1000 into 1500 at 5%	TimeToGrow[1000, 1500, Quantity[5, "%"]]	
 average cost of 10 shares at 20 and 30 shares at 28	AverageCost[{{10, 20}, {30, 28}}]	
 bought at 80 sold at 92, gain in percent	GainInPercent[80, 92]	

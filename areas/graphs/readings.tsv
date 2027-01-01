@@ -47,6 +47,7 @@ shortest round trip through Vienna, Rome, Paris, Berlin	ShortestRoundTrip[{"Vien
 maximum flow from s to t in s->a 10, s->b 5, a->b 15, a->t 5, b->t 10	FindMaximumFlow[Graph[{{s -> a, 10}, {s -> b, 5}, {a -> b, 15}, {a -> t, 5}, {b -> t, 10}}], s, t]	
 is a-b, b-c, c-a bipartite	BipartiteGraphQ[Graph[{{a, b}, {b, c}, {c, a}}]]	
 is 1-2, 2-3, 3-4, 4-1 bipartite	BipartiteGraphQ[Graph[{{1, 2}, {2, 3}, {3, 4}, {4, 1}}]]	
+how many colours do I need for 2-4	ColoursForOneEdge[Graph[{{2, 4}}]]	
 chromatic number of C5	ChromaticNumber[Graph[{1, 2, 3, 4, 5}, {{1, 2}, {2, 3}, {3, 4}, {4, 5}, {1, 5}}]]	Picture
 chromatic number of a cycle with 5 vertices	ChromaticNumber[CycleGraph[5]]	Picture
 how many colours do I need for 1-2, 2-3, 3-1, 3-4	ChromaticNumber[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}]]	Picture

@@ -93,7 +93,7 @@ which letter occurs most often in banana	CommonestLetter["banana"]
 how many words are in "The quick brown fox jumps over the lazy dog"	WordCount["The quick brown fox jumps over the lazy dog"]	Read silently in ; Said aloud in
 word count of "It's a well-known fact - isn't it?"	WordCount["It's a well-known fact - isn't it?"]	Read silently in ; Said aloud in
 how many words are in war and peace	WordCount[{"war and peace"}]	
-word frequencies in "to be or not to be"	WordCounts["to be or not to be"]	As bars
+word frequencies in "to be or not to be"	WordCounts["to be or not to be", 1]	As bars
 longest word in "to be or not to be, that is the question"	LongestWord["to be or not to be, that is the question"]	
 how many sentences are in "Hi. How are you? Fine!"	SentenceCount["Hi. How are you? Fine!"]	
 how long does it take to read 2380 words	ReadingTimeOf[2380]	

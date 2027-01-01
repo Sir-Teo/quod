@@ -311,8 +311,10 @@ pub fn by_figure(cx: &mut Cx, a: &[Expr]) -> R {
         let [n, c, x, y] = r.args() else { continue };
         let (n, c) = (n.as_str().unwrap_or(""), c.as_str().unwrap_or(""));
         if c.is_empty() || part != "the world" && c != part { continue }
-        let (Some(l), Some(x)) = (land(cx, n)?, num(x)) else { continue };
-        match all().countries.iter().position(|c| c.code == l.code) { Some(k) => v.push((k, x)), None => { small += 1; continue } }
+        let Some(x) = num(x) else { continue };
+        // Most countries have the same name in both tables; the others are looked up, which takes longer
+        let here = match all().countries.iter().position(|c| c.name == n) { Some(k) => Some(k), None => land(cx, n)?.and_then(|l| all().countries.iter().position(|c| c.code == l.code)) };
+        match here { Some(k) => v.push((k, x)), None => { small += 1; continue } }
         if let Some(y) = y.as_i64().filter(|y| *y > 0) { years = [years[0].min(y), years[1].max(y)] }
     }
     if v.is_empty() { return cx.refuse(No::Unsupported, "There is no country with a figure here") }
