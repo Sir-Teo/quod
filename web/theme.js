@@ -5,9 +5,11 @@
   const set = () => {
     let own = '';
     try { own = localStorage.getItem('quod.theme') || ''; } catch { /* storage is off */ }
-    document.documentElement.dataset.theme = own || (dark.matches ? 'dark' : 'light');
+    const now = document.documentElement.dataset.theme = own || (dark.matches ? 'dark' : 'light');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', now === 'dark' ? '#191919' : '#ffffff'); // the bar of the phone
   };
   set();
+  try { if ((localStorage.getItem('quod.asked') || '[]') !== '[]') document.documentElement.dataset.again = ''; } catch { /* storage is off */ }
   dark.addEventListener('change', set);
   addEventListener('storage', set);
   addEventListener('quod-theme', set);

@@ -39,6 +39,7 @@ margin:0;background:var(--qbg);color:var(--qink);font:14px/1.45 var(--ui,system-
 .qp-bar button,.qp-bar summary{font:inherit;font-size:14px;color:var(--qdim);background:none;border:0;border-radius:6px;min-width:36px;height:34px;padding:0 10px;cursor:pointer}
 .qp-bar button:hover{color:var(--qink);background:color-mix(in srgb,var(--qink) 7%,transparent)}
 .qp-bar button:disabled{visibility:hidden}
+.qp-bar .zoom{font-size:20px;line-height:1}
 .qp-bar .last{order:1}
 .qp-controls{display:grid;gap:8px;margin:10px 0 0;max-width:460px}
 .qp-controls label{display:grid;grid-template-columns:minmax(2.5em,auto) 1fr 4.5em;gap:12px;align-items:center}
@@ -51,8 +52,14 @@ margin:0;background:var(--qbg);color:var(--qink);font:14px/1.45 var(--ui,system-
 .qp-status strong{color:var(--qink);font-weight:600}
 .qp-status ul{margin:4px 0 0;padding:0 0 0 1.2em}
 .qp-status p{margin:0}
-.qp details{margin:8px 0 0;font-size:13px}
-.qp summary{cursor:pointer;color:var(--qdim);width:max-content;padding:4px 0}
+.qp details{font-size:14px;border-top:1px solid var(--qgrid)}
+.qp-status+details,.qp-bar+details{margin-top:12px}
+.qp details[open]{padding-bottom:10px}
+.qp summary{display:flex;align-items:center;justify-content:space-between;min-height:36px;cursor:pointer;color:var(--qdim);list-style:none}
+.qp summary::-webkit-details-marker{display:none}
+.qp summary::after{content:"";width:7px;height:7px;margin-right:4px;border:solid;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.qp details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.qp summary:hover{color:var(--qink)}
 .qp-points{list-style:none;margin:4px 0 0;padding:0}
 .qp-points button{font:inherit;color:inherit;background:none;border:0;padding:4px 0;text-align:left;cursor:pointer;display:flex;gap:8px;align-items:baseline}
 .qp-points button:hover{text-decoration:underline;text-underline-offset:3px}
@@ -282,7 +289,7 @@ function plane(host, first, opts) {
   live.setAttribute('aria-live', 'polite');
   const stage = el('div', { className: 'qp-stage' }, canvas, tip);
   const title = el('div', { className: 'qp-title' }), legend = el('div', { className: 'qp-legend' });
-  const btn = (text, label, f) => { const b = el('button', { type: 'button', textContent: text, title: label }); b.setAttribute('aria-label', label); b.addEventListener('click', f); return b; };
+  const btn = (text, label, f) => { const b = el('button', { type: 'button', textContent: text, title: label }); b.setAttribute('aria-label', label); b.addEventListener('click', f); if (text.length === 1) b.className = 'zoom'; return b; };
   const back = btn('Reset', 'Reset the view', () => go(home));
   back.className = 'last'; // it comes and goes, and nothing else moves for it
   const moves = [btn('+', 'Zoom in', () => zoom(0.6)), btn('−', 'Zoom out', () => zoom(1 / 0.6)), back];

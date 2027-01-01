@@ -77,11 +77,14 @@ const copy = (label, text, name) => {
   const b = el('button', { type: 'button', textContent: label });
   if (name) b.setAttribute('aria-label', name);
   b.onclick = async () => {
+    const face = [...b.childNodes];
     let ok = true;
     try { await navigator.clipboard.writeText(typeof text === 'function' ? text() : text); } catch { ok = false; }
+    clearTimeout(b.late);
+    b.face ??= face;
     b.textContent = ok ? 'Copied' : 'Not allowed here';
     host.say(b.textContent);
-    setTimeout(() => { b.textContent = label; }, 1400);
+    b.late = setTimeout(() => { b.replaceChildren(...b.face); b.face = null; }, 1400);
   };
   return b;
 };
@@ -91,7 +94,8 @@ const wide = (n, name) => {
   w.dataset.name = name;
   return w;
 };
-const reach = root => root.querySelectorAll('.wide').forEach(w => {
+const reach = root => root.querySelectorAll('.wide, .drawing').forEach(w => {
+  if (w.trim) { w.trim(); return; }
   if (w.matches('.eq > *')) { // a line of a working
     const over = () => w.scrollWidth > w.clientWidth + 1;
     w.style.fontSize = '';
@@ -170,7 +174,7 @@ const CARDS = {
       ol.hidden = !open;
       next.hidden = open === list.length;
       next.textContent = open ? 'Next step' : 'Show the first step';
-      all.textContent = open === list.length ? 'Hide the steps' : `Show all ${list.length}`;
+      all.textContent = open === list.length ? 'Hide the steps' : `Show all ${list.length} steps`;
       reach(ol);
     };
     next.onclick = () => { set(open + 1); if (next.hidden) all.focus(); host.say(`Step ${open} of ${list.length}: ${human(text[open - 1])}`); };
@@ -609,6 +613,20 @@ function drawing(c) {
       if (k === held) h.classList.add('held');
     });
     for (const s of c.sliders) shown[s.handle]?.(s.value);
+    box.trim();
+  };
+  // The engine leaves room above and below for what may be pulled there. Until it is, that room is not shown
+  let edge = null;
+  box.trim = () => {
+    const s = box.firstElementChild, v = s?.viewBox?.baseVal;
+    if (!box.isConnected || !v?.height || s.trimmed) return;
+    const b = s.getBBox(), [low, high] = [v.y, v.y + v.height];
+    edge = [Math.max(low, Math.min(b.y - 10, edge?.[0] ?? high)), Math.min(high, Math.max(b.y + b.height + 10, edge?.[1] ?? low))];
+    s.trimmed = true;
+    if (!b.height || v.height - edge[1] + edge[0] < 24) { edge = [low, high]; return; }
+    s.setAttribute('viewBox', `${v.x} ${edge[0]} ${v.width} ${edge[1] - edge[0]}`);
+    s.removeAttribute('width');
+    s.removeAttribute('height');
   };
   // While something is moving a draft will do. The full picture has to follow, however busy the engine is.
   const pull = async (k, to, draft) => {

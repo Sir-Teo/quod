@@ -90,8 +90,31 @@ const button = () => {
   go.classList.toggle('stop', s);
   $('#ask').classList.toggle('busy', late);
 };
-$('#line').onpointerdown = e => e.preventDefault(); // the keyboard stays
-$('#line').onclick = () => { q.focus(); q.setRangeText('\n', q.selectionStart, q.selectionEnd, 'end'); q.dispatchEvent(new Event('input')); };
+// The row above the keyboard of a phone. An empty box is offered beginnings, one with a text the signs that such a keyboard hides
+const put = (a, z = '') => {
+  const s = q.selectionStart, in_ = q.value.slice(s, q.selectionEnd);
+  q.focus({ preventScroll: true });
+  q.setRangeText(a + in_ + z, s, q.selectionEnd, 'end');
+  if (z) q.setSelectionRange(s + a.length, s + a.length + in_.length);
+  q.dispatchEvent(new Event('input'));
+};
+const SIGNS = [['^', 'Power'], ['( )', 'Parentheses', '(', ')'], ['√', 'Square root', '√(', ')'], ['π', 'Pi'], ['/', 'Divided by'], ['=', 'Equals'], ['+', 'Plus'], ['−', 'Minus', '-'], ['×', 'Times'], ['<', 'Less than'], ['>', 'Greater than'], ['≤', 'At most'], ['≥', 'At least'], ['∞', 'Infinity'], ['|x|', 'Absolute value', '|', '|'], ['°', 'Degrees'], ['θ', 'Theta'], ['!', 'Factorial'], ['[ ]', 'Square brackets', '[', ']']];
+const STARTS = ['solve', 'plot', 'integrate', 'derivative of', 'simplify', 'factor', 'limit of', 'steps of', 'convert'];
+if (touch.matches) {
+  const key = (face, name, a = face, z) => { const b = el('button', { type: 'button', onclick: () => put(a, z) }, face); b.setAttribute('aria-label', name); return b; };
+  const signs = SIGNS.map(s => key(...s)), starts = STARTS.map(w => Object.assign(key(w, w, `${w} `), { className: 'word' })), strip = $('#pad > div');
+  let empty = null;
+  const turn = () => { if (empty !== (empty = !q.value)) { strip.replaceChildren(...empty ? starts : signs); strip.scrollLeft = 0; } };
+  turn();
+  q.addEventListener('input', turn);
+  q.addEventListener('focus', turn);
+  q.addEventListener('blur', () => { q.scrollTop = 0; });
+  $('#pad').addEventListener('pointerdown', e => e.preventDefault()); // the keyboard stays
+  // An iPhone lays its keyboard over the page
+  const view = visualViewport, above = () => document.documentElement.style.setProperty('--keyboard', `${view.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - view.height - view.offsetTop))}px`);
+  for (const t of ['resize', 'scroll']) view?.addEventListener(t, above);
+}
+$('#line').onclick = () => put('\n');
 $('#skip').onclick = () => (now ? $('#asked') : start).focus();
 $('#clear').onclick = () => { q.value = ''; q.dispatchEvent(new Event('input')); q.focus(); };
 
@@ -119,6 +142,7 @@ function route() {
   if (old) { show(); old.cards.forEach(add); finish(); if (!fresh) scrollTo(0, old.scroll || 0); }
   else if (engine.module) compute();
   else { page.replaceChildren(pending('This is answered as soon as the engine is loaded.')); reading.replaceChildren(); }
+  showNames();
   older();
   if (fresh) scrollTo(0, 0);
   // The headline goes and the box moves up: it glides there, so that the eye keeps it
@@ -231,6 +255,7 @@ function menu(name, all) {
   d.lastChild.addEventListener('click', () => setTimeout(close, 900));
   return d;
 }
+const COPY = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9.5" height="9.5" rx="2"/><path d="M13 7V5.5a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2V11a2 2 0 0 0 2 2H7"/></svg>';
 const shut = but => document.querySelectorAll('.menu[open]').forEach(d => { if (!d.contains(but)) d.open = false; });
 addEventListener('click', e => shut(e.target));
 addEventListener('keydown', e => { const d = e.key === 'Escape' && document.querySelector('.menu[open]'); if (d) { d.open = false; d.firstChild.focus(); } });
@@ -241,6 +266,7 @@ function part(title, id, tools, ...body) {
   // What is wanted most often stands there, everything else waits behind one button
   if (tools.length) {
     const first = tools[0].textContent === 'Copy' || tools.length === 1 ? [tools.shift()] : [];
+    if (first[0]?.textContent === 'Copy') { first[0].className = 'icon'; first[0].title = 'Copy'; first[0].innerHTML = COPY; }
     const t = el('div', { className: 'tools' }, first, tools.length ? menu(`${title}: more to copy and open`, tools) : null);
     t.setAttribute('role', 'group');
     t.setAttribute('aria-label', `${title}: copy and open`);
@@ -296,7 +322,8 @@ function result(p, a, code) {
   const g = GRADES[a.grade];
   return part(a.title || 'Result', 'result', [
     copy('Copy', text + (a.decimal ? `\n${a.decimal}` : ''), 'Copy the result as text'), copy('LaTeX', tex, 'Copy the result as LaTeX'),
-    copy('Link', () => location.href, 'Copy a link to this page'), code && notebook(code),
+    touch.matches && navigator.share ? el('button', { type: 'button', onclick: () => navigator.share({ title: document.title, url: location.href }).catch(() => { /* changed their mind */ }) }, 'Share')
+      : copy('Link', () => location.href, 'Copy a link to this page'), code && notebook(code),
   ],
   wide(box, a.title),
   a.decimal && !a.lines.some(l => l.text.replace(/,/g, '').startsWith(a.decimal)) ? el('p', { className: 'also' }, `${a.ends ? '=' : '≈'} ${a.decimal}`) : null,
@@ -310,6 +337,8 @@ function tried(text) {
   return k < 0 ? [text] : [text.slice(0, k), ...text.slice(k).split(/"([^"]+)"/).map((t, i) => i % 2 ? ask(t, t) : t)];
 }
 function trouble(text, nearest, hint) {
+  // Nothing here is near to it: what can be asked at all
+  if (!nearest.length && /^Quod answers questions/.test(text)) nearest = [...document.querySelectorAll('.examples li:nth-child(2) a')].map(a => ({ text: a.textContent, query: new URLSearchParams(a.hash.slice(1)).get('q') }));
   return el('section', { className: 'part trouble', id: 'part-problem' }, el('header', {}, el('h2', {}, 'No answer')), el('div', { className: 'body' }, el('p', {}, tried(text)),
     nearest.length ? el('div', { className: 'notes' }, el('span', { className: 'dim' }, 'These work:'), el('ul', { className: 'tries' }, nearest.map(l => el('li', {}, ask(l.text, l.query))))) : null,
     hint ? el('div', { className: 'notes dim' }, hint) : null));
@@ -352,6 +381,7 @@ function remember(text) {
 }
 function earlier() {
   const l = list().filter(t => typeof t === 'string');
+  if (l.length) document.documentElement.dataset.again = ''; else delete document.documentElement.dataset.again;
   for (const n of ['#earlier > h2', '#earlier > ul', '#forget']) $(n).hidden = !l.length;
   $('#earlier > ul').replaceChildren(...l.map(t => { const a = ask(t.replace(/\s*\n\s*/g, ', '), t, { title: t }); if (now && (now.whole || now.text) === t) a.setAttribute('aria-current', 'page'); return el('li', {}, a); }));
   showNames();
@@ -414,7 +444,9 @@ function named(text) {
   return used.length ? [...used.map(([n, v]) => `${n} = ${v}`), text].join('\n') : '';
 }
 function showNames() {
-  const m = [...names()];
+  const m = now ? [...names()] : [];
+  $('#earlier').classList.toggle('again', !now);
+  if (now) $('main').append($('#earlier')); else start.before($('#earlier'));
   $('#names').hidden = !m.length;
   $('#names ul').replaceChildren(...m.map(([n, v]) => el('li', {}, `${n} = ${v}`)));
   $('#earlier').hidden = !m.length && !list().length;

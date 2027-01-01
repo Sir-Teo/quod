@@ -3,7 +3,7 @@
 // With a connection the server's copy always wins, so nobody is left with an old engine.
 'use strict';
 const KEEP = 'quod', PATIENCE = 4000;
-const FILES = ['./', 'theme.js', 'style.css', 'cards.css', 'app.js', 'engine.js', 'cards.js', 'worker.js', 'join.js', 'plot.js', 'plot3d.js', 'unpack.js', 'unpack.wasm', 'core.qz', 'credits.html',
+const FILES = ['./', 'theme.js', 'style.css', 'cards.css', 'app.js', 'engine.js', 'cards.js', 'worker.js', 'join.js', 'plot.js', 'plot3d.js', 'unpack.js', 'unpack.wasm', 'core.qz', 'credits.html', 'quod.webmanifest', 'icon-192.png',
   'notebook.html', 'notebook.css', 'notebook.js', 'notebook.qz', 'help.js', 'docs.css', 'docs.js', 'docs/index.html', 'docs/learn.html', 'docs/examples.html', 'docs/names.html', 'docs/search.js'];
 addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(KEEP);

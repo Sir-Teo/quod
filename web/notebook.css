@@ -1,25 +1,8 @@
 /* The notebook. Colours, bar, box and menus are those of style.css. The page keeps Mathematica's grammar: In[n] and Out[n]
    in the left margin, brackets for cells and sections in the right, there for the cell in use and nowhere else.
    What one types into is a framed box; everything else stands on the page. */
-:root {
-  color-scheme: light;
-  --page: #ffffff; --ink: #191919; --dim: #5f5f5f; --rule: #e7e7e7; --axis: #a8a8a8; --wash: #f4f5f5;
-  --proved: #006c10; --checked: #1b64be; --sourced: #4d6a94; --unverified: #8a5a00; --error: #b3261e;
-  --bracket: #a9b4c4; --pick: #dfe9f7; --edge: color-mix(in srgb, var(--dim) 72%, var(--page));
-  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
-  --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --book: "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Bitstream Charter", Georgia, serif;
-  --code: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
-  --math: "STIX Two Math", "Latin Modern Math", "Cambria Math", "DejaVu Math TeX Gyre", FreeSerif, "Noto Sans Math", math, serif;
-  --left: 148px; --measure: 740px; --right: 56px; --keyboard: 0px; --dock: 0px; --palette: 0px;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --page: #191919; --ink: #efefef; --dim: #a3a3a3; --rule: #303030; --axis: #6a6a6a; --wash: #222323;
-  --proved: #53c556; --checked: #6aabf1; --sourced: #92aed6; --unverified: #fbb315; --error: #f28b82;
-  --bracket: #56616f; --pick: #26364c;
-  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
-}
+:root { --bracket: #a9b4c4; --pick: #dfe9f7; --left: 148px; --measure: 740px; --right: 56px; --keyboard: 0px; --dock: 0px; --palette: 0px; }
+:root[data-theme="dark"] { --bracket: #56616f; --pick: #26364c; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-padding: 76px 0 calc(var(--dock) + var(--keyboard) + var(--palette) + 24px); }

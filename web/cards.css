@@ -1,4 +1,22 @@
-/* The parts of an answer that cards.js makes, for the page and for the notebook. Each of the two brings the colours and faces. */
+/* What every page has in common: the colours and faces, and below them the parts of an answer that cards.js makes.
+   A new page takes its colours from here and writes none of its own. */
+:root {
+  color-scheme: light;
+  --page: #ffffff; --ink: #191919; --dim: #5f5f5f; --rule: #e7e7e7; --axis: #a8a8a8; --wash: #f4f5f5;
+  --proved: #006c10; --checked: #1b64be; --sourced: #4d6a94; --unverified: #8a5a00; --error: #b3261e;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --book: "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Bitstream Charter", Georgia, serif;
+  --code: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --math: "STIX Two Math", "Latin Modern Math", "Cambria Math", "DejaVu Math TeX Gyre", FreeSerif, "Noto Sans Math", math, serif;
+  --edge: color-mix(in srgb, var(--dim) 72%, var(--page)); /* where one types: 3 to 1 against the page */
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #191919; --ink: #efefef; --dim: #a3a3a3; --rule: #303030; --axis: #6a6a6a; --wash: #222323;
+  --proved: #53c556; --checked: #6aabf1; --sourced: #92aed6; --unverified: #fbb315; --error: #f28b82;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+}
 /* ---------- the marks: how far a result was checked ---------- */
 /* A filled box is the end-of-proof sign. Every other grade also differs in shape, not only in colour. */
 .mark { display: inline-block; flex: none; width: .56em; height: .8em; border: 1.5px solid currentColor; }
@@ -69,10 +87,10 @@ ol.steps .say .rule:hover { text-decoration-style: solid; }
 ol.steps .say .mark { margin-left: 8px; }
 ol.steps .eq { font: 19px/1.5 var(--book); padding: 4px 0 2px; }
 .leads { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5em; }
-.more-steps { display: flex; gap: 22px; margin-top: 14px; }
+.more-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 ol.steps[hidden] + .more-steps { margin-top: 0; }
-.more-steps button { color: var(--dim); font-size: 15px; padding: 3px 0; }
-.more-steps button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.more-steps button { padding: 7px 14px; border: 1px solid var(--rule); border-radius: 10px; background: none; color: var(--ink); font-size: 15px; line-height: 20px; }
+.more-steps button:hover { border-color: var(--axis); background: var(--wash); }
 tfoot button { color: var(--checked); padding: 6px 0; }
 
 ol.working { display: grid; gap: 12px; }
@@ -197,7 +215,7 @@ mtd { padding: .2em .5em; }
   .links a { padding: 8px 0; }
   .sliders input { min-height: 44px; }
 }
-@media (max-width: 720px), (pointer: coarse) { .more-steps button { padding: 12px 0; } }
+@media (max-width: 720px), (pointer: coarse) { .more-steps button { padding: 11px 16px; } }
 @media (forced-colors: active) { .mark { forced-color-adjust: none; } }
 @media print {
   .exercise .line { display: inline; }
