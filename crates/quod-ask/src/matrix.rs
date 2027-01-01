@@ -704,8 +704,12 @@ fn solution(read: String, vars: &[Expr], m: &Mat, v: &[Expr], steps: Vec<Step>) 
 }
 /// {{1,2},{3,4}} x = {5,6}, written out as equations
 fn matrix_equation(t: &str) -> Reply {
-    let c = fits(t, "(solve) * x = *").into_iter().next()?;
-    let (m, b) = (matrix(c[0])?, vector(c[1]).or_else(|| Some(matrix(c[1])?.into_iter().flatten().collect()))?);
+    // The room around the signs is free: "[[1,2],[3,4]]x=[5,6]" and "[[1,2],[3,4]] * x = [5,6]" ask the same
+    let (l, r) = t.split_once('=').filter(|(_, r)| !r.contains('='))?;
+    let l = l.trim().strip_suffix('x')?.trim_end_matches([' ', '*']);
+    let (l, r) = (l.strip_prefix("solve ").unwrap_or(l).trim(), r.trim());
+    if !l.ends_with([']', '}', ')']) { return None }
+    let (m, b) = (matrix(l)?, vector(r).or_else(|| Some(matrix(r)?.into_iter().flatten().collect()))?);
     if m.len() != b.len() {
         return Some(Err(format!("The matrix has {} rows and the right side {} entries, so they do not fit together", m.len(), b.len())));
     }

@@ -233,3 +233,24 @@ factor {x^2-1=0}	has	(x - 1)*(x + 1)
 plot {y = x^2, y = 2x}	plot	
 graph {y=x, y=-x}	plot	
 plot {x^2 + y^2 < 4}	plot	
+# --- What altered spellings of the kept questions found before wave 12 was published: a colon behind the command, times and systems without
+# room around their signs, and a recurrence with semicolons
+solve: {x+y=3, x-y=1}	has	x = 2, y = 1
+solve: {2x+y=5; x-y=1}	has	x = 2, y = 1
+solve: {x^2 > 4}	has	x < -2 or x > 2
+factor: {x^2-1=0}	has	(x - 1)*(x + 1)
+plot: {y = x^2, y = 2x}	plot	
+graph: {y=x, y=-x}	plot	
+plot: {x^2 + y^2 < 4}	plot	
+12:30+1:15	has	13:45
+10:15-2:30	has	4 hours 15 minutes
+10:15 − 2:30	has	4 hours 15 minutes
+a(n) = a(n-1) + a(n-2); a(0) = 0; a(1) = 1	has	Fibonacci[n]
+a(0) = 0; a(1) = 1; a(n) = a(n-1) + a(n-2)	has	Fibonacci[n]
+a(n) = 2a(n-1); a(0) = 3	has	3*2^n
+f(n) = f(n-1) + 2; f(1) = 1	has	2*n - 1
+n = 3; a = [1 2 3]; a(n) = a(n-1) + 5; a	has	{1, 2, 7}
+solve [[1,2],[3,4]] x=[5,6]	has	x1 = -4, x2 = 9/2
+solve [[1,2],[3,4]]x=[5,6]	has	x1 = -4, x2 = 9/2
+solve [[1,2],[3,4]]*x = [5,6]	has	x1 = -4, x2 = 9/2
+[1 2; 3 4] x=[5; 6]	has	x1 = -4, x2 = 9/2

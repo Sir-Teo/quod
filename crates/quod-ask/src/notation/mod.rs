@@ -673,6 +673,16 @@ fn country(t: &str) -> Option<String> {
     }
     Some(format!("{words} {spaced}"))
 }
+/// `a(n) = a(n-1) + a(n-2); a(0) = 0; a(1) = 1` says how each number comes from those before it, as long as n has no value.
+fn recurrence(raw: &str) -> bool {
+    let lines: Vec<String> = raw.split([';', '\n']).map(|l| l.chars().filter(|c| !c.is_whitespace()).collect()).collect();
+    lines.len() > 1 && !raw.contains("for ") && lines.iter().any(|l| {
+        let Some((n, r)) = l.split_once(")=").and_then(|(h, r)| Some((h.split_once('(')?, r))) else { return false };
+        let (f, n) = n;
+        let named = |w: &str| !w.is_empty() && w.chars().all(char::is_alphabetic);
+        named(f) && named(n) && ["-", "+"].iter().any(|o| r.contains(&format!("{f}({n}{o}"))) && !lines.iter().any(|l| l.starts_with(&format!("{n}=")))
+    })
+}
 /// What a text in the notation of another program says in Quod, or why that cannot be answered. Nothing for everything else.
 pub fn notation(text: &str) -> Option<Notation> {
     let raw = text.trim();
@@ -721,7 +731,11 @@ pub fn notation(text: &str) -> Option<Notation> {
     let named = ["maths:", "math:", "facts:", "everyday:", "matlab", "octave", "dates:"].iter().any(|n| raw.to_lowercase().starts_with(n)) || raw.to_lowercase().split(|c: char| !c.is_alphabetic()).any(|w| matches!(w, "matlab" | "octave"));
     // Sin[x] is the language
     let call = raw.char_indices().any(|(k, c)| c == '[' && { let w = raw[..k].rsplit(|c: char| !c.is_alphanumeric()).next().unwrap_or(""); w.starts_with(|c: char| c.is_ascii_uppercase()) && w.len() > 1 || matches!(w, "D" | "N") });
-    if code || named || call { return None }
+    // "solve: {x + y = 3, x - y = 1}" is a word with what it works on, 12:30+1:15 and 10:15-2:30 are times without their room
+    let verb: String = raw.chars().take_while(|c| c.is_alphabetic()).collect();
+    let code = code || verb.len() > 2 && !verb.starts_with("lambda") && raw[verb.len()..].trim_start().strip_prefix(':').is_some_and(|r| r.trim_start().starts_with('{'));
+    let code = code || raw.contains(':') && { let p: Vec<&str> = raw.split(['+', '-', '\u{2212}']).map(str::trim).collect(); p.len() > 1 && p.iter().all(|p| time(p)) };
+    if code || named || call || recurrence(raw) { return None }
     if let Some(n) = half(raw) { return Some(n) }
     let (t, comment) = tree::bare(raw);
     let to = |s: Said| Some(Notation::To(s.by("notation", "")));
