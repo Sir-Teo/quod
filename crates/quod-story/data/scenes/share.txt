@@ -92,6 +92,9 @@ say (and) the others|rest (of them) share|split|divide the rest|remainder equall
 say {x:n} {_:kind} each pay {m:money} => new s; s = x * m; n = x; mark planned_too
 say {x:n} {_:kind} pay {m:money} each => new s; s = x * m; n = x; mark planned_too
 say (but) {x:n} (of them) do|did not come|pay|show_up|take_part => known n; k = n - x
+say {x:n} {_:kind} ~buy|order|get|rent {_:thing} for {m:money} (,) (and) share|split|divide the cost|costs|bill|price (equally|evenly|fairly) => new s; s = m; n = x
+say {x:n} {_:kind} ~buy|order|get|rent {_:thing} for {m:money} => new s; s = m; n = x; mark bare_too
+say {x:n} (of (us|them)) do|does|did not pay => known n; k = n - x
 ask how_much|what does|do|must|will each|every|everyone|everybody (one|of_them|of_us|friend) (have to) pay|get => new k; without bare; s / n
 ask how_much|what does|do|must|will each|every (one) of the others|other|rest (have to) pay => known k; s / k
 ask how_much|what does|do|must|will the others|other|rest (have to) pay each => known k; s / k
@@ -109,4 +112,38 @@ read Three friends share a bill of 75 euros, but one of them pays twice as much 
 read 12 friends pay 15 euros each but 2 do not come. How much must the others pay? => 18 euros
 read Three siblings inherit 9000 euros. The oldest gets half, the others share the rest equally. How much does the youngest get? => 2,250 euros
 twin Four siblings inherit 9000 euros. The oldest gets half, the others share the rest equally. How much does the youngest get? => 1,500 euros
+read Two friends buy a gift for 36 euros and share the cost equally. How much does each pay? => 18 euros
+read Six friends order pizzas for 54 euros. Two of them do not pay. What does each of the others pay? => 13.50 euros
 refuse A meal costs 80 euros. We are 5 and one does not pay. How much does each pay? => with him or without
+
+scene everybody has the same number
+settles are in the numbers was not said
+about each same number equal share shares equally
+name n = how many share
+name s = all of it
+say {k:n} {_:kind} have|has {x:n} {K:kind} (together|in_all|altogether) => role good K; n = k; s = x
+say each|every (one|of_them) has|gets the same number|amount (of them) => known n; mark even
+say they (all) have the same number|amount (each) => known n; mark even
+ask how_many ({K:kind}) does|do|has each|every (one|of_them) (have) => role good K; marked even; s / n as K
+say {_:who} has {b:n} {_:kind} of|with {m:n} {K:kind} (each) => role good K; s = b * m
+say {_:who} has {x:n} {K:kind} => role good K; s = x
+say (and) he|she|{_:who} shares|splits|divides them with his|her {m:n} {_:kind} (equally|evenly|fairly) => known s; n = m + 1; mark even
+say (and) he|she|{_:who} shares|splits|divides them equally|evenly|fairly with his|her {m:n} {_:kind} => known s; n = m + 1; mark even
+ask how_many ({K:kind}) does|do each|every (one) of the {m:n} {_:kind} get|have => role good K; marked even; test m = n; s / n as K
+ask how_many ({K:kind}) does|do each|every child|friend|person|one (of_them) get|have => role good K; marked even; s / n as K
+read Three brothers have 84 marbles. Each has the same number. How many marbles does each have? => 28 marbles
+read Lina has 5 bags with 12 sweets each. She shares them with her 3 friends equally. How many sweets does each of the 4 children get? => 15 sweets
+twin Lina has 5 bags with 12 sweets each. She shares them with her 4 friends equally. How many sweets does each child get? => 12 sweets
+refuse Three brothers have 84 marbles. How many marbles does each have? => whether all have the same
+
+scene collected for something
+about each ball gift present cost costs
+name s = what they collect
+name p = what it costs
+say {n:n} {_:kind} each give|pay|bring {m:money} (for {_:thing}) => s = n * m
+say each of (the) {n:n} {_:kind} gives|pays|brings {m:money} (for {_:thing}) => s = n * m
+say {_:thing} costs {m:money} => known s; p = m
+ask how_much (money) is|remains left|over => known p; test s >= p; s - p
+ask how_much (money) is missing|still_missing|lacking => known p; test p >= s; p - s
+read 7 friends each give 3 euros for a ball. The ball costs 18 euros. How much money is left? => 3 euros
+twin 7 friends each give 3 euros for a ball. The ball costs 15 euros. How much money is left? => 6 euros

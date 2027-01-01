@@ -9,7 +9,7 @@ set is = is|are|cost|costs|is_sold_for|are_sold_for|costs_only
 set each = ( each|apiece|a_piece|per_piece )
 set grown = adults|adult|grown_ups|grown-ups|grown-up|people|persons|person|visitors
 set young = children|child|kids|kid|pupils|students|pensioners|seniors|youngsters
-set ticket = ( a|the ) tickets|ticket|entry|entrance|admission ( for the {_:thing} / to the {_:thing} )
+set ticket = ( a|the ) (cinema|theatre|train|bus|museum|zoo|concert|circus|football) tickets|ticket|entry|entrance|admission ( for the {_:thing} / to the {_:thing} )
 set then = ( but|and|then )
 set buy = [ [i|we|you / {_:who}] ~buy|take|order|want ]
 set off = less|cheaper|off
@@ -25,6 +25,7 @@ it: one|an adult|grown-up => b
 bag: {x:it} => x
 bag: {x:it} and {y:it} => x + y
 bag: {x:it} , {y:it} and {z:it} => x + y + z
+name kids = what a child pays
 say <ticket> <is> {m:money?} <each> => new b; b = m; l := m
 say {K:thing} <is> {m:money?} <each> => new p[K]; p[K] = m; l := m
 say a|the (first) pair (of {_:kind}) @is {m:money?} => l := m
@@ -51,6 +52,7 @@ say {K:kind} (get in) for free => known b; new p[K]; p[K] = 0 * b
 say (a group of) {x:bag} [come|comes|go|goes|visit|visits / ~buy (tickets)] (in|there|together) (to the {_:thing}) => new group; group = x
 say <buy> {x:bag} => new group; group = x
 say {_:thing} ~sell {x:n} {_:kind} for {K:kind} at {m:money} (each) and {y:n} for {L:kind} at {k:money?} (each) => new group; differ K L; group = x * m + y * k
+say <ticket> <is> {m:money?} (,) (and) for @young {k:money?} => new b; b = m; l := m; kids = k
 ask what|how_much @does {x:bag} cost|pay <tog> => x
 ask what|how_much is|are {x:bag} <tog> => x
 ask what|how_much @does they|we|i|it|he|she (@does|have) (to) pay|cost|spend <tog> => known group; group
@@ -62,6 +64,7 @@ ask what|how_much is the income|takings|revenue => known group; group
 ask how_much (money) @does {_:thing} take|earn|get (in) => known group; group
 ask how_much|what (is it) for {x:bag} => x
 ask what does {x:bag} come to => x
+ask how_much|what do|does {n:n} @grown and {k:n} @young pay|cost => known kids; n * b + k * kids
 read Tickets cost 12 euros, children pay half. What do 2 adults and 3 children pay? => 42 euros
 twin Tickets cost 12 euros, children pay 4. What do 2 adults and 3 children pay? => 36 euros
 read The entry is 7 euros, children pay 4. A group of 3 adults and 10 children comes. What do they pay? => 61 euros
@@ -71,6 +74,7 @@ read A pair of shoes costs 80 euros. A second pair is 25% cheaper. What do both 
 read A pen costs 2 euros, a book 3 times as much. What do 4 pens and 2 books cost? => 20 euros
 read A theatre sells 200 tickets for adults at 15 euros and 80 for children at 9 euros. What is the income? => 3,720 euros
 read Milk costs 90 cents and bread 2.10 euros. How much for 2 milk and one bread? => 3.90 euros
+read A cinema ticket costs 9 euros, for children 6 euros. What do 2 adults and 3 children pay? => 36 euros
 refuse Tickets cost 12 euros, children pay half. What do 2 dogs pay? => nothing said of dogs
 refuse A sofa costs 600 euros, a chair a quarter of that. What does a table cost? => no table
 
@@ -198,9 +202,12 @@ name p = what it costs
 name g = what is given
 set he = [ he|she|i|we|they / {_:who} ]
 say {_:who} pays|pay {m:money?} with a|one {n:money?} (note|bill|banknote|coin) => p = m; g = n
+say {_:who} pays|pay {m:money?} and gives|hands_over a|one {n:money?} (note|bill|banknote|coin) => p = m; g = n
 say {_:who} pays|pay {m:money?} with {k:n} {n:money?} notes|bills|banknotes|coins => p = m; g = k * n
+say {_:who} pays|pay {m:money?} and gives|hands_over {k:n} {n:money?} notes|bills|banknotes|coins => p = m; g = k * n
 say {_:who} ~buy {_:kind} for {m:money?} and pays|pay with a|one {n:money?} (note|bill|banknote|coin) => p = m; g = n
 ask how_much change does|do <he> get (back) => test g > p; g - p
 ask how_much (money|change) does|do <he> get back => test g > p; g - p
+read Nils pays 7.30 euros and gives a 10 euro note. How much change does he get? => 2.70 euros
 read Mia pays 13.60 euros with a 20 euro note. How much change does she get? => 6.40 euros
 twin Mia pays 13.60 euros with a 50 euro note. How much change does she get? => 36.40 euros

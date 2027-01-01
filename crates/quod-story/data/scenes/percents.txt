@@ -96,3 +96,18 @@ say <what> goes|went from {x:n} to {y:n} (and) (then|back) to {z:n} => a = x; b 
 ask by how_many|what percent|percentage did it rise|change|grow|go_up (the) second time => aside; test c > b; c / b - 1 as percent
 ask by how_many|what percent|percentage did it fall|change|drop|go_down (the) second time => aside; test c < b; 1 - c / b as percent
 read A price goes from 80 to 60 and then back to 90 euros. By how many percent did it rise the second time? => 50 percent
+
+scene many bought and sold one by one
+about profit loss sells sell each
+name a = what was paid in all
+name n = how many there are
+name p = the price of one
+say {_:who} buys|buy|bought {x:n} {K:kind} for {m:money?} => role good K; n = x; a = m
+say {_:who} buys|buy|bought {x:n} {K:kind} at|for {m:money?} each => role good K; n = x; a = x * m
+say (and) ({_:who}) sells|sell|sold each (one|of_them) for|at {m:money?} => known n; p = m
+say (and) ({_:who}) sells|sell|sold them (all) for|at {m:money?} each|apiece => known n; p = m
+ask what|how_much is his|her|the|their profit|gain => test n * p > a; n * p - a
+ask what|how_much is his|her|the|their loss => test n * p < a; a - n * p
+ask how_much (profit|money) does he|she|{_:who} make|earn|gain => test n * p > a; n * p - a
+read A shopkeeper buys 50 mugs for 150 euros and sells each for 5 euros. What is his profit? => 100 euros
+twin A shopkeeper buys 50 mugs for 150 euros and sells each for 4 euros. What is his profit? => 50 euros

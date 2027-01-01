@@ -29,6 +29,7 @@ ask how_many ({K:kind}) (are|is) left (over) => role good K; known n; without bu
 set it = [ it / the {_:kind} ]
 ask how_many trips|rides|times|journeys|goes|turns (are|is|does|do|must) (needed|necessary|there|they|it) (need|make|take) => known n; known k; up(n / k) as whole
 ask how_many packs|boxes|bags (do|must|does) (i|he|she|we|you) (have_to) (buy|need) => known n; known k; up(n / k) as whole
+ask how_many trips|rides|times|journeys (are|is|does|do|must) (needed|necessary|there|they|it) (need|make|take) for {x:n} {K:kind} => role good K; known k; new n; up(x / k) as whole
 read A lift can carry 8 people. 30 people want to go up. How many trips are needed? => 4
 twin A lift can carry 8 people. 35 people want to go up. How many trips are needed? => 5
 read Pencils come in packs of 8. I need 50. How many packs? => 7
@@ -39,6 +40,7 @@ read A lift takes 6 people. 20 people wait. How many are still waiting after 2 t
 read A boat holds 6 people. 20 people want to cross. How many people go on the last trip if the boat is always full before? => 2
 read Buns come in bags of 8. Mia needs 30 buns. How many buns are left over? => 2
 read Buns come in bags of 8. Mia has 30 buns. How many buns are left over? => 6
+read An elevator takes 9 people. How many trips are needed for 40 people? => 5
 refuse A lift can carry 8 people. How many trips are needed? => for how many
 
 scene packs of so many for a price
@@ -57,3 +59,17 @@ read Oranges cost 3 for 2 euros. How many do I get for 10 euros? => 15
 twin Oranges cost 3 for 2 euros. How many do I get for 12 euros? => 18
 read Pencils cost 5 for 2 euros. What do 20 pencils cost? => 8 euros
 refuse Oranges cost 3 for 2 euros. How many do I get for 9 euros? => half a pack
+
+scene packed, and some packs go
+about packs pack puts put fills packed
+about sells sell gives give sold eats loses left
+name b = how many packs there are
+say {_:who} ~pick|have|bake|make|buy|collect|harvest|find {x:n} {K:kind} => role good K; n = x
+say {_:who} ~pick|have|bake|make|buy|collect|harvest|find {x:n} {K:kind} and packs|puts|fills them (in|into) (in|into) {B:kind} of {k:n} (each) => role good K; role box B; n = x; test down(x / k) = x / k; b = x / k
+say {_:who} packs|puts|fills them (in|into) (in|into) {B:kind} of {k:n} (each) => role box B; known n; test down(n / k) = n / k; b = n / k
+say {_:who} ~sell|give|eat|lose|use {x:n} ({B:kind}) (away) (to {_:thing}) => role box B; known b; b := b - x; test b >= 0
+name n = how many there are
+ask how_many {B:kind} are|is|does|do (there|he|she|they) (have) left|now => role box B; moved b; b as B
+ask how_many {B:kind} does|do he|she|they|i|we have (left|now) => role box B; moved b; b as B
+read A farmer picks 96 apples and packs them in bags of 8. He sells 5 bags. How many bags are left? => 7 bags
+twin A farmer picks 96 apples and packs them in bags of 8. He sells 4 bags. How many bags are left? => 8 bags

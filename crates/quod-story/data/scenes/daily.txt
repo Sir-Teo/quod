@@ -7,15 +7,16 @@ name g = what is wanted
 signed r
 set has = [ has|weighs|holds|contains|owns|with|of / is|was (filled) with / is ]
 set long = ( long|high|tall|deep|big|thick|old )
-set more = gets|get|gains|gain|saves|save|buys|buy|adds|add|receives|receive|earns|earn|plants|collects|collect|makes|make|grows|grow|arrive|arrives|join|joins|hires|hire|puts_in|orders|finds|bakes|builds|produces|lays|lay
+set more = gets|get|gains|gain|buys|buy|adds|add|receives|receive|plants|makes|make|grows|grow|arrive|arrives|join|joins|hires|hire|puts_in|orders|finds|bakes|builds|produces|lays|lay
 set less = loses|lose|sells|sell|uses|use|spends|spend|eats|eat|burns|burn|gives_away|drinks|drink|consumes|consume|leave|leaves|die|dies|needs|need|sinks|sink|falls|shrinks|shrink|leaks|throws_away|melts|reads|read|repairs|empties
 set new = ( new|old|fresh|more|other ) ( ones|pages|people )
 set from = ( from|in|of|to|at|into|out_of|on {_:thing} )
 set filled = ( already|now|at_first|still )
-set save = ( away|out|off|up )
+set save = ( away|out|off|up|down )
 set gone = sold|used|eaten|taken|lost|needed|burnt|burned|drunk|thrown_away|taken_out|spent
 set come = added|bought|delivered|born|planted|put_in|made|poured_in
 set K = ( {K:kind} )
+up: saves|save|collects|collect|puts_aside <save> {x:amt} <new> <save> <from> => mark kept_too; x
 up: @more <save> {x:amt} <new> ( longer|taller|higher ) <save> <from> => x
 do: @less <save> {x:amt} <new> <save> <from> => x
 e: {a:up} => a
@@ -34,6 +35,7 @@ say {A:thing} <filled> <has> {m:amt} <long> <filled> => role whose A; new v; v =
 say {A:thing} <filled> <has> {m:amt} (in {_:thing}) => role whose A; new v; v = m
 say there are {m:n} {K:kind} (in {_:thing}) => new v; role counted K; v = m
 say in {A:thing} there|are (are|is) {m:amt} => role whose A; new v; v = m
+say {A:thing} is|was {m:amt} <long> and|, {b:do} {T:each} => role whose A; new v; v = m; r := or(r, 0) - b / T; u := T
 say {A:thing} (of|with|has) {m:amt} <long> {b:do} {T:each} => role whose A; new v; v = m; r := or(r, 0) - b / T; u := T
 say {A:thing} (of|with|has) {m:amt} <long> {b:up} {T:each} => role whose A; new v; v = m; r := or(r, 0) + b / T; u := T
 say {A:thing} {x:e} {T:each} => role whose A; r := or(r, 0) + x / T; u := T
@@ -64,7 +66,7 @@ ask how_long is|are|does it enough|last|take until it|they is|are @gone => test 
 ask how_long does it take until it is|it's full => known g; test r > 0; (g - v) / r
 ask how_many|how_much ({K:kind}) (@does) <left> (<who>) <left> (<left>) (now) => role whose A; moved v; v as K
 ask how_many|how_much ({K:kind}) (@does) <left> (<who>) <left> after|in {n:time} => role whose A; new v; test r > 0; assume There is nothing at first, for nothing else is said.; r * n as K
-ask how_much|how_many ({K:kind}) has|have|does|do|will <who> (saved|save|earned|collected|put_aside|spent) after|in {n:time} => role whose A; new v; test r > 0; r * n as K
+ask how_much|how_many ({K:kind}) has|have|does|do|will <who> (saved|save|collected|put_aside) after|in {n:time} => role whose A; marked kept; new v; test r > 0; r * n as K
 ask how_long until|till it|they is|are @gone => test r < 0; v / (0 - r)
 ask <wait> is|are|will|does <who> (be) @gone => role whose A; test r < 0; v / (0 - r)
 ask (after) how_many {U:unit} (until|does|do|is|will|are|later) (<who>) (is|be|last|are) @gone|last|enough => role whose A; test r < 0; test down(v / (0 - r) / u) = v / (0 - r) / u; v / (0 - r) as U
@@ -91,6 +93,7 @@ read Each week Tom gets 10 euros and spends 6. How much does he have after 8 wee
 read Mira saves 15 euros a month. After how many months does she have 165 euros? => 11 months
 read A tank contains 150 litres. 12 litres flow out every minute. How much is in the tank after 5 minutes? => 90 litres
 read A baby weighs 3.4 kg. It gains 200 g a week. How much does it weigh after 4 weeks? => 4,200 g
+read A candle is 24 cm tall and burns down 3 cm an hour. After how many hours is it gone? => 8 hours
 refuse A shop has 40 bikes. It sells 5 a day and gets 2 new ones a day. How many does it sell? => something else is asked
 refuse A shop has 40 bikes. It sells 7 a day. How many days does it last? => it does not come out even
 

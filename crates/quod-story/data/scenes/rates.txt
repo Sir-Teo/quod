@@ -95,7 +95,8 @@ say (a|the) full {A:kind} weighs {x:mass} => new f; role it A; f = x
 say (a|the) empty {A:kind} (alone) weighs {y:mass} => new e; role it A; e = y
 say (a|the) {A:kind} alone|itself|when_empty|empty weighs {y:mass} => new e; role it A; e = y
 say (a|the) {A:kind} (alone) weighs {y:mass} (when) alone|empty => new e; role it A; e = y
-say {A:thing} (with|of) {k:n} {K:kind} weighs {x:mass} => new f; role it A; role good K; f = x; n = k
+say {A:thing} (with|of) {k:n} {K:kind} weighs {x:mass} => new f; never A box crate basket bottle jar truck tin jug glass suitcase barrel bucket can case; role it A; role good K; f = x; n = k
+say {A:thing} (with|of) {k:n} {K:kind} weighs {x:mass} => new f; just A box crate basket bottle jar truck tin jug glass suitcase barrel bucket can case; role it A; role good K; f = x; n = k; mark heavy_too
 say {A:thing} (full of|with|of) {_:kind} weighs {x:mass} => new f; role it A; f = x
 say {A:thing} weighs {x:mass} => new f; role it A; f = x
 say {A:thing} weighs {x:mass} , of_which {y:mass} (are|is) (the|for the) [{A:thing} / packaging|packing|container] (itself) => new f; role it A; f = x; e = y
@@ -105,7 +106,7 @@ ask how_much does|do the [ content|contents|filling|load / {_:kind} in|inside it
 ask how_heavy is|are the content|contents|filling|load => test f > e; f - e
 ask how_much does|do the content|contents of {k:n} {A:kind} weigh => role it A; test f > e; k * (f - e)
 ask how_much does|do one|a|each|every {K:kind} weigh => role good K; known e; test f > e; (f - e) / n
-ask how_much does|do one|a|each|every {K:kind} weigh => role good K; new e; assume The weight of what they are in is not counted.; f / n
+ask how_much does|do one|a|each|every {K:kind} weigh => role good K; new e; without heavy; assume The weight of what they are in is not counted.; f / n
 ask how_much does it|{A:thing} weigh now|then|altogether|in_all|loaded => role it A; marked loaded; e
 read A crate weighs 24 kg. The empty crate weighs 3 kg. How much do the apples in it weigh? => 21 kg
 twin A crate weighs 24 kg. The empty crate weighs 4 kg. How much do the apples in it weigh? => 20 kg
@@ -113,6 +114,7 @@ read A box weighs 12 kg full and 2 kg empty. How much does the content weigh? =>
 read A box with 8 cans weighs 5 kg. The box alone weighs 1 kg. How much does one can weigh? => 0.5 kg
 read A bag of 12 apples weighs 1.8 kg. How much does one apple weigh? => 0.15 kg
 read A truck weighs 7.5 tonnes empty. It loads 40 crates of 65 kg. How much does it weigh now? => 10,100 kg
+refuse A box with 20 oranges weighs 5 kg. How much does one orange weigh? => how heavy the box is
 refuse A crate weighs 24 kg. How much do the apples in it weigh? => how heavy the crate is
 
 scene two kinds and what each of them does
@@ -153,3 +155,15 @@ say a|the {K:thing} of {x:q} is|are mowed|painted|filled|read in {t:time} => rol
 ask how_long does|will a|the {K:thing} of {y:q} take => role job K; assume It goes on at the same speed.; y / r
 read A lawn of 200 m² takes 40 minutes to mow. How long does a lawn of 350 m² take? => 1 hour 10 minutes
 twin A lawn of 200 m² takes 40 minutes to mow. How long does a lawn of 300 m² take? => 1 hour
+
+scene a recipe for more or fewer
+about recipe needs need needed makes serves cake soup
+name k = for how many it is
+name q = how much they need
+q: {x:mass} => x
+q: {x:vol} => x
+q: {x:n} ({K:kind}) => role stuff K; x
+say a|the recipe|dish|soup|salad|stew|cake|meal for {n:n} ({P:kind}) needs|takes|uses {x:q} (of {S:kind}) => k = n; role crew P; role stuff S; q = x
+ask how_much|how_many ({S:kind}) is|are|do|does (needed|i|we|you|she|he) (need|take) for {m:n} ({P:kind}) => role crew P; role stuff S; q * m / k as S
+read A recipe for 4 people needs 600 g of potatoes. How much is needed for 7 people? => 1,050 g
+twin A recipe for 4 people needs 600 g of potatoes. How much is needed for 6 people? => 900 g

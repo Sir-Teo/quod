@@ -90,6 +90,7 @@ say {b:n} (of the) {K:kind} are <ill> => new d; role ill K; d = b
 say there are {m:n} more {K:kind} than {L:kind} => known n; new a; differ K L; a[^L] = a[L] + m; a[K] + a[L] = n
 say <grp> {t:n} (@all) (,) (and) {x:n} (out) of every {y:n} (of_them) (are) {K:kind} => new n; new a[K]; n = t; a[K] = n * x / y; a[^K] = n - a[K]
 say {x:n} (out) of every {y:n} (of_them) are {K:kind} => known n; new a[K]; a[K] = n * x / y; a[^K] = n - a[K]
+say <grp> {t:n} (@all) (,) {m:n} more are {K:kind} than {L:kind} => new n; differ K L; n = t; a[^L] = a[L] + m; a[K] + a[L] = n
 ask how_many (pupils|students|children|people|members|kids) (are) (there) ( in {_:thing} / in all ) => new d; n as whole
 ask how_many {K:kind} (are) (there) ( in {_:thing} / in all ) => new d; known a[K]; a[K] as K
 ask how_many more {K:kind} than {L:kind} (are) (there) (in {_:thing}) => new d; differ K L; a[K] - a[L] as K
@@ -108,6 +109,8 @@ read A class of 28 has 4 more girls than boys. How many girls are there? => 16
 read There are 33 pupils in a class. There are 5 more girls than boys. How many boys are in the class? => 14
 read A class has 28 pupils, 3 of every 7 are boys. How many girls are there? => 16
 twin A class has 35 pupils, 3 of every 7 are boys. How many girls are there? => 20
+read In a class of 28 pupils 4 more are girls than boys. How many girls are there? => 16
+twin In a class of 28 pupils 6 more are girls than boys. How many girls are there? => 17
 refuse Of 30 pupils 40% are boys. 3 pupils are ill. How many boys are there today? => who is ill
 refuse A class of 27 has 4 more girls than boys. How many girls are there? => no whole number
 

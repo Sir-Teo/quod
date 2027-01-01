@@ -279,3 +279,15 @@ ask how_much|what do|does they|both|he|she|{_:who} (have_to) pay|cost (together|
 ask how_much|what does the other (one) cost => b
 read Tara buys 2 books. One costs 8 euros and the other 5 euros more. How much does she pay? => 21 euros
 twin Tara buys 2 books. One costs 8 euros and the other 5 euros less. How much does she pay? => 11 euros
+
+scene lengths of a pool
+about lengths laps rounds
+name d = the whole way
+say {_:who} swims|runs|walks|cycles|rides {n:n} lengths|laps|rounds of {x:len} (each) => d = n * x
+say one|a|each|the length|lap|round|pool|track is {x:len} (long) => l = x
+say {_:who} swims|runs|walks|cycles|rides {n:n} lengths|laps|rounds => known l; d = n * l
+name l = one of them
+ask how_far does|did|is he|she|{_:who} (swim|run|walk|cycle|ride|that) (in_all|altogether) => d
+ask how_many {U:unit} does|did|is he|she|{_:who} (swim|run|walk|cycle|ride|that) (in_all|altogether) => d as U
+read A swimmer swims 40 lengths of 25 m. How far does he swim? => 1 kilometre
+twin A swimmer swims 30 lengths of 25 m. How far does he swim? => 750 metres

@@ -45,6 +45,8 @@ say {y:len} on a|the @map are|is|means|mean|stands_for|stand_for {z:len} (in rea
 say {_:thing} are|is {y:len} (long|apart) (on|in the|a @map) => new a; a = y
 say {_:thing} are|is {y:len} (long|apart) on the @map => new a; a = y
 say {_:thing} are|is {y:len} (long|apart) in reality => new b; b = y
+say {_:thing} are|is {y:len} apart|away (on the (road|ground)) => new b; b = y
+say on a|the (road) map they|it are|is {y:len} (long) (apart) => new a; a = y
 ask how_long is|are (the) (real|actual) ( it / {_:thing} ) (apart|away) (really|in_reality|in_truth) => marked long; a * k
 ask how_high|how_tall is|are (the) (real|actual) ( it / {_:thing} ) (apart|away) (really|in_reality|in_truth) => marked high; a * k
 ask how_wide is|are (the) (real|actual) ( it / {_:thing} ) (apart|away) (really|in_reality|in_truth) => marked wide; a * k

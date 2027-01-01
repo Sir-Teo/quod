@@ -81,21 +81,31 @@ about pieces parts
 name a = the longer piece : len
 name b = the shorter piece : len
 name l = the whole
-set into = into two (pieces|parts)
+set into = into two|2 (pieces|parts)
 set of = [ {A:thing} [of {x:len} / {x:len} long] is|are cut|sawn|divided|broken / {A:thing} [of {x:len} / {x:len} long] breaks / a|the {x:len} (long) {A:thing} is|are cut|sawn|divided|broken ]
-say <of> into two pieces|parts , one {y:len} longer than the other => role rope A; l = x; a = b + y; a + b = l
-say <of> into two pieces|parts , one {y:len} shorter than the other => role rope A; l = x; a = b + y; a + b = l
-say <of> into two pieces|parts , one {k:times} as long as the other => role rope A; test k > 1; l = x; a = k * b; a + b = l
-say <of> into two pieces|parts => role rope A; l = x; a + b = l
+name c1 = one piece
+name c2 = the other piece
+say <of> into two|2 pieces|parts , one {y:len} longer than the other => role rope A; l = x; a = b + y; a + b = l
+say <of> into two|2 pieces|parts , one {y:len} shorter than the other => role rope A; l = x; a = b + y; a + b = l
+say <of> into two|2 pieces|parts , one {k:times} as long as the other => role rope A; test k > 1; l = x; a = k * b; a + b = l
+say <of> into two|2 pieces|parts => role rope A; l = x; a + b = l
 say one (piece|part) is {y:len} longer than the other => a = b + y
 say one (piece|part) is {y:len} shorter than the other => a = b + y
 say one (piece|part) is {k:times} as long as the other => test k > 1; a = k * b
+say one (piece|part) is {x:len} (long) (,) (and) the other (piece|one|part) (is) {y:len} longer => c1 = x; c2 = x + y
+say one (piece|part) is {x:len} (long) (,) (and) the other (piece|one|part) (is) {y:len} shorter => c1 = x; c2 = x - y
+say one (piece|part) is {x:len} (long) => c1 = x
+say {A:thing} is|are cut|sawn|divided|broken into two|2 pieces|parts => role rope A; mark two_too
 ask how_long is the longer|long|bigger|larger (piece|part|one) => a
 ask how_long is the shorter|short|smaller (piece|part|one) => b
 ask how_long are the (two) pieces|parts => a, b
+ask how_long was|is {A:thing} (at_first|before) => role rope A; new l; c1 + c2
+ask how_long is the other|second (one|piece|part) => new c2; l - c1
 read A rope of 20 m is cut into two pieces, one 4 m longer than the other. How long is the shorter piece? => 8 metres
 twin A rope of 20 m is cut into two pieces, one 4 m longer than the other. How long is the longer piece? => 12 metres
 read A rope 24 m long is cut into two pieces, one twice as long as the other. How long is the longer piece? => 16 metres
+read A rope is cut into two pieces. One is 7 m, the other is 5 m longer. How long was the rope? => 19 metres
+read A stick of 90 cm breaks into 2 pieces. One is 35 cm long. How long is the other? => 55 cm
 refuse A rope of 20 m is cut into two pieces. How long is the shorter piece? => how they differ
 
 scene the border of a rectangle
@@ -159,6 +169,7 @@ say (its|the) area is {q:area} => marked more; b = (root(g * g + 4 * q) - g) / 2
 say (its|the) area is {q:area} => marked longer; b = root(q / f); a = f * b; s = q
 say {A:thing} has an area of {q:area} and is {x:len} long => role form A; new a; a = x; s = q; b = q / x
 say {A:thing} has an area of {q:area} and is {x:len} wide => role form A; new a; b = x; s = q; a = q / x
+say a|the square (has|with) a perimeter of {x:len} => new e; e = x / 4; s = x * x / 16
 ask what is its|the area ( of {A:thing} ) => role form A; new cost; s
 ask how (big|large) is it|{A:thing} => role form A; new cost; new vol; s
 ask what is the price per square_metre|m2|m² => cost / in(s, square_metre)
@@ -167,12 +178,14 @@ ask what is|are its|the side|edge|sides => e
 ask how_much wire is needed for all edges => 12 * e
 ask how_long are all edges together => 12 * e
 ask how_many litres is that|it => vol * 1000 * litre / (metre * metre * metre)
-ask how_long is the fence|edge|border|rope|ribbon|hedge (all) around|round ( it / {A:thing} ) => role form A; known a; 2 * (a + b)
+ask how_long is a|the fence|edge|border|rope|ribbon|hedge (all) around|round ( it / {A:thing} ) => role form A; known a; 2 * (a + b)
 ask how_long is one|a|each side (of {_:thing}) => e
 ask how wide is (it|{A:thing}) => role form A; b
 ask how long is (it|{A:thing}) => role form A; a
 ask what are the|its sides => role form A; b, a
 ask how_long are the|its sides => role form A; b, a
+ask what is its|the area => known e; s
+ask what is its|the perimeter ( of {A:thing} ) => role form A; known a; 2 * (a + b)
 read A garden is 10 m long and half as wide. What is its area? => 50 m²
 twin A garden is 10 m long and 4 m narrower. What is its area? => 60 m²
 read A square has the same area as a rectangle of 4 by 9 cm. What is its side? => 6 cm
@@ -186,5 +199,8 @@ twin A garden is 2 m longer than wide and has an area of 80 m^2. How long is the
 read A field is twice as long as it is wide. Its area is 200 m^2. How wide is the field? => 10 metres
 read A room has an area of 24 m^2 and is 6 m long. How wide is it? => 4 metres
 read A rectangle is 3 cm longer than wide and has an area of 70 cm². What are the sides? => 7 cm and 10 cm
+read A square has a perimeter of 36 cm. What is its area? => 81 cm²
+twin A square has a perimeter of 20 cm. What is its area? => 25 cm²
+read A garden is 20 m by 15 m. How long is a fence around the garden? => 70 metres
 refuse A square room has an area of 30 m². How long is its wall? => no plain number
 refuse A garden is 5 m longer than wide. How long is the fence around it? => how wide it is

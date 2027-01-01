@@ -1,4 +1,6 @@
 scene some go and some come
+settles are fewer after "sell"
+settles to whom was not said
 settles number with this person or thing
 settles that are "born"
 settles this is compared with was not said
@@ -98,6 +100,7 @@ say <when> {A:thing} (also) ~take|get|buy|make {k:times} as many (new|more|{_:ki
 say <when> (then|also) ~take|get|buy|make {k:times} as many (new|more|{_:kind}) (ones) => known w; by last; test w = old(w); v := v + k * w
 say <when> (then|also) ~give {p:part} of the ones|{_:kind} <who> had at first|the_beginning to {_:who} => known v; by last; v := v - p * old(v)
 say <when> (then|also) ~give {p:part} of the ones|{_:kind} <who> had at first|the_beginning (away) => known v; by last; v := v - p * old(v)
+say <when> {x:am} are|were|is|was [ lent|rented|given|taken out ] => known v; w := or(w, 0 * x) + x; v := v - x
 ask how_many|how_much|what ( {F:kind} / {U:unit} ) are|is|were|was|remain|remains|stay|stayed|stays <left> <where> => all F; moved v; v as F
 ask how_many|how_much ( {F:kind} / {U:unit} ) are|is|were|was still <where> => all F; moved v; v as F
 ask how_many|how_much ( {F:kind} / {U:unit} ) @does {A:thing} (still) have|has|keep|own|hold|contain|carry <left> <where> => all F; without went; self A; moved v; v as F
@@ -124,6 +127,8 @@ read Pia has 24 photos. She deletes 6 and takes twice as many new ones. How many
 twin Pia has 24 photos. She deletes 6 and takes three times as many new ones. How many photos does she have now? => 36
 read A bus with 32 people stops. 7 get off and 11 get on. At the next stop 5 get off. How many are on the bus? => 31
 read An aquarium has 25 fish. 4 fish die and 6 are born. How many fish are in the aquarium? => 27
+read A library has 340 books. 85 are lent out and 20 come back. How many books are in the library? => 275 books
+read In a shop there are 70 shirts. On Monday 12 are sold, on Tuesday 9 are sold. How many shirts are left? => 49 shirts
 refuse A shop has 20 kites. It sells 8 kites and orders 15 more. How many kites does it have? => whether they came
 read There were 45 guests at the party. 12 left early and 20 more left at midnight. How many guests stayed? => 13
 twin There were 45 guests at the party. 12 left early and 10 more left at midnight. How many guests stayed? => 23
@@ -135,3 +140,17 @@ read A tank has 60 litres. 15 litres leak out and then 10 litres are poured in. 
 read A pie has 12 slices. Dad eats a quarter, Mum eats 2 slices. How many slices are left? => 7
 read There are 14 red and 9 blue balloons. 5 red balloons burst. How many balloons are left? => 18
 refuse A shop has 20 kites. Ben buys 8 kites. How many kites are there? => the great grammar's to read, or the shop's
+
+scene cut off in equal pieces
+about cuts cut off pieces wire cable rope ribbon cloth
+name l = how long it was
+name g = how much was cut off
+say {A:thing} (of {_:kind}) is {x:len} long => role it A; l = x
+say {_:who} has {x:len} of {K:kind} => role stuff K; l = x
+say {_:who} ~cut|saw|take off|out|away {n:n} pieces|strips of {y:len} (each) => known l; g := or(g, 0) + n * y
+say {_:who} ~cut|saw|take off|away {y:len} => known l; g := or(g, 0) + y
+ask how_much ({_:kind}) is|remains (still) left => known g; test g <= l; l - g
+ask how_long is it|the_rest|{A:thing} now => role it A; known g; test g <= l; l - g
+ask how_long is the rest|remainder|piece_left => known g; test g <= l; l - g
+read A cable is 48 m long. An electrician cuts off 3 pieces of 7 m. How much cable is left? => 27 metres
+twin A roll of wire is 50 m long. Peter cuts off 7 pieces of 4 m. How much wire is left? => 22 metres

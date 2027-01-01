@@ -111,11 +111,14 @@ say <it> <go> at {c:clock} => new f; f = c
 say <it> <go> at {c:clock} and ~ride|drive|walk|travel|run|last|take|fly|cycle|work|play (for) {x:time} => new f; f = c; t = x
 say <it> ~ride|drive|walk|travel|run|last|take|fly|cycle|work|play (for) {x:time} => known f; new t; t = x
 say <it> <go> at {c:clock} and <come> at {d:clock} => new f; f = c; g = d
+say <it> <go> at {c:clock} and ~ride|drive|walk|travel|run|fly|cycle {l:len} at {v:speed} => new f; f = c; t = l / v
+say <it> ~ride|drive|walk|travel|run|fly|cycle {l:len} at {v:speed} => known f; new t; t = l / v
 ask when|what_time does|do|did|will|is|are <it> (arrive|end|finish|there|back|land|over|stop) => known t; f + t as clock
 ask how_long is|was|does|did <it> (take|last) => known g; gap(f, g)
 read A cyclist starts at 9:40 and rides for 2 hours 35 minutes. When does he arrive? => 12:15
 twin A cyclist starts at 9:40 and rides for 2 hours 5 minutes. When does he arrive? => 11:45
 read A plane takes off at 22:45 and lands at 1:20. How long is the flight? => 2 hours 35 minutes
+read A cyclist starts at 8:30 and rides 45 km at 18 km/h. When does he arrive? => 11:00
 refuse A cyclist starts at 9:40. When does he arrive? => how long he rides
 
 scene mixed
