@@ -30,12 +30,43 @@ pub fn sum(f0: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Expr> {
     let ts = e.args_of("Plus").map_or(vec![e.clone()], |v| v.to_vec());
     let mut out = vec![];
     for t in &ts {
+        if let Some((a, b)) = coeffs(t, k).filter(|c| c.len() > 2).and_then(|c| Some((powers_to(&c, hi)?, powers_to(&c, &expand(&sub(lo, &i(1))))?))) {
+            out.push(sub(&a, &b));
+            continue;
+        }
         // F with F(k+1) - F(k) = t(k), then telescope
         out.push(sub(&subst(&antidifference(t, k)?, k, &add(hi, &i(1))), &subst(&antidifference(t, k)?, k, lo)));
     }
     let r = plus(out);
     let (a, b) = (factor(&expand(&r)), simplify(&r));
     Some(if a.leaves() <= b.leaves() { a } else { b })
+}
+/// The sum of a polynomial over 1, ..., m, as a polynomial in m, by the formula of Faulhaber: that of k^n is
+/// 1/(n + 1) times the sum of binomial(n + 1, j) B(j) m^(n + 1 - j), where B(1) is 1/2. It holds for m < 1 as well, where a
+/// sum runs backwards.
+fn powers_to(c: &[Expr], m: &Expr) -> Option<Expr> {
+    if m.is_int(0) {
+        return Some(i(0));
+    }
+    let b = quod_num::rball::bernoulli(c.len() / 2 + 1)?;
+    let bern = |j: usize| match j {
+        0 => Some(Rat::one()),
+        1 => Some(Rat::frac(1, 2)),
+        _ if j % 2 == 1 => None,
+        _ => b.get(j / 2 - 1).map(|(p, q)| Rat::new(p.clone(), q.clone())),
+    };
+    let mut out = vec![vec![]; c.len() + 1];
+    for (n, a) in c.iter().enumerate().filter(|(_, a)| !a.is_int(0)) {
+        let mut binomial = Int::ONE;
+        for j in 0..=n {
+            if let Some(b) = bern(j) {
+                out[n + 1 - j].push(mul(a, &Expr::rat(b * Rat::from(binomial.clone()) / Rat::from(n as i64 + 1))));
+            }
+            binomial = &(&binomial * &Int::from((n + 1 - j) as i64)) / &Int::from(j as i64 + 1);
+        }
+    }
+    let c: Vec<Expr> = out.into_iter().map(plus).collect();
+    Some(expand(&from_coeffs(&c, m)))
 }
 fn antidifference(t: &Expr, k: &Expr) -> Option<Expr> {
     if let Some(cs) = coeffs(t, k) {

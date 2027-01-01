@@ -394,5 +394,5 @@ pub fn enclose(p: &Program, a: Iv, b: Iv, tol: f64, max_panels: usize) -> R<Encl
     }
     let mut cuts: Vec<f64> = heap.iter().map(|p| p.0).chain([hi]).collect();
     cuts.sort_by(f64::total_cmp);
-    Ok(Enclosure { value: total, panels: n, cuts, status: Status::enclosed(format!("The exact integral provably lies inside these limits (width {:.0e}).", total.width())) })
+    Ok(Enclosure { value: total, panels: n, cuts, status: Status::enclosed(format!("The exact integral provably lies inside these limits (width {:.0e}).", total.width().abs())) })
 }

@@ -104,7 +104,8 @@ pub fn roots(cx: &mut Cx, a: &[Expr]) -> F {
     let r = run(cx, 2_000_000, || ask::find_root(plain.args(), &names, &start))?;
     let b = basis(cx, &r.status);
     sure(cx, "FindRoot", &r.status, r.bounds.as_deref().map_or(0, ask::sure_digits), "Worked out with machine numbers. The digits could not be confirmed; at a repeated root about half of them are right");
-    Ok(Found::Weak(Expr::list(xs.iter().zip(r.x).map(|(x, v)| rule(x, Expr::real(v))).collect()), b))
+    let at = match r.bounds.as_deref().filter(|_| b == Basis::Certified) { Some(l) => r.x.iter().zip(l).map(|(v, l)| inside(*v, l)).collect(), None => r.x };
+    Ok(Found::Weak(Expr::list(xs.iter().zip(at).map(|(x, v)| rule(x, Expr::real(v))).collect()), b))
 }
 /// The integral, if its bounds can be proved.
 pub fn quadrature(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result<Option<Found>, Stop> {
@@ -125,7 +126,20 @@ pub fn quadrature(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Resu
         return Ok(None);
     }
     let b = basis(cx, &r.status);
-    Ok(Some(Found::Weak(Expr::real(r.value), b)))
+    // No digit is shown that the bounds leave open
+    Ok(Some(Found::Weak(Expr::real(if b == Basis::Certified { certain(r.value, r.error) } else { r.value }), b)))
+}
+/// `v` with the digits that are right, if it is off by no more than `e`: every number that it may be is rounded to these.
+pub fn certain(v: f64, e: f64) -> f64 {
+    if v == 0.0 || e <= 0.0 || !v.is_finite() { return v; }
+    (0..16).rev().find_map(|k| {
+        let (a, b) = (format!("{:.k$e}", v - e), format!("{:.k$e}", v + e));
+        if a == b { a.parse().ok() } else { None }
+    }).unwrap_or(v)
+}
+/// The same where the value is known to lie in `b`.
+fn inside(v: f64, b: &quod_numeric::Iv) -> f64 {
+    certain(v, (b.hi() - v).max(v - b.lo()))
 }
 /// Several variables may be the value of something, such as `Table[x[i], {i, 5}]`.
 fn written(cx: &mut Cx, a: &Expr) -> Result<Expr, Stop> {
@@ -170,7 +184,11 @@ fn lowest(cx: &mut Cx, a: &[Expr], up: bool, point: bool) -> F {
     let b = basis(cx, &s);
     let name = match (up, point) { (false, false) => "FindMinimum", (true, false) => "FindMaximum", (false, true) => "FindArgMin", _ => "FindArgMax" };
     sure(cx, name, &s, r.proof.as_ref().map_or(0, |c| ask::sure_digits(&c.at.x).min(ask::sure_digits(&[c.value]))), NEARLY);
-    Ok(Found::Weak(show(r.min.value, r.min.x), b))
+    let (v, x) = match r.proof.as_ref().filter(|_| b == Basis::Certified) {
+        Some(c) => (inside(r.min.value, &c.value), r.min.x.iter().zip(&c.at.x).map(|(v, l)| inside(*v, l)).collect()),
+        None => (r.min.value, r.min.x),
+    };
+    Ok(Found::Weak(show(v, x), b))
 }
 /// The range of every variable, if the conditions say nothing else.
 fn bounds(cons: &[Expr], xs: &[Expr]) -> Option<Vec<(f64, f64)>> {
@@ -219,6 +237,7 @@ fn overall(cx: &mut Cx, a: &[Expr], up: bool) -> F {
             cx.note("This is at the edge of the range, which the conditions leave out: values as near to it as one likes occur, and it itself may not.");
         }
         let v = real(&g.subst_all(&names, &r.x)).unwrap_or(r.value.hi());
+        let v = if matches!(r.status.grade, Grade::Exact | Grade::Enclosed) { inside(v, &r.value) } else { v };
         if matches!(r.status.grade, Grade::Exact | Grade::Enclosed) {
             let n = ask::sure_digits(&[r.value]);
             cx.because(Sym::new(if up { "NMaximize" } else { "NMinimize" }), quod_kernel::Grade::Certified, format!("Rigorous bounds guarantee {n} digits of the value; the place where it is reached is less certain"));

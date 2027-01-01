@@ -65,8 +65,29 @@ impl Numeric for Special {
         }).clone()
     }
 }
+/// The limits for an argument that grows without bound along the real line.
+fn far(name: &str, a: &[Expr]) -> Option<Expr> {
+    let (x, first) = a.split_last()?;
+    let up = crate::improper::is_up(x)?;
+    let (pi, whole) = (Expr::symbol(sym::PI), |k: i64| Some(Expr::from(k)));
+    let half = |k: i64| Some(Expr::frac(k, 2));
+    match (name, first, up) {
+        ("Erf", [], _) => whole(if up { 1 } else { -1 }),
+        ("Erfc", [], _) => whole(if up { 0 } else { 2 }),
+        ("FresnelS" | "FresnelC", [], _) => half(if up { 1 } else { -1 }),
+        ("SinIntegral", [], _) => Some(Expr::fn2(sym::TIMES, Expr::frac(if up { 1 } else { -1 }, 2), pi)),
+        ("ExpIntegralEi", [], true) | ("LogGamma", [], true) | ("LogIntegral", [], true) => Some(Expr::symbol(sym::INFINITY)),
+        ("ExpIntegralEi", [], false) | ("CosIntegral", [], true) | ("AiryAi", [], _) | ("AiryAiPrime", [], true) | ("AiryBi", [], false) => whole(0),
+        ("BesselJ" | "BesselY" | "BesselK", [n], true) | ("ExpIntegralE", [n], true) | ("GammaRegularized", [n], true) | ("Gamma", [n], true) if n.as_rat().is_some() => whole(0),
+        ("Zeta", [], true) | ("DirichletEta" | "DirichletBeta", [], true) => whole(1),
+        _ => None,
+    }
+}
 /// Well-known values at rational arguments; poles; zeros of symmetry. Everything else stays as it is.
 fn rule(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Out, Stop> {
+    if let Some(v) = far(name, a) {
+        return Ok(Out::Done(v));
+    }
     let Some(q) = a.iter().map(|x| x.as_rat().filter(|_| !matches!(x.node(), Node::Dec(..)))).collect::<Option<Vec<Rat>>>() else {
         // The engine has rules for a few of them, such as Erf[-x] = -Erf[x].
         return if taught(name) { function(cx, name, a) } else { Ok(Out::Same) };
@@ -105,6 +126,7 @@ special! {
     PolyGamma 1 2 ["None", "PolyGamma[#1+1,#2]&"] "#2 > 0 || !Element[#2, Integers] || !Element[#1, Integers] &" "PolyGamma[z] is the digamma function; PolyGamma[n, z] its n-th derivative" "PolyGamma[0,1]" => "-EulerGamma";
     HarmonicNumber 1 1 ["PolyGamma[1,#+1]&"] "# > -1 || !Element[#, Integers] &" "HarmonicNumber[n] is 1 + 1/2 + ... + 1/n, extended to all numbers" "HarmonicNumber[4]" => "25/12";
     Beta 2 2 ["Beta[#1,#2] (PolyGamma[0,#1]-PolyGamma[0,#1+#2])&", "Beta[#1,#2] (PolyGamma[0,#2]-PolyGamma[0,#1+#2])&"] "" "Beta[a, b] is Gamma[a] Gamma[b]/Gamma[a + b]" "Beta[2,3]" => "1/12";
+    Binomial 2 2 ["Binomial[#1,#2] (PolyGamma[0,#1+1]-PolyGamma[0,#1-#2+1])&", "Binomial[#1,#2] (PolyGamma[0,#1-#2+1]-PolyGamma[0,#2+1])&"] "" "Binomial[n, k] for numbers that are not whole is Gamma[n + 1]/(Gamma[k + 1] Gamma[n - k + 1])" "Binomial[5,2]" => "10";
     BetaRegularized 3 3 ["(1-#1)^(#3-1) #1^(#2-1)/Beta[#2,#3]&", "None", "None"] "" "BetaRegularized[z, a, b] is the incomplete beta function divided by the complete one" "D[BetaRegularized[x,2,1],x]" => "2 x";
     Erf 1 2 ["2 Exp[-#^2]/Sqrt[Pi]&"] "" "Erf[z] is the error function" "Erf[0]" => "0";
     Erfc 1 1 ["-2 Exp[-#^2]/Sqrt[Pi]&"] "" "Erfc[z] is 1 - Erf[z], accurate where it is tiny" "Erfc[0]" => "1";

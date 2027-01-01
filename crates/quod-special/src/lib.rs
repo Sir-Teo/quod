@@ -194,6 +194,7 @@ pub const FUNCTIONS: &[Info] = infos![
     "PolyGamma" ["Digamma"] [1, 2] M_EM "PolyGamma[z] is the digamma function; PolyGamma[n, z] its n-th derivative";
     "HarmonicNumber" [] [1] M_EM "1 + 1/2 + ... + 1/n, extended to all numbers";
     "Beta" [] [2, 3] M_GAMMA "Beta[a, b]; Beta[z, a, b] is the incomplete function";
+    "Binomial" [] [2] M_GAMMA "Gamma[n + 1]/(Gamma[k + 1] Gamma[n - k + 1])";
     "BetaRegularized" [] [3] M_WALK "Beta[z, a, b] / Beta[a, b]";
     "Erf" [] [1] M_SERIES "error function";
     "Erfc" [] [1] M_SERIES "1 - Erf[z], accurate when tiny";
@@ -386,6 +387,9 @@ fn check_call(f: &Info, args: &[Arg], digits: usize) -> Result<Option<Rat>, Why>
         ("Gamma" | "LogGamma" | "PolyGamma", 1) if nonpos(&q[0]) => {
             return pole("This function is infinite at zero and at the negative integers.");
         }
+        ("Binomial", 2) if q[0].as_ref().is_some_and(|r| nonpos(&Some(r + &one))) => {
+            return pole("At the negative whole numbers this has no single value.");
+        }
         ("Factorial" | "HarmonicNumber", 1) if q[0].as_ref().is_some_and(|r| nonpos(&Some(r + &one))) => {
             return pole("This function is infinite at the negative integers.");
         }
@@ -570,6 +574,7 @@ fn call(name: &str, a: &[C]) -> C {
         ("HarmonicNumber", [z]) => &gamma::digamma(&z.add_i(1)) + &C::real(euler_gamma()),
         ("Beta", [a, b]) => gamma::beta(a, b),
         ("Beta", [z, a, b]) => if z.as_i64() == Some(1) { gamma::beta(a, &positive(b.clone())) } else { beta_inc(z, a, b) },
+        ("Binomial", [n, k]) => &gamma::gamma(&n.add_i(1)) * &(&gamma::rgamma(&k.add_i(1)) * &gamma::rgamma(&(n - k).add_i(1))),
         ("BetaRegularized", [z, a, b]) => if z.as_i64() == Some(1) { one } else { &beta_inc(z, a, b) / &gamma::beta(a, b) },
         ("Erf", [z]) => expint::erf(z),
         ("Erfc", [z]) => expint::erfc(z),

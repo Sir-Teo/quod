@@ -68,6 +68,13 @@ fn zeta(k: i64) -> Option<Expr> {
         _ => None,
     }
 }
+/// For a whole number or one more than a half: 1 or 1/2, and the sum of 1/t^k over what lies between, one step apart.
+fn stepped(k: i64, a: &Rat) -> Option<(Rat, Rat)> {
+    let first = if a.is_int() { Rat::one() } else { Rat::frac(1, 2) };
+    let steps = (a - &first).to_i64().filter(|n| (1..=50).contains(n) && (2..=12).contains(&k))?;
+    let sum = (0..steps).fold(Rat::zero(), |s, j| s + (&first + &Rat::from(j)).pow(-k));
+    Some((first, sum))
+}
 /// Gamma at integers and half-integers.
 fn gamma(z: &Rat) -> Option<Expr> {
     if let Some(k) = z.to_i64() {
@@ -157,6 +164,11 @@ fn exact_here(name: &str, a: &[Rat]) -> Option<Expr> {
             if m == 0 {
                 return digamma(z);
             }
+            // Each step back adds (-1)^m m!/z^(m+1)
+            if let Some((z0, past)) = stepped(m + 1, z) {
+                let c = Rat::from(Int::factorial(m as u64)) * Rat::from(if m % 2 == 0 { 1 } else { -1 });
+                return Some(sum(vec![exact("PolyGamma", &[Rat::from(m), z0])?, q(past * c)]));
+            }
             // (-1)^(m+1) m! zeta(m+1) (2^(m+1) - 1 at 1/2)
             if m > 100 || *z != one && *z != half {
                 return None;
@@ -209,6 +221,9 @@ fn exact_here(name: &str, a: &[Rat]) -> Option<Expr> {
                     _ => None,
                 };
             }
+            if let Some((a0, past)) = stepped(k, a) {
+                return Some(sum(vec![exact("Zeta", &[s.clone(), a0])?, q(-past)]));
+            }
             if !(-200..=0).contains(&k) || !light(1 - k, &[a]) {
                 return None;
             }
@@ -239,6 +254,7 @@ fn exact_here(name: &str, a: &[Rat]) -> Option<Expr> {
                 let r = z.args()[0].as_rat()?;
                 Some(prod(vec![q(r * (one - Rat::from(2).pow(1 - k))), z.args()[1].clone()]))
             }
+            k if (2..=200).contains(&k) => Some(prod(vec![q(one - Rat::from(2).pow(1 - k)), zeta(k)?])),
             k if k < 0 && k % 2 == 0 => Some(n(0)),
             k if (-200..0).contains(&k) => Some(q(zeta(k)?.as_rat()? * (one - Rat::from(2).pow(1 - k)))),
             _ => None,

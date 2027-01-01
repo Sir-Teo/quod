@@ -78,7 +78,9 @@ fn unerf_ball(x: &RealBall, c: bool) -> RealBall {
     let at = |z: &RealBall| quod_special::enclose(name, &[ComplexBall::real(z.clone())]).map(|v| v.re);
     let find = |x: &Rat| -> Option<(Rat, Rat)> {
         let want = RealBall::rat(x);
-        let start = if c { unerfc(x.to_f64()) } else { unerf(x.to_f64()) };
+        // Near 1 and -1 a machine number has lost what matters: how far it is from there.
+        let rest = if x.is_neg() { x + &Rat::from(1) } else { &Rat::from(1) - x }.to_f64();
+        let start = match () { _ if c => unerfc(x.to_f64()), _ if rest > 0.5 => unerf(x.to_f64()), _ if x.is_neg() => -unerfc(rest), _ => unerfc(rest) };
         let mut z = RealBall::f64(Some(start).filter(|z| z.is_finite())?);
         let half = &quod_num::constant::pi().sqrt().mul_2k(-1);
         let mut digits = 40;
@@ -88,8 +90,8 @@ fn unerf_ball(x: &RealBall, c: bool) -> RealBall {
             digits *= 2;
         }
         let z = z.mid_rat()?;
-        // Erfc near 0 is 1 - Erf, which has lost as many digits as it is small.
-        let lost = if c { (-x.to_f64().log2()).max(0.0) as i64 } else { 0 };
+        // Near its ends the function is so flat that as many digits are lost as the value is near to them.
+        let lost = (-(if c { x.to_f64() } else { rest }).log2()).max(0.0) as i64;
         let wide = &(if z.is_zero() { Rat::from(1) } else if z.is_neg() { -&z } else { z.clone() }) * &Rat::from(2).pow(24 + lost - quod_num::work::prec() as i64);
         let (lo, hi) = (&z - &wide, &z + &wide);
         let sign = |z: &Rat| (&at(&RealBall::rat(z))? - &want).sign();

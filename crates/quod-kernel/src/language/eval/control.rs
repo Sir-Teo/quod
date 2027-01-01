@@ -515,6 +515,16 @@ impl Kernel {
         };
         let first = iterator(first);
         let var = if first.len() > 1 { self.name(&first[0]) } else { None };
+        if matches!(what, What::Table | What::Sum) && self.swiftly(&body, var, &it, n)? {
+            let l = Loop { what, var: None, saved: None, it, body, base: s.base, top: s.base, add: s.add, inner: s.inner, _room };
+            return self.finish_loop(Box::new(l));
+        }
+        if what == What::Do {
+            if let Some(once) = self.added(&body, var, &it, n)? {
+                self.under(s.add)?;
+                return Ok(Act::Eval(Expr::call("CompoundExpression", vec![once, Expr::null()])));
+            }
+        }
         let saved = var.and_then(|s| self.defs.take(s));
         self.bound.extend(var);
         self.next_round(Box::new(Loop { what, var, saved, it, body, base: s.base, top: s.base, add: s.add, inner: s.inner, _room }))

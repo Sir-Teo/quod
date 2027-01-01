@@ -508,7 +508,8 @@ impl Registry {
     }
     /// What `quod_code::compile` asks for: the numeric function for a head and a number of arguments.
     pub fn numeric(&self, head: &Expr, n: usize) -> Option<quod_code::Func> {
-        self.get(head.as_sym()?).filter(|f| f.takes(n))?.numeric.map(quod_code::Func::Known)
+        // The kernel's Gamma has one argument, the one behind it also two and three.
+        self.entry(head.as_sym()?)?.all().find(|f| f.takes(n) && f.numeric.is_some())?.numeric.map(quod_code::Func::Known)
     }
     pub fn all(&self) -> impl Iterator<Item = &Function> {
         let late = self.late.iter().flat_map(|l| l.shelf.names()).filter_map(|n| self.get(Sym::new(n)));

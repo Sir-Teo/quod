@@ -211,6 +211,8 @@ impl Ball {
             let wp = x.p + 48 + if k0 > 0 { 3 * k0 as usize / 2 } else { 0 };
             let x = x.reprec(wp);
             let ln2 = Ball::ln2(wp);
+            // Out of time, nothing is known of the constant.
+            if ln2.mid.is_zero() { return None; }
             let k = x.mid.div_floor(&ln2.mid).0.to_i64()?;
             let r = x.sub(&ln2.mul_small(k));
             let s = 8;
@@ -298,6 +300,9 @@ impl Ball {
         let wp = self.p + 48 + self.mid.bits().saturating_sub(self.p);
         let x = Ball { mid: self.mid.clone(), rad: Int::ZERO, p: self.p }.reprec(wp);
         let h = Ball::pi(wp).div_small(2);
+        if h.mid.is_zero() {
+            return Ball { mid: Int::ZERO, rad: one, p: self.p };
+        }
         let k = (x.mid.shl(1) + &h.mid).div_floor(&h.mid.shl(1)).0;
         let r = x.sub(&Ball { mid: &h.mid * &k, rad: &h.rad * &k.abs(), p: wp });
         let q = (k.div_floor(&Int::from(4)).1.to_i64().unwrap() + quarter) % 4;

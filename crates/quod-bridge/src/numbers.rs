@@ -30,6 +30,69 @@ pub fn precision(cx: &mut Cx, a: &[Expr]) -> R<(Vec<Expr>, Option<u32>)> {
     }
     Ok((left, n.filter(|n| *n > 15)))
 }
+/// The solutions or eigenvalues that a search gave as machine numbers, with as many digits as are asked for: as roots of a
+/// polynomial with the same place, or else by a search of more digits that begins there.
+pub fn more_digits(cx: &mut Cx, a: &[Expr]) -> F {
+    let call = &a[0];
+    let plain = |cx: &mut Cx, c: &Expr| Ok(Found::Again(cx.value(c)?));
+    let Some(digits) = cx.value(&a[1])?.as_i64().filter(|d| (16..=300).contains(d)) else { return plain(cx, call) };
+    let machine = |e: &Expr| e.any(&mut |t| t.as_real().is_some());
+    // What is shown in the end comes from the numbers worked out here, so the first ones are only looked at.
+    let Some(v) = cx.quietly(call, 2_000_000_000)?.filter(|v| machine(v) && !machine(call)) else { return plain(cx, call) };
+    let x = Expr::sym("\u{1}x");
+    let (f, values) = match (call.head_name(), call.args(), v.args_if(sym::LIST)) {
+        (Some("Eigenvalues"), [m], _) => {
+            // Each number is compared with the eigenvalue that is known already.
+            let (Some(p), Some(l)) = (cx.glance(&put("CharacteristicPolynomial[mm, xx]", &[("mm", m), ("xx", &x)]), 300_000_000)?, crate::decimals::elements(&v)) else { return plain(cx, call) };
+            (p, l)
+        }
+        (Some("Solve" | "NSolve" | "Roots"), [q, y, ..], Some(l)) => {
+            let y = y.args_if(sym::LIST).filter(|y| y.len() == 1).map_or(y.clone(), |y| y[0].clone());
+            let one = |s: &Expr| match s.args() { [r] => r.args_if(sym::RULE).filter(|r| r[0] == y).map(|r| r[1].clone()), _ => None };
+            let q = cx.value(q)?;
+            let (Some(l), Some([p, q])) = (l.iter().map(one).collect::<Option<Vec<_>>>(), q.args_if(sym::EQUAL)) else { return plain(cx, call) };
+            (at(&minus(p, q), &y, &x), l)
+        }
+        _ => return plain(cx, call),
+    };
+    let point = |cx: &mut Cx, e: &Expr| -> R<Option<quod_num::C64>> {
+        let p = cx.compile(std::slice::from_ref(e), &[]).ok().and_then(|p| p.run::<quod_num::C64>(&[])).map(|v| v[0]);
+        Ok(p.filter(|z| z.re.is_finite() && z.im.is_finite()))
+    };
+    // A polynomial knows its roots by their numbers, and those have as many digits as one likes.
+    let mut roots = vec![];
+    if let Some(p) = cx.glance(&put("Expand[Numerator[Together[ff]]]", &[("ff", &f)]), 300_000_000)? {
+        let l = found(cx, "If[PolynomialQ[pp, xx], CoefficientList[pp, xx], {}]", &[("pp", &p), ("xx", &x)])?.and_then(|l| crate::decimals::elements(&l)).unwrap_or_default();
+        if l.len() > 1 && l.len() < 200 && l.iter().all(|c| c.as_rat().is_some()) {
+            let p = p.subst_raw(&x, &Expr::call("Slot", vec![Expr::from(1)]));
+            for k in 1..l.len() {
+                let r = cx.value(&put("Root[pp &, kk]", &[("pp", &p), ("kk", &Expr::from(k as i64))]))?;
+                let n = cx.value(&Expr::fn1(sym::N, r.clone()))?;
+                let Some(z) = point(cx, &n)? else { continue };
+                roots.push((r, z));
+            }
+        }
+    }
+    let size = |z: quod_num::C64| z.re.hypot(z.im);
+    let mut out = vec![];
+    for w in &values {
+        if !machine(w) {
+            out.push(w.clone());
+            continue;
+        }
+        let Some(z) = point(cx, w)? else { return plain(cx, call) };
+        let near = roots.iter().filter(|r| size(r.1 - z) <= 1e-6 * (1e-6 + size(z))).collect::<Vec<_>>();
+        let better = match near[..] {
+            [r] => cx.value(&Expr::fn2(sym::N, r.0.clone(), digits.into()))?,
+            [] => match crate::sharp::zero(cx, &f, &x, z, digits as u32)?.filter(|b| b.any(&mut |t| matches!(t.node(), quod_expr::Node::Dec(..)))) { Some(b) => b, None => return plain(cx, call) },
+            _ => match near.iter().min_by(|r, s| size(r.1 - z).total_cmp(&size(s.1 - z))) { Some(r) => cx.value(&Expr::fn2(sym::N, r.0.clone(), digits.into()))?, None => return plain(cx, call) },
+        };
+        match point(cx, &better)? { Some(b) if size(b - z) <= 1e-6 * (1e-6 + size(z)) => out.push(better), _ => return plain(cx, call) }
+    }
+    let names: Vec<Expr> = if call.head_name() == Some("Eigenvalues") { out } else { out.into_iter().zip(v.args()).map(|(w, s)| Expr::list(vec![rule(&s.args()[0].args()[0], &w)])).collect() };
+    cx.because(Sym::new("N"), quod_kernel::Grade::Checked, format!("Each value was worked out again to {digits} digits, beginning at the one that the search had found"));
+    Ok(Found::Weak(Expr::list(names), Basis::Machine))
+}
 /// An integral with many digits: by its formula if it has one, otherwise by the double exponential rule.
 pub fn sharp(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, digits: u32) -> F {
     let n = Expr::from(digits as i64);

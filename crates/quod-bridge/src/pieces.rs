@@ -198,6 +198,64 @@ pub fn integral(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, given: &[
     let (low, high) = (cx.value(&with(f, &t, low))?, cx.value(&with(f, &t, high))?);
     Ok(Some(plus(vec![part(low, lo, &m), part(high, &m, hi)])))
 }
+/// The integral of a formula with the size of a polynomial in it, such as `Abs[x^2 - 2]`, between two numbers: cut where the
+/// polynomial is 0, if all of these places are known exactly.
+pub fn corners(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result<Option<Expr>, Stop> {
+    let mut sizes: Vec<Expr> = vec![];
+    f.visit(&mut |t| {
+        if t.head_sym() == Some(sym::ABS) && t.contains(x) && !sizes.contains(t) {
+            sizes.push(t.clone());
+        }
+        true
+    });
+    if sizes.is_empty() || sizes.len() > 3 || f.variables().iter().any(|v| v != x) || ![lo, hi].iter().all(|e| e.variables().is_empty() && !e.any(&mut |t| t.is(sym::INFINITY))) {
+        return Ok(None);
+    }
+    let less = |cx: &mut Cx, a: &Expr, b: &Expr| cx.decide(&Expr::fn2(sym::LESS, a.clone(), b.clone()));
+    if less(cx, lo, hi) != Some(true) {
+        return Ok(None);
+    }
+    let mut cuts = vec![];
+    for a in &sizes {
+        let u = &a.args()[0];
+        if coefficients(cx, u, x)?.is_none_or(|c| c.len() < 3 || c.iter().any(|c| c.as_rat().is_none())) {
+            return Ok(None);
+        }
+        let Some(all) = cx.quietly(&Expr::call("Solve", vec![Expr::fn2(sym::EQUAL, u.clone(), n(0)), x.clone(), Expr::symbol(sym::REALS)]), 50_000_000)?.and_then(|l| elements(&l)) else { return Ok(None) };
+        for s in all {
+            let Some(r) = s.args().first().and_then(|r| r.args_if(sym::RULE)).map(|r| r[1].clone()).filter(|r| r.variables().is_empty() && r.flags() & quod_expr::flag::INEXACT == 0) else { return Ok(None) };
+            match (less(cx, lo, &r), less(cx, &r, hi)) {
+                (Some(true), Some(true)) => if !cuts.contains(&r) { cuts.push(r) },
+                (None, _) | (_, None) => return Ok(None),
+                _ => {}
+            }
+        }
+    }
+    let mut at = vec![];
+    for c in cuts {
+        let Some(v) = crate::tool::value_of(cx, &c)? else { return Ok(None) };
+        at.push((v, c));
+    }
+    at.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let ends: Vec<Expr> = std::iter::once(lo.clone()).chain(at.into_iter().map(|c| c.1)).chain([hi.clone()]).collect();
+    let mut out = vec![];
+    for w in ends.windows(2) {
+        let (Some(a), Some(b)) = (crate::tool::value_of(cx, &w[0])?, crate::tool::value_of(cx, &w[1])?) else { return Ok(None) };
+        let Some(mid) = quod_num::Rat::from_f64((a + b) / 2.0).map(Expr::rat) else { return Ok(None) };
+        let mut g = f.clone();
+        for a in &sizes {
+            let u = &a.args()[0];
+            // Between two neighbours of all zeros it has one sign.
+            g = match cx.decide(&Expr::fn2(sym::GREATER, u.subst_raw(x, &mid), n(0))) {
+                Some(true) => g.subst_raw(a, u),
+                Some(false) => g.subst_raw(a, &times(vec![n(-1), u.clone()])),
+                None => return Ok(None),
+            };
+        }
+        out.push(call("Integrate", &[&g, &Expr::list(vec![x.clone(), w[0].clone(), w[1].clone()])]));
+    }
+    Ok(Some(plus(out)))
+}
 /// The same for a sum from `lo` to `hi`. The formulas of both parts are made for whole numbers at the ends, which these are.
 pub fn sum(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, given: &[Expr]) -> Result<Option<Expr>, Stop> {
     let (endless, down) = (hi.is(sym::INFINITY), lo.any(&mut |t| t.is(sym::INFINITY)));

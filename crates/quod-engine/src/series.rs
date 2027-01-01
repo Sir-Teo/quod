@@ -92,7 +92,7 @@ impl Ser {
         Ser { t, order: if cut { min_o(ord, Some(n.clone())) } else { ord } }.trunc(n)
     }
     /// Sum of c_k u^k for a series u with only positive exponents.
-    fn compose(u: &Ser, n: &Rat, mut c: impl FnMut(i64) -> Option<Expr>) -> Option<Ser> {
+    fn compose(u: &Ser, n: &Rat, most: i64, mut c: impl FnMut(i64) -> Option<Expr>) -> Option<Ser> {
         let mut out = Ser::constant(c(0)?);
         let mut p = Ser::constant(i(1));
         let low = match u.low() {
@@ -104,9 +104,11 @@ impl Ser {
         }
         let mut k = 1i64;
         while &low * &Rat::from(k) < *n {
-            if k > 60 {
+            // The derivatives of some functions grow with each step; those with simple ones need not stop early.
+            if k > most || quod_num::work::stopped() {
                 return None;
             }
+            quod_num::work::spend(50 * p.t.len() as u64 * u.t.len() as u64);
             p = p.mul(u, n);
             out = out.add(&p.scale(&c(k)?));
             k += 1;
@@ -115,6 +117,31 @@ impl Ser {
         Some(out.trunc(n))
     }
 }
+/// (1 + u)^r, or E^u without an `r`, for a series with rational coefficients and whole exponents: each coefficient follows from
+/// those before it by the differential equation of the power, w' (1 + u) = r u' w.
+fn recurred(u: &Ser, n: &Rat, r: Option<&Rat>) -> Option<Ser> {
+    let order = min_o(u.order.clone(), Some(n.clone()))?;
+    let end = (-(Rat::zero() - &order).floor()).to_i64().filter(|m| (1..=MOST).contains(m))?;
+    if u.t.is_empty() {
+        return None;
+    }
+    let u: Vec<(i64, Rat)> = u.t.iter().map(|(k, c)| Some((k.to_i64().filter(|k| *k > 0)?, c.as_rat()?))).collect::<Option<_>>()?;
+    let mut w = vec![Rat::one()];
+    for m in 1..end {
+        let mut sum = Rat::zero();
+        for (k, c) in u.iter().take_while(|t| t.0 <= m) {
+            let by = match r {
+                Some(r) => r * &Rat::from(*k) - Rat::from(m - k),
+                None => Rat::from(*k),
+            };
+            sum = sum + &(&by * c) * &w[(m - k) as usize];
+        }
+        w.push(sum / Rat::from(m));
+    }
+    Some(Ser { t: w.into_iter().enumerate().filter(|(_, c)| !c.is_zero()).map(|(k, c)| (Rat::from(k as i64), Expr::rat(c))).collect(), order: Some(order) })
+}
+/// The highest order of a series.
+pub(crate) const MOST: i64 = 400;
 fn split_lead(v: &Ser) -> Option<(Rat, Expr, Ser)> {
     let (k, c) = v.t.iter().next()?;
     let u = v.shift(&-k).scale(&powi(c, -1));
@@ -159,12 +186,12 @@ pub fn series(e: &Expr, t: &Expr, n: &Rat, depth: u32) -> Option<Ser> {
                 let mut u = v.clone();
                 let c0 = u.t.remove(&Rat::zero()).unwrap_or(i(0));
                 let mut fact = i(1);
-                let r = Ser::compose(&u, n, |k| {
+                let r = if let Some(r) = recurred(&u, n, None) { r } else { Ser::compose(&u, n, MOST, |k| {
                     if k > 0 {
                         fact = div(&fact, &i(k));
                     }
                     Some(fact.clone())
-                })?;
+                })? };
                 return Some(r.scale(&exp(&c0)));
             }
             if let (Some(r), false) = (x.as_rat(), x.contains(t)) {
@@ -183,12 +210,13 @@ pub fn series(e: &Expr, t: &Expr, n: &Rat, depth: u32) -> Option<Ser> {
                 let v = if v.order.is_some() && need > m { series(b, t, &need, depth + 1)? } else { v };
                 let (k, c, u) = split_lead(&v)?;
                 let mut bin = i(1);
-                let un = Ser::compose(&u, &(n - &(&k * &r)).max(Rat::one()), |j| {
+                let far = (n - &(&k * &r)).max(Rat::one());
+                let un = if let Some(r) = recurred(&u, &far, Some(&r)) { r } else { Ser::compose(&u, &far, MOST, |j| {
                     if j > 0 {
                         bin = times(vec![bin.clone(), Expr::rat(&r - &Rat::from(j - 1)), q(1, j)]);
                     }
                     Some(bin.clone())
-                })?;
+                })? };
                 return Some(un.scale(&power(&c, x)).shift(&(&k * &r)));
             }
             sub_ser(&Expr::call("Power", vec![s("E"), mul(x, &log(b))]))
@@ -199,7 +227,7 @@ pub fn series(e: &Expr, t: &Expr, n: &Rat, depth: u32) -> Option<Ser> {
                 v = series(&a[0], t, &(n + &Rat::from(6)), depth + 1)?;
             }
             let (k, c, u) = split_lead(&v)?;
-            let un = Ser::compose(&u, n, |j| Some(if j == 0 { i(0) } else { q(if j % 2 == 1 { 1 } else { -1 }, j) }))?;
+            let un = Ser::compose(&u, n, MOST, |j| Some(if j == 0 { i(0) } else { q(if j % 2 == 1 { 1 } else { -1 }, j) }))?;
             let mut lead = log(&c);
             if !k.is_zero() {
                 lead = add(&lead, &mul(&Expr::rat(k), &log(t)));
@@ -245,7 +273,7 @@ fn taylor_compose(h: &str, v: Ser, n: &Rat) -> Option<Ser> {
     crate::diff::outer(h, &z)?;
     let mut g = Expr::call(h, vec![z.clone()]);
     let mut fact = i(1);
-    Ser::compose(&u, n, |k| {
+    Ser::compose(&u, n, if matches!(h, "Sin" | "Cos" | "Sinh" | "Cosh") { MOST } else { 60 }, |k| {
         if k > 0 {
             g = d(&g, &z);
             fact = mul(&fact, &i(k));
@@ -417,7 +445,7 @@ fn sign_inf(e: &Expr, x: &Expr, dp: u32) -> Option<i32> {
         return a.iter().try_fold(1, |s, t| Some(s * sign_inf(t, x, dp)?));
     }
     if let Some([b, _]) = e.args_of("Power") {
-        if b.is_sym("E") || sign_inf(b, x, dp + 1)? == 1 {
+        if (b.is_sym("E") || sign_inf(b, x, dp + 1)? == 1) && !e.contains(&s("I")) {
             return Some(1);
         }
     }
@@ -516,6 +544,11 @@ fn lead_by(e: &Expr, x: &Expr, dp: u32, apart: &mut bool) -> Option<(Expr, Rat)>
     None
 }
 fn lim_inf(e: &Expr, x: &Expr, dp: u32) -> Option<Expr> {
+    // Infinity here is the one of the real line. I x has a limit in another direction, and E^(I x) none.
+    let v = lim_real(e, x, dp)?;
+    if is_infinite(&v) && e.contains(&s("I")) { None } else { Some(v) }
+}
+fn lim_real(e: &Expr, x: &Expr, dp: u32) -> Option<Expr> {
     if !e.contains(x) {
         return Some(e.clone());
     }
@@ -810,6 +843,8 @@ pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
     }));
     if undecided {
         // Growth rates settle it below
+    } else if is_infinite(&v) && e.contains(&s("I")) {
+        return None;
     } else if clean || v.is_sym("Infinity") || is_neg_infinity(&v) {
         return if open || !approached(&e, x, &v) { None } else { Some(simplify(&v)) };
     }

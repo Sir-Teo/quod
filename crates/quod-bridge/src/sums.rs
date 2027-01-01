@@ -234,7 +234,7 @@ fn periodic(cx: &mut Cx, a: &[Expr]) -> F {
     let many = a[2].as_i64();
     let k = if many.is_some() { Expr::sym("\u{1}k") } else { a[2].clone() };
     names(cx, &[r.args()[0].clone(), k.clone()])?;
-    let Some(o) = ask(cx, "FourierSeries", &[a[0].clone(), r, k.clone()])? else { return Ok(Found::Nothing) };
+    let Some(o) = ask(cx, "FourierSeries", &[a[0].clone(), r.clone(), k.clone()])? else { return Ok(Found::Nothing) };
     match many {
         None => {
             cx.note(sentence(&o.reason));
@@ -253,10 +253,46 @@ fn periodic(cx: &mut Cx, a: &[Expr]) -> F {
             for c in o.conditions.iter().filter(|c| !c.contains(&k)) {
                 cx.covers(c.clone())?;
             }
-            Ok(Found::Weak(cx.value(&v)?, Basis::Unchecked))
+            let v = cx.value(&v)?;
+            waves_up_to(cx, &a[0], r.args(), m, v)
         }
         Some(_) => cx.refuse(Kind::Input, "The number of terms of a Fourier series is from 0 to 1000 here"),
     }
+}
+/// A finite Fourier series without the waves of a higher order than `m`, which a formula may have beside its sum, as that of
+/// `Sin[3 x]` has. Each coefficient is compared with the integral it stands for.
+fn waves_up_to(cx: &mut Cx, f: &Expr, range: &[Expr], m: i64, v: Expr) -> F {
+    let [x, lo, hi] = range else { return Ok(Found::Nothing) };
+    let all = cx.value(&Expr::fn1(sym::EXPAND, v.clone()))?;
+    // Sin[w x] goes round once in the period for w = 2 Pi/(hi - lo).
+    let unit = Expr::fn2(sym::TIMES, Expr::fn2(sym::PLUS, hi.clone(), Expr::fn2(sym::TIMES, Expr::from(-1), lo.clone())), Expr::fn2(sym::POWER, Expr::fn2(sym::TIMES, Expr::from(2), Expr::symbol(sym::PI)), Expr::from(-1)));
+    let (mut kept, mut high) = (vec![], false);
+    for t in all.args_if(sym::PLUS).map_or(vec![all.clone()], |v| v.to_vec()) {
+        let mut top = 0;
+        for w in t.args_if(sym::TIMES).unwrap_or(std::slice::from_ref(&t)).iter().filter(|w| w.contains(x)) {
+            let (Some(sym::SIN | sym::COS), [u]) = (w.head_sym(), w.args()) else { return Ok(Found::Weak(v, Basis::Unchecked)) };
+            let k = cx.value(&Expr::call("Simplify", vec![Expr::of(sym::TIMES, vec![Expr::fn2(sym::D, u.clone(), x.clone()), unit.clone()])]))?;
+            let Some(k) = k.as_rat().filter(|k| k.is_int()).and_then(|k| k.abs().to_i64()) else { return Ok(Found::Weak(v, Basis::Unchecked)) };
+            top += k;
+        }
+        if top > m { high = true } else { kept.push(t) }
+    }
+    let v = if high { cx.value(&Expr::of(sym::PLUS, kept))? } else { v };
+    // The waves are at right angles to each other, so the integral of f times one of them is that of the series times it.
+    let mut same = f.variables().iter().all(|y| y == x);
+    for k in 0..=m.min(5) {
+        for h in if k == 0 { &["Cos"][..] } else { &["Cos", "Sin"] } {
+            if !same { break; }
+            let w = Expr::call(h, vec![Expr::of(sym::TIMES, vec![Expr::from(k), x.clone(), Expr::fn2(sym::POWER, unit.clone(), Expr::from(-1))])]);
+            let mut part = |g: &Expr| cx.glance(&Expr::call("NIntegrate", vec![Expr::fn2(sym::TIMES, g.clone(), w.clone()), Expr::list(range.to_vec())]), 100_000_000).map(|v| v.as_ref().and_then(numeric::real));
+            let (Some(a), Some(b)) = (part(f)?, part(&v)?) else { same = false; break };
+            if (a - b).abs() > 1e-7 * (1.0 + a.abs()) {
+                cx.note("A test with numbers disagreed with the formula for the coefficients, so it is not shown.");
+                return Ok(Found::Nothing);
+            }
+        }
+    }
+    Ok(Found::Weak(v, if same { Basis::Sampled } else { Basis::Unchecked }))
 }
 /// An infinite sum, added up as far as it takes at two places where its conditions hold.
 fn endless(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr, v: &Expr, needs: &[Expr]) -> Result<Basis, Stop> {

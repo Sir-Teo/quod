@@ -280,7 +280,7 @@ fn unknown(k: &Kernel, e: &Expr) -> bool {
 }
 /// The question again, or for a search for another form, what it was given.
 fn restated(h: &str, e: &Expr, v: &Expr) -> bool {
-    let e = if matches!(h, "Simplify" | "FullSimplify" | "Expand" | "Factor" | "Together" | "Cancel" | "Apart" | "TrigExpand" | "TrigReduce" | "TrigFactor") { &e.args()[0] } else { e };
+    let e = if matches!(h, "N" | "Simplify" | "FullSimplify" | "Expand" | "Factor" | "Together" | "Cancel" | "Apart" | "TrigExpand" | "TrigReduce" | "TrigFactor") { &e.args()[0] } else { e };
     // The order of terms and the way quotients are written are no news.
     let letters = |e: &Expr| {
         let mut b = e.to_string().into_bytes();

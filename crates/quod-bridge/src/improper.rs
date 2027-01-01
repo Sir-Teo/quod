@@ -66,6 +66,10 @@ fn leading(cx: &mut Cx, p: &Expr, x: &Expr) -> Result<Option<(i64, Expr)>, Stop>
     let n = l.len();
     Ok(if n < 2 { None } else { l.at(n - 1).map(|c| (n as i64 - 1, c)) })
 }
+/// The real and the imaginary part are taken as if every letter was a real number, and the answer says so.
+fn real_letters(cx: &mut Cx, f: &Expr, x: &Expr) -> Result<(), Stop> {
+    f.variables().into_iter().filter(|y| y != x).try_for_each(|y| cx.need(Expr::fn2(sym::ELEMENT, y, Expr::symbol(sym::REALS))))
+}
 /// How a factor behaves far out.
 enum Far {
     /// It has this limit.
@@ -83,6 +87,19 @@ fn far(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<O
     }
     if let Some((n, _)) = leading(cx, e, x)? {
         return Ok(Some(Far::Power(Rat::from(n))));
+    }
+    // The size of E^(a + b I) is E^a for real a and b.
+    let i = Expr::sym("I");
+    if let Some([b, k]) = e.args_if(sym::POWER).filter(|p| p[0].is(sym::E) && p[1].contains(&i)) {
+        let Some(re) = cx.quietly(&Expr::call("ComplexExpand", vec![Expr::call("Re", vec![k.clone()])]), 20_000_000)? else { return Ok(None) };
+        real_letters(cx, k, x)?;
+        if ["Re", "Im", "Abs", "Arg"].iter().any(|h| re.any(&mut |t| t.head_name() == Some(h))) || re.contains(&i) || leading(cx, k, x)?.is_none() {
+            return Ok(None);
+        }
+        return if re.contains(x) { far(cx, &power(b, re), x, up, needs) } else { Ok(Some(Far::Bounded)) };
+    }
+    if e.contains(&i) {
+        return Ok(None);
     }
     // The coefficient with which the argument goes to infinity.
     let toward = |cx: &mut Cx, p: &Expr| -> Result<Option<Expr>, Stop> { Ok(leading(cx, p, x)?.map(|(n, c)| if up || n % 2 == 0 { c } else { neg(&c) })) };
@@ -114,6 +131,40 @@ fn far(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<O
                 _ => Expr::from(if less { 2 } else { 0 }),
             }))
         }
+        _ => None,
+    })
+}
+/// The limit of a formula with I in it, for a real `x`: by its real and its imaginary part. Letters stand for real numbers.
+pub fn complex_limit(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr, how: &[Expr]) -> Result<Option<Expr>, Stop> {
+    // Cosines and sines of a growing argument have no limit together with what does not fall. A limit is found before this.
+    let side = match is_up(to) {
+        Some(true) => vec![Expr::fn2(sym::GREATER, x.clone(), Expr::from(0))],
+        Some(false) => vec![Expr::fn2(sym::LESS, x.clone(), Expr::from(0))],
+        None => vec![],
+    };
+    let Some(whole) = cx.quietly(&Expr::call("Assuming", vec![Expr::of(sym::AND, [side, vec![Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS))]].concat()), Expr::call("ComplexExpand", vec![Expr::call("ReIm", vec![f.clone()])])]), 200_000_000)? else { return Ok(None) };
+    real_letters(cx, f, x)?;
+    let Some([re, im]) = whole.args_if(sym::LIST) else { return Ok(None) };
+    let i = Expr::sym("I");
+    let mut at = vec![];
+    for p in [re, im] {
+        if p.contains(&i) || ["Re", "Im", "Arg", "ComplexExpand", "ReIm"].iter().any(|h| p.any(&mut |t| t.head_name() == Some(h))) {
+            return Ok(None);
+        }
+        let ask = Expr::call("Limit", [vec![p.clone(), Expr::fn2(sym::RULE, x.clone(), to.clone())], how.to_vec()].concat());
+        let v = cx.value(&ask)?;
+        if v.any(&mut |t| t.head_name() == Some("Limit")) {
+            return Ok(None);
+        }
+        at.push(v);
+    }
+    let ends = |v: &Expr| v.contains(&Expr::symbol(sym::INFINITY)) || v.is_sym("ComplexInfinity");
+    let none = Expr::sym("Indeterminate");
+    Ok(match (&at[0], &at[1]) {
+        (a, b) if *a == none && *b == none || *a == none && !ends(b) || *b == none && !ends(a) => Some(none),
+        (a, b) if *a == none || *b == none => None,
+        (a, b) if !ends(b) => Some(if ends(a) { a.clone() } else { cx.value(&Expr::of(sym::PLUS, vec![a.clone(), times(vec![i, b.clone()])]))? }),
+        (a, b) if !ends(a) => Some(cx.value(&times(vec![i, b.clone()]))?),
         _ => None,
     })
 }

@@ -69,7 +69,7 @@ fn slope(cx: &Cx, h: Sym, a: &[Expr], k: usize) -> Option<Expr> {
 }
 /// Has the engine no formula for the derivative of `h`? It has them for elementary functions and for Erf.
 fn no_old_slope(h: Sym) -> bool {
-    !quod_engine::names::known(h.name()) || h.name() == "Gamma"
+    !quod_engine::names::known(h.name()) || matches!(h.name(), "Gamma" | "Factorial" | "Binomial")
 }
 fn derive(cx: &mut Cx, a: &[Expr]) -> F {
     let body = match a.get(1).map(|s| range(s).map_or(s, |r| r.0)).filter(|x| x.as_sym().is_some()) {
@@ -325,6 +325,9 @@ fn integral(cx: &mut Cx, a: &[Expr]) -> F {
     }
     if let Some((lo, hi)) = ends {
         if let Some(v) = pieces::integral(cx, &now[0], &x, lo, hi, &given)? {
+            return Ok(Found::Again(v));
+        }
+        if let Some(v) = pieces::corners(cx, &now[0], &x, lo, hi)? {
             return Ok(Found::Again(v));
         }
     }
@@ -609,6 +612,12 @@ fn limit(cx: &mut Cx, a: &[Expr]) -> F {
             if let Some(v) = crate::improper::limit(cx, &a[0], x, up, &mut needs)? {
                 needs.into_iter().try_for_each(|c| cx.covers(c))?;
                 return Ok(Found::Weak(v, Basis::Certified));
+            }
+        }
+        if a[0].contains(&Expr::sym("I")) {
+            if let Some(v) = crate::improper::complex_limit(cx, &a[0], x, to, &a[2..])? {
+                cx.because(Sym::new("Limit"), Grade::Checked, "Found from the limits of the real and of the imaginary part");
+                return Ok(Found::Weak(v, Basis::Sampled));
             }
         }
         if a.len() == 2 {
@@ -1302,6 +1311,21 @@ fn started(a: &[Expr]) -> Vec<Expr> {
     let Some([first, ..]) = a.get(1).and_then(|s| s.args_if(sym::LIST)) else { return vec![] };
     if first.is_list() { a[1].args().iter().filter_map(|s| s.args().first().cloned()).collect() } else { vec![first.clone()] }
 }
+fn rising(cx: &mut Cx, a: &[Expr]) -> Result<Out, Stop> {
+    let (x, n) = (&a[0], &a[1]);
+    let plus = |k: Expr| Expr::fn2(sym::PLUS, x.clone(), k);
+    if let Some(k) = n.as_i64().filter(|k| (0..=2000).contains(k) && (*k <= 50 || x.as_rat().is_some())) {
+        cx.spend(20 * k as u64)?;
+        return Ok(Out::Eval(Expr::of(sym::TIMES, (0..k).map(|j| plus(Expr::from(j))).collect())));
+    }
+    // Where Gamma[a] is infinite the quotient says nothing.
+    let pole = x.as_rat().is_some_and(|x| x.is_int() && x.num().signum() <= 0);
+    if pole || x.as_rat().is_none() && x.as_real().is_none() || n.as_rat().is_none() && n.as_real().is_none() {
+        return Ok(Out::Same);
+    }
+    let gamma = |e: Expr| Expr::call("Gamma", vec![e]);
+    Ok(Out::Eval(Expr::fn2(sym::TIMES, gamma(plus(n.clone())), Expr::fn2(sym::POWER, gamma(x.clone()), Expr::from(-1)))))
+}
 const fn f(name: &'static str, usage: &'static str) -> Function {
     Function::new(name, usage)
 }
@@ -1315,6 +1339,10 @@ pub const FUNCTIONS: &[Function] = &[
     f("Sum", "Sum[f, {k, a, b}] adds f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL | CASES).covers().binds(bound).search(|cx, a| Ok(match add_up(cx, "Sum", a)? { Found::Weak(v, b) => Found::Weak(crate::forms::reflected(cx, v)?, b), r => r }), claims::sum).examples(&[("Sum[k,{k,1,n}]", "n (n+1)/2")]),
     f("Product", "Product[f, {k, a, b}] multiplies f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL | CASES).covers().binds(bound).search(|cx, a| add_up(cx, "Product", a), claims::never).examples(&[("Product[k,{k,1,5}]", "120")]),
     f("Solve", "Solve[equation, x] looks for exact solutions").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Solve", a), claims::solutions).examples(&[("Solve[x^2==4,x]", "{{x->-2},{x->2}}")]),
+    f("Pochhammer", "Pochhammer[a, n] is a (a + 1) ... (a + n - 1), or Gamma[a + n]/Gamma[a] for an n that is not whole").args(2, 2).run(Basis::Taught, rising)
+        .examples(&[("Pochhammer[3,4]", "360"), ("Pochhammer[x,2]", "x (1+x)"), ("Pochhammer[1/2,1/2]", "1/Sqrt[Pi]")]),
+    f("MoreDigits", "MoreDigits[Solve[equation, x], n] is what Solve, NSolve, Roots or Eigenvalues finds, and decimals in it get n digits. N[Solve[...], n] asks for it").args(2, 2).attrs(HOLD_FIRST | CASES).binds(|a| vec![a[0].clone()]).search(crate::numbers::more_digits, claims::never)
+        .examples(&[("ToString[MoreDigits[Solve[x^3-x-1==0,x,Reals],20]]", "\"{{x -> 1.3247179572447460260}}\"")]),
     f("Roots", "the solutions of an equation").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Roots", a), claims::solutions).examples(&[("Roots[x^2==4,x]", "{{x->-2},{x->2}}")]),
     f("NSolve", "NSolve[equation, x] looks for solutions as decimals").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "NSolve", a), claims::solutions),
     f("Reduce", "Reduce[inequality, x] describes all solutions").args(1, 3).attrs(HOLD_FIRST).binds(reduced).search(|cx, a| solve(cx, "Reduce", a), claims::never).examples(&[("Reduce[x^2<4,x]", "-2<x<2")]),
