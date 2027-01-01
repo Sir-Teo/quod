@@ -837,6 +837,18 @@ impl Kernel {
             if e.head().as_assoc().is_some() {
                 return self.key(base);
             }
+            // The rules that `CharacterCounts` and others give are asked for a key as an association is
+            if let (Some(v), [k]) = (e.head().args_if(sym::LIST), &self.vals[base..]) {
+                let rule = |r: &Expr| r.args_if(sym::RULE).filter(|r| r.len() == 2).map(|r| (r[0].clone(), r[1].clone()));
+                if !v.is_empty() && v.len() < 100_000 && k.head_sym() != Some(sym::KEY) && v.iter().all(|r| r.args_if(sym::RULE).is_some_and(|r| r.len() == 2)) {
+                    self.cx.spend(v.len() as u64)?;
+                    if let Some((_, x)) = v.iter().filter_map(rule).find(|r| r.0 == *k) {
+                        self.sources_of(&e.head().clone());
+                        let p = self.drop_args(base);
+                        return self.finish(Ok(Out::Done(x)), p, false);
+                    }
+                }
+            }
             if let Some(r) = self.operator(e.head(), base) {
                 return Ok(r);
             }
@@ -880,6 +892,10 @@ impl Kernel {
     }
     /// `Listable`: `h` of every element of lists, or of every value of associations with the same keys.
     fn thread(&mut self, h: &Expr, base: usize) -> R<Act> {
+        if let Some(s) = h.as_sym().filter(|s| !self.defs.get(*s).is_some_and(SymDef::has_rules)) {
+            // A list in a place that the function does not have must not become the shape of the answer: `Sin[2, {}]`.
+            self.counted(s, base)?;
+        }
         let a = &self.vals[base..];
         if let Some(first) = a.iter().find_map(|x| x.as_assoc()) {
             let n = first.len();

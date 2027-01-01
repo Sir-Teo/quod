@@ -138,14 +138,20 @@ pub fn search(h: &str, a: &[Expr], said: &mut Vec<String>) -> Found {
             };
             Ok(r.map(|r| Expr::list(r.solutions.into_iter().map(|s| Expr::list(vec![Expr::call("Rule", vec![applied.clone(), s])])).collect())))
         }
-        ("GroebnerBasis", [l, vs]) => {
+        ("GroebnerBasis", [l, vs, gone @ ..]) => {
             let (Some(l), Some(vs)) = (l.args_of("List"), vs.args_of("List")) else { return Ok(None) };
+            // What is to go comes first in the order, and then the polynomials without it are a basis of their own
+            let gone = match gone { [] => vec![], [g] => g.args_of("List").map_or(vec![g.clone()], |g| g.to_vec()), _ => return Ok(None) };
+            if gone.iter().any(|g| !l.iter().chain(vs).any(|e| e.contains(g))) {
+                return err("The third argument of GroebnerBasis names letters of the polynomials that are to go");
+            }
+            let vs = &[gone.clone(), vs.iter().filter(|v| !gone.contains(v)).cloned().collect()].concat()[..];
             let mut c = sp::Conv::default();
             for v in vs {
                 c.kernel(v);
             }
             let ps: Option<Vec<_>> = l.iter().map(|e| c.frac(&solve::residual(e)).map(|t| t.0)).collect();
-            Ok(ps.and_then(|p| quod_poly::groebner(&p, 5000)).map(|g| Expr::list(g.iter().rev().map(|p| c.expr(p)).collect())))
+            Ok(ps.and_then(|p| quod_poly::groebner(&p, 5000)).map(|g| Expr::list(g.iter().rev().map(|p| c.expr(p)).filter(|p| !gone.iter().any(|v| p.contains(v))).collect())))
         }
         ("Eigenvalues" | "Eigenvectors" | "Eigensystem" | "CharacteristicPolynomial", [m, rest @ ..]) => {
             // Numbers that are equal have to look equal, or a pivot is 0 unseen.

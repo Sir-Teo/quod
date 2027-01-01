@@ -291,6 +291,10 @@ impl Function {
     pub fn arity(&self) -> (usize, usize) {
         self.arity
     }
+    /// What `attr` says about it, one bit each.
+    pub fn attributes(&self) -> u32 {
+        self.attrs
+    }
 }
 /// An entry of the tables in this crate.
 pub(crate) const fn f(name: &'static str, usage: &'static str) -> Function {

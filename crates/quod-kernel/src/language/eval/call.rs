@@ -20,7 +20,57 @@ pub const OVER: &[&str] = &[
     "Factor", "Solve", "Roots", "Expand", "PolynomialGCD", "PolynomialLCM", "PolynomialExtendedGCD", "PolynomialQuotient", "PolynomialRemainder", "PolynomialQuotientRemainder", "IrreduciblePolynomialQ",
     "Det", "Inverse", "LinearSolve", "RowReduce", "NullSpace", "MatrixRank", "MatrixPower", "Dot",
 ];
+/// What somebody hears who gave a function too many arguments, or too few.
+fn miscounted(h: Sym, lo: usize, hi: usize, n: usize) -> String {
+    let want = if lo == hi { format!("{lo}") } else if hi == usize::MAX { format!("at least {lo}") } else { format!("{lo} to {hi}") };
+    format!("{h} takes {want} argument{} but was given {n}", if want == "1" || want == "at least 1" { "" } else { "s" })
+}
+/// `Method -> ...` for a function that finds its way itself.
+fn way(h: Sym, v: &Expr) -> bool {
+    v.args_if(sym::RULE).is_some_and(|r| r.first().is_some_and(|r| r.is_sym("Method"))) && OWN_WAY.contains(&h.name())
+}
+/// Functions besides those of `data/` that take an array of machine numbers for the list of its rows.
+const WHOLE: &[&str] = &["Max", "Min", "Cases", "Count", "Position", "FirstCase", "FirstPosition", "DeleteCases", "MemberQ", "FreeQ", "Dot"];
 impl Kernel {
+    /// Arrays from an area, such as the points of a picture, become lists for a function that looks at elements.
+    fn unpacked(&mut self, h: Sym, base: usize) -> R<()> {
+        for k in base..self.vals.len() {
+            let v = match self.vals[k].head_name() {
+                Some("NumericArray") => self.vals[k].clone(),
+                // A table is the list of its rows
+                Some("Dataset") if h.name() != "Normal" && self.vals[k].len() == 1 => {
+                    self.vals[k] = self.vals[k].args()[0].clone();
+                    continue;
+                }
+                _ => continue,
+            };
+            let (Some(p), Some(shape)) = (v.args().first().and_then(|d| d.as_packed()), v.args().get(2).and_then(view::shape)) else { continue };
+            let odd = match p.data() {
+                Data::F64(v) => v.iter().any(|x| !x.is_finite()),
+                Data::F32(v) => v.iter().any(|x| !x.is_finite()),
+                Data::C64(v) => v.iter().flatten().any(|x| !x.is_finite()),
+                _ => false,
+            };
+            if odd {
+                return self.cx.refuse(Kind::Undefined, format!("The array holds infinite numbers or places without a number, and {h} needs numbers"));
+            }
+            self.cx.spend(p.data().len() as u64)?;
+            self.vals[k] = Expr::packed(shape, p.data().clone());
+        }
+        Ok(())
+    }
+    /// Has the function of the table that many arguments? Asked before it runs over a list, which would hide a wrong number.
+    pub(super) fn counted(&mut self, h: Sym, base: usize) -> R<()> {
+        let Some(f) = self.reg.get(h) else { return Ok(()) };
+        let ((lo, hi), n) = (f.arity, self.vals[base..].iter().filter(|v| !way(h, v)).count());
+        let one = n == 1 && lo > 1 && f.attrs & (attr::OPERATOR | attr::OPERATOR_LAST) != 0;
+        // `Factor[{p, q}, Modulus -> 5]`, and definitions that are kept with a value among the arguments
+        let over = OVER.contains(&h.name()) && self.vals.last().is_some_and(|v| v.head_sym() == Some(sym::RULE));
+        if lo <= n && n <= hi || one || over || f.is_inert() || self.reg.behind(h, n).is_some() || self.ups(base).is_some() {
+            return Ok(());
+        }
+        self.cx.refuse(Kind::Input, miscounted(h, lo, hi, n))
+    }
     pub(super) fn builtin(&mut self, e: Expr, h: Sym, base: usize) -> R<Act> {
         if self.vals.len() > base + 1 && self.vals.last().is_some_and(|v| v.head_sym() == Some(sym::RULE)) && OVER.contains(&h.name()) {
             // The bridge has its own way to factor with roots
@@ -34,8 +84,7 @@ impl Kernel {
             }
         }
         if self.vals.len() > base + 1 && self.vals.last().is_some_and(|v| v.head_sym() == Some(sym::RULE)) && OWN_WAY.contains(&h.name()) {
-            let way = |v: &Expr| v.args_if(sym::RULE).is_some_and(|r| r[0].is_sym("Method"));
-            while let Some(k) = (base + 1..self.vals.len()).find(|k| way(&self.vals[*k])) {
+            while let Some(k) = (base + 1..self.vals.len()).find(|k| way(h, &self.vals[*k])) {
                 self.vprov.remove(k);
                 if !self.vals.remove(k).args()[1].is_sym("Automatic") {
                     self.cx.note(format!("{h} chooses the way itself here, so Method was not used"));
@@ -55,8 +104,7 @@ impl Kernel {
         }
         let takes = lo <= n && n <= hi;
         if !takes && behind.is_none() {
-            let want = if lo == hi { format!("{lo}") } else if hi == usize::MAX { format!("at least {lo}") } else { format!("{lo} to {hi}") };
-            return self.cx.refuse(Kind::Input, format!("{h} takes {want} argument{} but was given {n}", if want == "1" || want == "at least 1" { "" } else { "s" }));
+            return self.cx.refuse(Kind::Input, miscounted(h, lo, hi, n));
         }
         if self.vprov[base..].iter().any(|p| !p.is_none()) {
             // How often a function given as an argument runs may depend on the other arguments.
@@ -64,6 +112,9 @@ impl Kernel {
             for v in self.vals[base..].to_vec() {
                 self.mark(&v, &p.clone().beside(&v));
             }
+        }
+        if (parts || WHOLE.contains(&h.name())) && !matches!(imp, Imp::Inert) {
+            self.unpacked(h, base)?;
         }
         let mut proof = None;
         let mut out = match takes {

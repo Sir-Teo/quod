@@ -234,6 +234,20 @@ const OWN: &[Function] = &[
     }).examples(&[("Operate[p,f[x,y]]", "p[f][x,y]")]),
     f("Curry", "Curry[f][x][y] is f[x, y], and Curry[f, n] takes n arguments one after the other").args(1, 3).on_head(|cx, h, a| curried(cx, h, a, &[1, 2])).examples(&[("Curry[f][x][y]", "f[x,y]")]),
     f("OperatorApplied", "OperatorApplied[f][x][y] is f[y, x], and OperatorApplied[f, n] takes n arguments in their order").args(1, 3).on_head(|cx, h, a| curried(cx, h, a, &[2, 1])).examples(&[("OperatorApplied[f][x][y]", "f[y,x]")]),
+    f("CurryApplied", "CurryApplied[f, n][x][y]... is f[x, y, ...] with n arguments, given one after the other; CurryApplied[f, {2, 1}] takes them the other way round").args(1, 3).on_head(|cx, h, a| match (h.args(), a) {
+        ([n], [f]) if n.as_i64().is_some() || n.is_list() => Ok(Out::Eval(Expr::call("CurryApplied", vec![f.clone(), n.clone()]))),
+        ([_], _) => cx.refuse(Kind::Input, "CurryApplied needs the number of arguments, such as CurryApplied[f, 2]"),
+        _ => curried(cx, h, a, &[]),
+    }).examples(&[("CurryApplied[f,2][x][y]", "f[x,y]"), ("CurryApplied[f,{2,1}][x][y]", "f[y,x]")]),
+    f("ReverseApplied", "ReverseApplied[f][x, y, ...] is f[..., y, x]; ReverseApplied[f, n] turns only the first n round").args(1, 2).on_head(|cx, h, a| {
+        let n = match h.args().get(1).map(|n| n.as_i64().and_then(|n| usize::try_from(n).ok())) {
+            None => a.len(),
+            Some(Some(n)) if n <= a.len() => n,
+            _ => return cx.refuse(Kind::Input, format!("{h} needs a number of arguments that is not above the {} that are there", a.len())),
+        };
+        let v = a[..n].iter().rev().chain(&a[n..]).cloned().collect();
+        Ok(Out::Eval(Expr::apply(h.args()[0].clone(), v)))
+    }).examples(&[("ReverseApplied[f][a,b,c]", "f[c,b,a]"), ("ReverseApplied[f,2][a,b,c]", "f[b,a,c]")]),
     f("Distribute", "Distribute[f[a+b, c]] is f[a, c] + f[b, c]; Distribute[e, g] does it for g in place of the sum").args(1, 5).run(Exact, distribute).examples(&[("Distribute[f[a+b,c]]", "f[a,c]+f[b,c]")]),
     f("ReplaceAt", "ReplaceAt[e, rule, n] uses the rule on part n of e").args(3, 3).run(Exact, |_, a| {
         let f = Expr::fn1(sym::FUNCTION, Expr::fn2(sym::REPLACE, Expr::fn1(sym::SLOT, Expr::from(1)), a[1].clone()));

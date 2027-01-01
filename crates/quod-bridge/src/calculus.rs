@@ -279,7 +279,20 @@ fn integral(cx: &mut Cx, a: &[Expr]) -> F {
         if o.is_sym("Assumptions") {
             return Ok(Found::Again(Expr::call("Assuming", vec![p.clone(), Expr::call("Integrate", a[..a.len() - 1].to_vec())])));
         }
+        if o.is_sym("GenerateConditions") || o.is_sym("PrincipalValue") && p.is(sym::FALSE) {
+            return Ok(Found::Again(Expr::call("Integrate", a[..a.len() - 1].to_vec())));
+        }
+        if let (true, true, [x, lo, hi]) = (o.is_sym("PrincipalValue") && p.is(sym::TRUE), a.len() == 3, a[1].args_if(sym::LIST).unwrap_or_default()) {
+            let (lo, hi) = (cx.value(lo)?, cx.value(hi)?);
+            return Ok(match crate::families::principal(cx, &a[0], x, &lo, &hi)? { Some(v) => Found::Weak(v, Basis::Certified), None => Found::Nothing });
+        }
         return cx.refuse(Kind::Unsupported, format!("Integrate does not know the option {}", o.text(60).0));
+    }
+    if let (2, Some((xs, region))) = (a.len(), crate::region::spec(&a[1])) {
+        return crate::region::integral(cx, &a[0], &xs, &region);
+    }
+    if let (true, Some((f, xs, region))) = (a.len() > 2, crate::region::masked(cx, a)?) {
+        return crate::region::integral(cx, &f, &xs, &region);
     }
     let mut now = own_names(cx, a)?;
     if a.len() > 2 {
@@ -381,6 +394,22 @@ fn definite(cx: &mut Cx, a: &[Expr], f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -
     if let Some(v) = endless::over_line(cx, f, x, lo, hi)? {
         return Ok(v);
     }
+    // A quotient of polynomials between two numbers is a matter of its antiderivative. Otherwise the families may use a
+    // part of the time, and what comes after them has the rest
+    let bounded = ![lo, hi].iter().any(|e| e.any(&mut |t| t.is(sym::INFINITY)));
+    let rational = !f.any(&mut |t| t.contains(x) && t != x && !t.is_atom() && !matches!(t.head_sym(), Some(sym::PLUS | sym::TIMES)) && !t.args_if(sym::POWER).is_some_and(|p| p[1].as_i64().is_some()));
+    let take = |cx: &mut Cx, part: u64, how: fn(&mut Cx, &Expr, &Expr, &Expr, &Expr) -> Result<Option<crate::families::Closed>, Stop>| -> Result<Option<Found>, Stop> {
+        let ran = work::within(work::Limits { units: Some(work::left() / 3 * part), ..Default::default() }, || how(cx, f, x, lo, hi));
+        cx.spend(0)?;
+        let Some(v) = (if ran.why.is_some() { None } else { ran.value? }) else { return Ok(None) };
+        if v.needs.iter().any(|c| cx.decide(c) == Some(false)) { return Ok(None); }
+        v.needs.into_iter().try_for_each(|c| cx.covers(c))?;
+        cx.note(v.how);
+        Ok(Some(Found::Weak(v.value, Basis::Certified)))
+    };
+    if !(bounded && rational) {
+        if let Some(v) = take(cx, 1, crate::families::closed)? { return Ok(v); }
+    }
     // A power of x beside one of E: where the search ends in a decimal value, the Gamma function has a formula
     let (e, rest): (Vec<&Expr>, Vec<&Expr>) = f.args_if(sym::TIMES).unwrap_or_default().iter().partition(|t| t.args_if(sym::POWER).is_some_and(|p| p[0].is(sym::E)));
     if !e.is_empty() && rest.iter().any(|t| t.contains(x)) {
@@ -388,6 +417,7 @@ fn definite(cx: &mut Cx, a: &[Expr], f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -
             return Ok(v);
         }
     }
+    if let Some(v) = take(cx, 2, crate::families::divided)? { return Ok(v); }
     Ok(match search(cx, "Integrate", a)? {
         // What was proved is that an antiderivative was differentiated back and has these values at the ends. That it is
         // continuous between them comes from interval arithmetic, not from the checker.
@@ -448,17 +478,74 @@ fn by_ends(cx: &mut Cx, f: &Expr, x: &Expr, p: &Expr, q: &Expr) -> Result<Option
     cx.because(sym::INTEGRATE, Grade::Certified, format!("The antiderivative {} was proved, and it has no jump between the ends", big.antiderivative.text(200).0));
     Ok(Some(Found::Weak(v, Basis::Certified)))
 }
-fn quadrature(cx: &mut Cx, a: &[Expr]) -> F {
-    if a.len() > 2 {
-        return Ok(Found::Nothing);
+/// The integral with t = x^k, where Sin or Cos of c x^k is what makes it hard.
+fn waves(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result<Option<Found>, Stop> {
+    let mut k: Option<Expr> = None;
+    f.visit(&mut |t| {
+        if let (Some("Sin" | "Cos"), [u]) = (t.head_name(), t.args()) {
+            u.visit(&mut |p| { if let Some([b, e]) = p.args_if(sym::POWER) { if b == x && e.as_rat().is_some() && k.is_none() { k = Some(e.clone()); } } true });
+        }
+        true
+    });
+    let (Some(k), Some(a)) = (k, crate::tool::value_of(cx, lo)?) else { return Ok(None) };
+    let (Some(p), true) = (k.as_rat(), a >= 0.0) else { return Ok(None) };
+    let u = Expr::sym("\u{1}u");
+    let with = &[("ff", f), ("xx", x), ("uu", &u), ("kk", &k)];
+    let Some(g) = crate::tool::found(cx, "Simplify[PowerExpand[(ff /. xx -> uu^(1/kk)) uu^(1/kk - 1)/Abs[kk]]]", with)? else { return Ok(None) };
+    let down = p.to_f64() < 0.0;
+    let mut ends = vec![];
+    for e in [lo, hi] {
+        ends.push(if e.is_int(0) && down { Expr::symbol(sym::INFINITY) } else if e.is(sym::INFINITY) && down { Expr::from(0) } else if e.is(sym::INFINITY) { e.clone() } else { cx.value(&Expr::fn2(sym::POWER, e.clone(), k.clone()))? });
     }
-    let a = own_names(cx, a)?;
+    if down { ends.reverse(); }
+    let r = match crate::decimals::quadrature(cx, &g, &u, &ends[0], &ends[1]) { Ok(Some(r)) => Ok(r), _ => search(cx, "NIntegrate", &[g, Expr::list(vec![u, ends[0].clone(), ends[1].clone()])]) };
+    Ok(match r { Ok(v @ (Found::Weak(..) | Found::Proved(..))) => Some(v), _ => None })
+}
+fn quadrature(cx: &mut Cx, a: &[Expr]) -> F {
+    let (a, digits) = crate::numbers::precision(cx, &crate::numbers::without_hints(a))?;
+    if a.len() < 2 {
+        return cx.refuse(Kind::Input, "NIntegrate needs a range such as {x, 0, 1}");
+    }
+    if let (2, Some((xs, region))) = (a.len(), crate::region::spec(&a[1])) {
+        let Some(ps) = crate::region::pieces(cx, &region, &xs)? else { return Ok(Found::Nothing) };
+        return crate::region::decimals(cx, &a[0], &ps, &xs);
+    }
+    let a = own_names(cx, &a)?;
+    if a.len() > 2 {
+        let mut v = vec![];
+        for r in &a[1..] {
+            let Some((x, [lo, hi])) = range(r) else { return cx.refuse(Kind::Input, "Every variable of NIntegrate needs a range such as {x, 0, 1}") };
+            v.push((x.clone(), lo.clone(), hi.clone()));
+        }
+        let xs: Vec<Expr> = v.iter().map(|v| v.0.clone()).collect();
+        return crate::region::decimals(cx, &a[0], &[crate::region::boxed(v)], &xs);
+    }
     let Some((x, [lo, hi])) = range(&a[1]).map(|(x, r)| (x.clone(), r)) else { return cx.refuse(Kind::Input, "NIntegrate needs a range such as {x, 0, 1}") };
     let (lo, hi) = (cx.value(lo)?, cx.value(hi)?);
     let Some(f) = all_at_once(cx, &a[0], &x, &between(&x, &lo, &hi), Span::Interval)? else { return Ok(Found::Nothing) };
+    if let Some(n) = digits {
+        return crate::numbers::sharp(cx, &f, &x, &lo, &hi, n);
+    }
     let mut worth = |f: &Expr| match crate::decimals::quadrature(cx, f, &x, &lo, &hi)? {
         Some(v) => Ok(v),
-        None => search(cx, "NIntegrate", &[f.clone(), Expr::list(vec![x.clone(), lo.clone(), hi.clone()])]),
+        None => match search(cx, "NIntegrate", &[f.clone(), Expr::list(vec![x.clone(), lo.clone(), hi.clone()])]) {
+            // Functions that only the table knows, such as BesselJ
+            Ok(Found::Nothing) | Err(Stop::Refuse(_)) if f.any(&mut |t| t.contains(&x) && t.head_sym().is_some_and(|h| !matches!(h, sym::PLUS | sym::TIMES | sym::POWER)) && t.len() > 1) => {
+                let xs = [x.clone()];
+                crate::region::decimals(cx, f, &[crate::region::boxed(vec![(x.clone(), lo.clone(), hi.clone())])], &xs)
+            }
+            // A tail such as 1/(x Log[x]^2) is seen on the scale of the logarithm
+            Err(Stop::Refuse(r)) if hi.is(sym::INFINITY) && f.any(&mut |t| t.head_name() == Some("Log")) && crate::tool::value_of(cx, &lo)?.is_some_and(|v| v > 0.0) => {
+                let u = Expr::sym("\u{1}u");
+                let g = crate::tool::found(cx, "Simplify[PowerExpand[(ff /. xx -> E^uu) E^uu]]", &[("ff", f), ("xx", &x), ("uu", &u)])?;
+                let from = cx.value(&Expr::fn1(sym::LOG, lo.clone()))?;
+                let v = match g { Some(g) => search(cx, "NIntegrate", &[g, Expr::list(vec![u, from, hi.clone()])]), None => Ok(Found::Nothing) };
+                match v { Ok(v @ (Found::Weak(..) | Found::Proved(..))) => Ok(v), _ => Err(Stop::Refuse(r)) }
+            }
+            // Sin[1/x] near 0 and Sin[x^2] far out: with the power as the letter the waves are even
+            Err(Stop::Refuse(r)) => match waves(cx, f, &x, &lo, &hi)? { Some(v) => Ok(v), None => Err(Stop::Refuse(r)) },
+            r => r,
+        },
     };
     let r = worth(&f)?;
     // What is above and below the axis may cancel. But a function that only looks like 0 because its values are too small
@@ -479,6 +566,10 @@ fn limit(cx: &mut Cx, a: &[Expr]) -> F {
     for e in &mut now[1..] {
         *e = cx.with_assumed(e, &[])?;
         *e = cx.value(e)?;
+    }
+    if let (Some(v), false) = (now[0].args_if(sym::LIST), now[1..].iter().any(|x| x.is_list())) {
+        let all = v.iter().map(|f| Expr::call("Limit", [vec![f.clone()], now[1..].to_vec()].concat())).collect();
+        return Ok(Found::Again(Expr::list(all)));
     }
     if now.iter().any(|x| x.is_list()) {
         return Ok(if now == a { Found::Nothing } else { Found::Again(Expr::call("Limit", now)) });
@@ -505,7 +596,12 @@ fn limit(cx: &mut Cx, a: &[Expr]) -> F {
             _ => return cx.refuse(Kind::Unsupported, format!("Limit does not know what to do with {}", o.text(60).0)),
         }
     }
-    let found = search(cx, "Limit", a)?;
+    let mut found = search(cx, "Limit", a)?;
+    let mut other = None;
+    if let (Found::Weak(v, _) | Found::Proved(v, _), Some([x, to])) = (&found, a[1].args_if(sym::RULE)) {
+        other = crate::forms::contradicted(cx, &a[0], x, to, a.get(2), v)?;
+        if other.is_some() { found = Found::Nothing; }
+    }
     // What depends on the sign of a letter: the limit of ArcTan[k x] with k > 0
     if let (Found::Nothing, Some([x, to])) = (&found, a[1].args_if(sym::RULE)) {
         let mut needs = vec![];
@@ -515,10 +611,17 @@ fn limit(cx: &mut Cx, a: &[Expr]) -> F {
                 return Ok(Found::Weak(v, Basis::Certified));
             }
         }
+        if a.len() == 2 {
+            match crate::forms::limit(cx, &a[0], x, to)? { Found::Nothing => {} v => return Ok(v) }
+        }
     }
+    if let Some(why) = other { return cx.refuse(Kind::Undefined, why); }
     Ok(found)
 }
 fn expansion(cx: &mut Cx, a: &[Expr]) -> F {
+    if a.len() > 2 {
+        return crate::forms::several(cx, a);
+    }
     let Some([x, _, _]) = a[1].args_if(sym::LIST) else { return cx.refuse(Kind::Input, "Write series as Series[f, {x, a, n}]") };
     unknown(cx, x)?;
     if x.as_sym().is_some() {
@@ -527,12 +630,30 @@ fn expansion(cx: &mut Cx, a: &[Expr]) -> F {
             return Ok(Found::Again(Expr::call("Series", vec![body, a[1].clone()])));
         }
     }
-    search(cx, "Series", a)
+    let r = search(cx, "Series", a)?;
+    if let (Found::Nothing, [_, at, n]) = (&r, a[1].args()) {
+        if let Some(n) = n.as_i64() {
+            let at = cx.value(at)?;
+            if let Some(v) = crate::forms::series(cx, &a[0], x, &at, n)? {
+                return Ok(Found::Weak(v, Basis::Sampled));
+            }
+        }
+    }
+    Ok(r)
 }
 /// More terms than this are not worked out one by one.
 const TERMS: i128 = 10_000_000;
 /// Sums and products over a range that is not a short run of whole numbers, and several ranges.
 fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
+    if let Some([o, v]) = a[a.len() - 1].args_if(sym::RULE).filter(|_| a.len() > 2) {
+        if o.is_sym("Assumptions") {
+            return Ok(Found::Again(Expr::call("Assuming", vec![v.clone(), Expr::call(name, a[..a.len() - 1].to_vec())])));
+        }
+        return match (name, v.as_str(), a[1].args_if(sym::LIST)) {
+            ("Sum", Some("Abel"), Some([k, lo, hi])) if o.is_sym("Regularization") && a.len() == 3 => { let (lo, hi) = (cx.value(lo)?, cx.value(hi)?); crate::forms::abel(cx, &a[0], k, &lo, &hi) }
+            _ => cx.refuse(Kind::Unsupported, format!("{name} does not know the option {}. It knows Regularization -> \"Abel\" for one range", o.text(60).0)),
+        };
+    }
     if a.len() > 2 {
         // The last range is the innermost, and may use the variables of the others.
         let inner = Expr::call(name, vec![a[0].clone(), a[a.len() - 1].clone()]);
@@ -568,6 +689,22 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
             let at = Expr::fn2(sym::PLUS, lo.clone(), k.clone());
             return Ok(Found::Again(Expr::call(name, vec![a[0].subst_raw(&k, &at), Expr::list(vec![k, Expr::from(0), steps])])));
         }
+    }
+    // Fibonacci numbers are powers of the golden ratio. The formula is compared with the first terms
+    let golden = |t: &Expr| matches!(t.head_name(), Some("Fibonacci" | "LucasL")) && t.len() == 1 && t.contains(&k);
+    if name == "Sum" && hi.is(sym::INFINITY) && a[0].any(&mut |t| golden(t)) {
+        if let Some(v) = crate::forms::golden(cx, &a[0], &k, &lo)? { return Ok(Found::Weak(v, Basis::Sampled)); }
+    }
+    // (2 k + 1)!! = (2 k + 1)!/(2^k k!)
+    let twice = |u: &Expr| quod_engine::simplify::simplify(&quod_engine::simplify::expand(&Expr::call("Subtract", vec![u.clone(), Expr::fn2(sym::TIMES, 2.into(), k.clone())]))).as_i64();
+    let single = a[0].rebuild_with(&|_| None, &mut |t| match t.args_of("Factorial2").map(|u| (&u[0], twice(&u[0]))) {
+        Some((_, Some(0))) => crate::tool::put("2^kk kk!", &[("kk", &k)]),
+        Some((_, Some(1))) => crate::tool::put("(2 kk + 1)!/(2^kk kk!)", &[("kk", &k)]),
+        Some((_, Some(-1))) => crate::tool::put("(2 kk)!/(2^kk kk!)", &[("kk", &k)]),
+        _ => t,
+    });
+    if single != a[0] && lo.as_i64().is_some_and(|l| l >= 0) {
+        return Ok(Found::Again(Expr::call(name, vec![single, Expr::list([vec![k], r].concat())])));
     }
     let count = whole.map(|(p, q)| (q as i128 - p as i128 + 1).max(0));
     // Term by term, as the definition says.
@@ -634,6 +771,7 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         let r = Expr::list(vec![k.clone(), lo.clone(), hi]);
         return Ok(match name {
             "Sum" => match search(cx, name, &[f.clone(), r.clone()])? {
+                Found::Nothing if f.any(&mut |t| t.head_name() == Some("Zeta")) => Some(crate::forms::zetas(cx, &f, &k, &lo, &r.args()[2])?),
                 Found::Nothing => crate::sums::sum(cx, &f, &r)?,
                 v => Some(v),
             },
@@ -904,6 +1042,9 @@ fn threaded(q: &Expr) -> Option<Expr> {
         return v.iter().any(|q| threaded(q).is_some()).then(|| Expr::list(v.iter().map(|q| threaded(q).unwrap_or_else(|| q.clone())).collect()));
     }
     let [l, r] = q.args_if(sym::EQUAL)? else { return None };
+    if let (Some(l), Some(r)) = (l.args_if(sym::LIST), r.args_if(sym::LIST)) {
+        return (l.len() == r.len() && !l.is_empty()).then(|| Expr::list(l.iter().zip(r).map(|(l, r)| { let q = Expr::fn2(sym::EQUAL, l.clone(), r.clone()); threaded(&q).unwrap_or(q) }).collect()));
+    }
     let (v, one, turned) = match (l.args_if(sym::LIST), r.args_if(sym::LIST)) { (Some(v), None) => (v, r, false), (None, Some(v)) => (v, l, true), _ => return None };
     let e = |x: &Expr| if turned { Expr::fn2(sym::EQUAL, one.clone(), x.clone()) } else { Expr::fn2(sym::EQUAL, x.clone(), one.clone()) };
     Some(Expr::list(v.iter().map(|x| threaded(&e(x)).unwrap_or_else(|| e(x))).collect()))
@@ -941,6 +1082,10 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
                 cx.note("There are no solutions among the whole numbers");
                 return Ok(Found::Weak(Expr::list(vec![]), b));
             }
+            if let Some(v) = crate::within::rules(&v, &unknowns(a)) {
+                if v.any(&mut |t| t.head_name() == Some("C")) { cx.note("C[1] and its like stand for any whole numbers."); }
+                return Ok(Found::Weak(v, b));
+            }
         }
     }
     let v = if a.len() > 1 { unknowns(a) } else { a[0].variables() };
@@ -964,6 +1109,27 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     if name == "Reduce" && (a[0].is(sym::TRUE) || a[0].is(sym::FALSE)) {
         return Ok(Found::Again(a[0].clone()));
     }
+    let over_integers = a.get(2).is_some_and(|d| d.is_sym("Integers"));
+    if name == "Solve" && !over_integers {
+        if let Some(v) = crate::within::lambert(cx, a)? {
+            // A name that few know, so its value stands beside it
+            let mut near = vec![];
+            for r in v.args().iter().filter_map(|s| s.args().first().and_then(|r| r.args_if(sym::RULE))) {
+                if let Some(d) = crate::tool::value_of(cx, &r[1])? { near.push(format!("{d:.10}")); }
+            }
+            if !near.is_empty() { cx.note(format!("As decimals: {} = {}. ProductLog[z] is the w with w E^w = z", a[1], near.join(" and "))); }
+            return Ok(Found::Weak(v, Basis::Certified));
+        }
+    }
+    if name == "Reduce" && over_integers {
+        let r = if crate::reals::is_statement(a) { crate::reals::reduce(cx, a) } else { Ok(Found::Nothing) };
+        if let Ok(Found::Weak(..) | Found::Proved(..)) = r { return r; }
+        return match crate::within::points(cx, &a[0], &unknowns(a), false)? {
+            Found::Weak(v, b) => Ok(Found::Weak(Expr::of(sym::OR, v.args().iter().map(|s| Expr::of(sym::AND, s.args().iter().map(|r| Expr::of(sym::EQUAL, r.args().to_vec())).collect())).collect()), b)),
+            _ if r.is_err() => r,
+            _ => cx.refuse(Kind::Unsupported, "Over the whole numbers Reduce solves linear and quadratic equations of two unknowns, and tries what lies in a range: give bounds such as 0 < x < 100"),
+        };
+    }
     if name == "Reduce" && crate::reals::is_statement(a) {
         if let r @ (Found::Weak(..) | Found::Proved(..)) = crate::reals::reduce(cx, a)? {
             return Ok(r);
@@ -971,10 +1137,15 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     }
     let (v, said) = match ask(cx, name, a)? {
         Some(r) => r,
-        None if name == "Reduce" => return crate::reals::reduce(cx, a),
+        None if name == "Reduce" => {
+            return match crate::reals::reduce(cx, a)? {
+                Found::Nothing => crate::within::reduce(cx, a),
+                r => Ok(r),
+            };
+        }
         None => match as_typed(cx, a)? {
             Some(v) => (v, vec![]),
-            None => return Ok(Found::Nothing),
+            None => return crate::within::other(cx, name, a),
         },
     };
     if name == "Reduce" {
@@ -1014,14 +1185,36 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         _ => Found::Weak(rounded, Basis::Machine),
     })
 }
+/// y[2] in the place of y[x]: the solution at x, and then its value there.
+pub fn elsewhere(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Option<Found>, Stop> {
+    let [_, y, x] = a else { return Ok(None) };
+    let ([at], true) = (y.args(), y.head().as_sym().is_some() && !y.is_list() && !x.is_list()) else { return Ok(None) };
+    if at == x { return Ok(None); }
+    let at = cx.value(at)?;
+    if at == *x { return Ok(Some(Found::Again(Expr::call(name, vec![a[0].clone(), Expr::apply(y.head().clone(), vec![x.clone()]), x.clone()])))); }
+    let v = cx.value(&Expr::call(name, vec![a[0].clone(), Expr::apply(y.head().clone(), vec![x.clone()]), x.clone()]))?;
+    let Some(all) = v.args_if(sym::LIST) else { return Ok(Some(Found::Nothing)) };
+    let mut out = vec![];
+    for s in all {
+        let Some([r]) = s.args_if(sym::LIST) else { return Ok(Some(Found::Nothing)) };
+        let Some([_, f]) = r.args_if(sym::RULE) else { return Ok(Some(Found::Nothing)) };
+        out.push(Expr::list(vec![Expr::fn2(sym::RULE, y.clone(), f.subst_raw(x, &at))]));
+    }
+    Ok(Some(Found::Again(Expr::list(out))))
+}
 fn differential(cx: &mut Cx, a: &[Expr]) -> F {
-    unknown(cx, &a[2])?;
-    let e = open(cx, &a[0], &a[2..])?;
+    let xs = a[2].args_if(sym::LIST).map_or(vec![a[2].clone()], |v| v.to_vec());
+    xs.iter().try_for_each(|x| unknown(cx, x))?;
+    if let Some(v) = elsewhere(cx, "DSolve", a)? { return Ok(v); }
+    let e = open(cx, &a[0], &xs)?;
     let v = one_form(&cx.value(&e)?);
     if v != a[0] {
         return Ok(Found::Again(Expr::call("DSolve", [vec![v], a[1..].to_vec()].concat())));
     }
-    search(cx, "DSolve", a)
+    match search(cx, "DSolve", a)? {
+        Found::Nothing => crate::differential::more(cx, a),
+        r => Ok(r),
+    }
 }
 /// Constants compared: by an exact proof or by intervals that separate them. Anything with a name in it is the kernel's.
 fn domain_of(cx: &mut Cx, a: &[Expr]) -> F {
@@ -1038,19 +1231,35 @@ fn domain_of(cx: &mut Cx, a: &[Expr]) -> F {
     }, Basis::Unchecked))
 }
 fn find_root(cx: &mut Cx, a: &[Expr]) -> F {
+    // {x, 2}, {y, 1} one after the other
+    let start = |e: &Expr| e.args_if(sym::LIST).is_some_and(|v| v.len() >= 2 && v[0].as_sym().is_some());
+    if a.len() > 2 && a[1..].iter().filter(|e| start(e)).count() > 1 {
+        let (starts, rest): (Vec<Expr>, Vec<Expr>) = a[1..].iter().cloned().partition(start);
+        return Ok(Found::Again(Expr::call("FindRoot", [vec![a[0].clone(), Expr::list(starts)], rest].concat())));
+    }
+    let (a, digits) = crate::numbers::precision(cx, &crate::numbers::without_hints(a))?;
+    let a = &a[..];
+    if a.len() != 2 {
+        return cx.refuse(Kind::Input, "FindRoot needs an equation and a starting point such as {x, 1}");
+    }
     if a[1].args_if(sym::LIST).is_some_and(|v| v.first().is_some_and(|x| x.is_list())) {
         return crate::decimals::roots(cx, a);
     }
-    let Some((x, [start])) = range(&a[1]).map(|(x, r)| (x.clone(), r)) else { return cx.refuse(Kind::Input, "FindRoot needs a starting point such as {x, 1}") };
+    let Some((x, starts)) = range(&a[1]).map(|(x, r)| (x.clone(), r)).filter(|r| !r.1.is_empty()) else { return cx.refuse(Kind::Input, "FindRoot needs a starting point such as {x, 1}") };
     free(cx, &x)?;
-    let start = cx.value(start)?;
+    let starts = starts.iter().map(|s| cx.value(s)).collect::<Result<Vec<_>, _>>()?;
+    let start = starts[0].clone();
     // An equation asks where the difference of its sides is 0.
     let f = match a[0].args_if(sym::EQUAL) {
         Some([l, r]) => Expr::call("Subtract", vec![l.clone(), r.clone()]),
         _ => a[0].clone(),
     };
     let Some(f) = all_at_once(cx, &f, &x, &[], Span::Interval)? else { return Ok(Found::Nothing) };
-    let Some((v, _)) = ask(cx, "FindRoot", &[f.clone(), Expr::list(vec![x.clone(), start])])? else { return Ok(Found::Nothing) };
+    let complex = |e: &Expr| e.any(&mut |t| t.is(sym::I));
+    if digits.is_some() || starts.len() != 1 || complex(&start) || complex(&f) {
+        return crate::numbers::zero(cx, &x, &f, &starts, digits);
+    }
+    let Some((v, _)) = ask(cx, "FindRoot", &[f.clone(), Expr::list(vec![x.clone(), start])])? else { return crate::numbers::zero(cx, &x, &f, &starts, None) };
     let at = v.args().first().and_then(|r| numeric::real(r.args().get(1)?));
     // A search ends as happily where the function has a hole.
     let (g, mut needs) = cx.about(&a[0], std::slice::from_ref(&x))?;
@@ -1079,7 +1288,7 @@ pub fn bound(a: &[Expr]) -> Vec<Expr> {
 fn approaching(a: &[Expr]) -> Vec<Expr> {
     a.get(1).and_then(|r| r.args_if(sym::RULE)?.first().cloned()).into_iter().collect()
 }
-fn expanding(a: &[Expr]) -> Vec<Expr> {
+pub fn expanding(a: &[Expr]) -> Vec<Expr> {
     a.get(1).and_then(|r| r.args_if(sym::LIST)?.first().cloned()).into_iter().collect()
 }
 pub fn unknowns(a: &[Expr]) -> Vec<Expr> {
@@ -1100,16 +1309,20 @@ pub const FUNCTIONS: &[Function] = &[
     f("D", "D[f, x] is the derivative; D[f, {x, n}] the n-th, and D[f, {{x, y}}] the list for several variables").args(2, usize::MAX).attrs(HOLD_FIRST | CASES).search(derive, claims::derivative).examples(&[("D[Sin[x^2],x]", "2 x Cos[x^2]"), ("D[BesselJ[0,x],x]", "(BesselJ[-1,x]-BesselJ[1,x])/2")]),
     f("Derivative", "f'[x] is the derivative of f at x").on_head(primed).examples(&[("Sin'[x]", "Cos[x]"), ("Derivative[1,2][#1^2 #2^3&][x,y]", "12 x y")]),
     f("Integrate", "Integrate[f, x] is an antiderivative; Integrate[f, {x, a, b}] the integral from a to b").args(2, usize::MAX).attrs(HOLD_ALL | CASES).nearly().covers().binds(bound).search(integral, claims::antiderivative).examples(&[("Integrate[x Exp[x],x]", "(x-1) E^x"), ("Integrate[Sin[x],{x,0,Pi}]", "2")]),
-    f("NIntegrate", "NIntegrate[f, {x, a, b}] is the integral as a decimal").args(2, usize::MAX).attrs(HOLD_ALL | CASES).nearly().covers().binds(bound).search(quadrature, claims::never),
+    f("NIntegrate", "NIntegrate[f, {x, a, b}] is the integral as a decimal, also over several ranges or a region: NIntegrate[f, Element[{x, y}, Disk[]]]").args(2, usize::MAX).attrs(HOLD_ALL | CASES).nearly().covers().binds(bound).search(quadrature, claims::never),
     f("Limit", "Limit[f, x -> a]; Limit[f, x -> a, Direction -> \"FromAbove\"] from the right").args(1, 3).attrs(HOLD_ALL | CASES).nearly().binds(approaching).search(limit, claims::never).examples(&[("Limit[Sin[x]/x,x->0]", "1")]),
-    f("Series", "Series[f, {x, a, n}] is the expansion of f about x = a up to order n").args(2, 2).attrs(HOLD_FIRST | CASES).nearly().binds(expanding).search(expansion, claims::never).examples(&[("Normal[Series[Exp[x],{x,0,2}]]", "1+x+x^2/2")]),
-    f("Sum", "Sum[f, {k, a, b}] adds f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL | CASES).covers().binds(bound).search(|cx, a| add_up(cx, "Sum", a), claims::sum).examples(&[("Sum[k,{k,1,n}]", "n (n+1)/2")]),
+    f("Series", "Series[f, {x, a, n}] is the expansion of f about x = a up to order n; Series[f, {x, a, n}, {y, b, m}] in two letters").args(2, usize::MAX).attrs(HOLD_FIRST | CASES).nearly().binds(expanding).search(expansion, claims::never).examples(&[("Normal[Series[Exp[x],{x,0,2}]]", "1+x+x^2/2")]),
+    f("Sum", "Sum[f, {k, a, b}] adds f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL | CASES).covers().binds(bound).search(|cx, a| Ok(match add_up(cx, "Sum", a)? { Found::Weak(v, b) => Found::Weak(crate::forms::reflected(cx, v)?, b), r => r }), claims::sum).examples(&[("Sum[k,{k,1,n}]", "n (n+1)/2")]),
     f("Product", "Product[f, {k, a, b}] multiplies f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL | CASES).covers().binds(bound).search(|cx, a| add_up(cx, "Product", a), claims::never).examples(&[("Product[k,{k,1,5}]", "120")]),
     f("Solve", "Solve[equation, x] looks for exact solutions").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Solve", a), claims::solutions).examples(&[("Solve[x^2==4,x]", "{{x->-2},{x->2}}")]),
     f("Roots", "the solutions of an equation").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Roots", a), claims::solutions).examples(&[("Roots[x^2==4,x]", "{{x->-2},{x->2}}")]),
     f("NSolve", "NSolve[equation, x] looks for solutions as decimals").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "NSolve", a), claims::solutions),
     f("Reduce", "Reduce[inequality, x] describes all solutions").args(1, 3).attrs(HOLD_FIRST).binds(reduced).search(|cx, a| solve(cx, "Reduce", a), claims::never).examples(&[("Reduce[x^2<4,x]", "-2<x<2")]),
     f("DSolve", "DSolve[equation, y[x], x] solves a differential equation").args(3, 3).attrs(HOLD_FIRST).search(differential, claims::ode).examples(&[("DSolve[{y'[x]==y[x],y[0]==1},y[x],x]", "{{y[x]->E^x}}")]),
-    f("FindRoot", "FindRoot[f, {x, x0}] looks for a zero near x0").args(2, 2).attrs(HOLD_ALL).binds(started).search(find_root, claims::never),
+    f("NRoots", "NRoots[equation, x] are the zeros of a polynomial as decimals, joined by ||").args(2, 2).search(|cx, a| Ok(match crate::tool::found(cx, "NSolve[qq, xx]", &[("qq", &a[0]), ("xx", &a[1])])?.as_ref().and_then(|v| v.args_if(sym::LIST)) {
+        Some(v) => Found::Weak(Expr::of(sym::OR, v.iter().map(|s| Expr::of(sym::EQUAL, s.args()[0].args().to_vec())).collect()), Basis::Machine),
+        None => Found::Nothing,
+    }), claims::never).examples(&[("NRoots[x^2==4,x]", "x==-2.||x==2.")]),
+    f("FindRoot", "FindRoot[f, {x, x0}] looks for a zero near x0, which may be complex; FindRoot[f, {x, x0, a, b}] between a and b").args(2, usize::MAX).attrs(HOLD_ALL).binds(started).search(find_root, claims::never),
     f("FunctionDomain", "FunctionDomain[f, x] says for which real x the function has a real value").args(1, 2).attrs(HOLD_ALL).binds(|a| a.iter().flat_map(|e| e.variables()).collect()).search(domain_of, claims::never).examples(&[("FunctionDomain[Log[x],x]", "x>0")]),
 ];

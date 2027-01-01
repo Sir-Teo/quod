@@ -1,5 +1,5 @@
 //! Short codes that change when a text or a file does. MD5 is RFC 1321, SHA-1 and SHA-512 are FIPS 180-4, SHA-256 is the one
-//! of `quod-num`; CRC-32 and Adler-32 are those of archives.
+//! of `quod-num`; SHA-3 is FIPS 202; CRC-32 and Adler-32 are those of archives.
 use crate::bytes;
 use quod_area::flate::{adler32, crc32};
 use quod_area::{say, Cx, No, Out, R};
@@ -7,11 +7,11 @@ use quod_expr::Expr;
 use quod_num::{sha::sha256, Int};
 use std::sync::OnceLock;
 
-pub const METHODS: &[(&str, &[&str])] = &[("MD5", &[]), ("SHA", &["sha1"]), ("SHA256", &["sha2"]), ("SHA384", &[]), ("SHA512", &[]), ("CRC32", &["crc"]), ("Adler32", &[])];
+pub const METHODS: &[(&str, &[&str])] = &[("MD5", &[]), ("SHA", &["sha1"]), ("SHA256", &["sha2"]), ("SHA384", &[]), ("SHA512", &[]), ("SHA3-224", &[]), ("SHA3-256", &["sha3"]), ("SHA3-384", &[]), ("SHA3-512", &[]), ("CRC32", &["crc"]), ("Adler32", &[])];
 /// `sha-256`, `SHA 256` and `sha256` are one.
 pub fn named(t: &str) -> Option<&'static str> {
     let t: String = t.trim().chars().filter(|c| !matches!(c, '-' | ' ' | '_')).collect::<String>().to_lowercase();
-    METHODS.iter().find(|m| m.0.to_lowercase() == t || m.1.contains(&&t[..])).map(|m| m.0)
+    METHODS.iter().find(|m| m.0.replace('-', "").to_lowercase() == t || m.1.contains(&&t[..])).map(|m| m.0)
 }
 /// The bytes in blocks of `n`, filled up with a 1, zeros and the number of bits.
 fn padded(b: &[u8], n: usize, little: bool) -> Vec<u8> {
@@ -95,6 +95,39 @@ fn sha512(b: &[u8], from: usize) -> Vec<u8> {
     }
     h.iter().flat_map(|x| x.to_be_bytes()).collect()
 }
+/// FIPS 202: 1600 bits as 25 words, stirred 24 times for each block of the bytes. `n` is the number of bits of the code.
+fn sha3(b: &[u8], n: usize) -> Vec<u8> {
+    let mut s = [0u64; 25];
+    let rate = 200 - n / 4;
+    let whole = b.len() / rate * rate;
+    let mut end = b[whole..].to_vec();
+    end.push(6);
+    end.resize(rate, 0);
+    end[rate - 1] |= 0x80;
+    for block in b[..whole].chunks_exact(rate).chain([&end[..]]) {
+        for (s, w) in s.iter_mut().zip(block.chunks_exact(8)) { *s ^= w.iter().rev().fold(0, |n, b| n << 8 | *b as u64) }
+        // The constants of the rounds come out of a register of eight bits
+        let mut r = 1u8;
+        for _ in 0..24 {
+            let c: [u64; 5] = std::array::from_fn(|x| (0..5).fold(0, |n, y| n ^ s[x + 5 * y]));
+            for x in 0..5 { let d = c[(x + 4) % 5] ^ c[(x + 1) % 5].rotate_left(1); (0..5).for_each(|y| s[x + 5 * y] ^= d) }
+            let (mut x, mut y, mut held) = (1, 0, s[1]);
+            for t in 0..24u32 {
+                (x, y) = (y, (2 * x + 3 * y) % 5);
+                held = std::mem::replace(&mut s[x + 5 * y], held.rotate_left((t + 1) * (t + 2) / 2 % 64));
+            }
+            for y in 0..5 {
+                let row: [u64; 5] = std::array::from_fn(|x| s[x + 5 * y]);
+                (0..5).for_each(|x| s[x + 5 * y] = row[x] ^ !row[(x + 1) % 5] & row[(x + 2) % 5]);
+            }
+            for j in 0..7 {
+                if r & 1 == 1 { s[0] ^= 1 << ((1 << j) - 1) }
+                r = r << 1 ^ if r & 0x80 != 0 { 0x71 } else { 0 };
+            }
+        }
+    }
+    s.iter().flat_map(|x| x.to_le_bytes()).take(n / 8).collect()
+}
 /// `Hash[text or bytes, method, format]`
 pub fn hash(cx: &mut Cx, a: &[Expr]) -> R {
     let said = |e: &Expr| e.as_str().map_or_else(|| e.to_string(), String::from);
@@ -107,6 +140,10 @@ pub fn hash(cx: &mut Cx, a: &[Expr]) -> R {
         "SHA256" => sha256(&b).to_vec(),
         "SHA384" => sha512(&b, 8)[..48].to_vec(),
         "SHA512" => sha512(&b, 0),
+        "SHA3-224" => sha3(&b, 224),
+        "SHA3-256" => sha3(&b, 256),
+        "SHA3-384" => sha3(&b, 384),
+        "SHA3-512" => sha3(&b, 512),
         "CRC32" => crc32(&b).to_be_bytes().to_vec(),
         _ => adler32(&b).to_be_bytes().to_vec(),
     };

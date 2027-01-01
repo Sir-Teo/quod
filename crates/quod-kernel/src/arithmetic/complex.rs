@@ -402,6 +402,16 @@ pub(super) fn part(cx: &mut Cx, h: &str, a: &[Expr]) -> R {
 /// `ComplexExpand[e]`: `a + I b` with real formulas `a` and `b`, all names being real unless they are assumed to be not.
 pub(super) fn expand(cx: &mut Cx, a: &[Expr]) -> R {
     let x = &a[0];
+    if let Some(v) = a.get(1) {
+        // `ComplexExpand[e, {z}]`: these names stand for complex numbers. Their `Re` and `Im` would lose that as soon as they are out of here
+        let one = |z: &Expr| x.contains(z);
+        if let Some(z) = if v.is_list() { v.args().iter().find(|z| one(z)) } else { Some(v).filter(|z| one(z)) } {
+            return cx.refuse(Kind::Unsupported, format!("Names stand for real numbers here. Write u + I v for the complex number {}, with real u and v", z.text(40).0));
+        }
+        if x.is_list() {
+            return Ok(Out::Eval(Expr::list((0..x.len()).filter_map(|k| x.at(k)).map(|x| Expr::call("ComplexExpand", vec![x, v.clone()])).collect())));
+        }
+    }
     let whole = |cx: &mut Cx, x: &Expr| -> Result<Option<Expr>, Stop> {
         Ok(match parts(cx, x)? {
             Some((u, v)) => {
@@ -422,6 +432,27 @@ pub(super) fn expand(cx: &mut Cx, a: &[Expr]) -> R {
     };
     if let Some(v) = inner {
         return Ok(Out::Done(super::poly::expand(cx, &v)?));
+    }
+    // The same inside of a formula: Abs[x + I y]^2
+    let mut inside: Vec<Expr> = vec![];
+    x.visit(&mut |t| {
+        if t != x && t.len() == 1 && matches!(t.head_sym().map(|s| s.name()), Some("Abs" | "Arg" | "Re" | "Im")) && !inside.contains(t) { inside.push(t.clone()); }
+        true
+    });
+    let mut y = x.clone();
+    for t in inside {
+        let z = &t.args()[0];
+        let v = match t.head_sym().map(|s| s.name()) {
+            _ if is_real(cx, z) => None,
+            Some("Abs") => modulus(cx, z)?,
+            Some("Arg") => angle(cx, z)?,
+            Some("Re") => parts(cx, z)?.map(|p| p.0),
+            _ => parts(cx, z)?.map(|p| p.1),
+        };
+        if let Some(v) = v { y = y.subst_raw(&t, &v); }
+    }
+    if y != *x {
+        return Ok(Out::Eval(Expr::call("ComplexExpand", [vec![y], a[1..].to_vec()].concat())));
     }
     if let Some(v) = whole(cx, x)? {
         return Ok(Out::Done(v));

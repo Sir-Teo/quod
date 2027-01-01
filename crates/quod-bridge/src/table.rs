@@ -28,7 +28,7 @@ macro_rules! searches {
     };
 }
 searches! {
-    "GroebnerBasis" 2 3 0, |a| a[1].args_if(sym::LIST).unwrap_or(&a[1..2]), claims::never, "a Groebner basis for the given order of the variables" "GroebnerBasis[{x+y-1,x-y},{x,y}]" => "{2 y-1,2 x-1}";
+    "GroebnerBasis" 2 3 0, |a| a[1].args_if(sym::LIST).unwrap_or(&a[1..2]), claims::never, "GroebnerBasis[{p, q}, {x, y}] is a Groebner basis for this order of the variables; GroebnerBasis[{p, q}, {x}, {t}] the part of it without t" "GroebnerBasis[{x-t^2,y-t^3},{x,y},{t}]" => "{x^3-y^2}", "GroebnerBasis[{x+y-1,x-y},{x,y}]" => "{2 y-1,2 x-1}";
     "TangentLine" 3 3 0, |a| &a[1..2], claims::tangent, "TangentLine[f, x, a] is the tangent of the graph of f at x = a" "TangentLine[x^2,x,1]" => "y==2 x-1";
     "Eigenvalues" 1 1 0, |_| &[], claims::eigenvalues, "the eigenvalues" "Sort[Eigenvalues[{{2,0},{0,3}}]]" => "{2,3}";
     "Eigenvectors" 1 1 0, |_| &[], claims::never, "the eigenvectors";

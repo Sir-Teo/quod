@@ -11,8 +11,8 @@ use std::cmp::Ordering;
 pub(super) const FUNCTIONS: &[Function] = &[
     f("Sort", "Sort[l] puts the elements in order; Sort[l, p] in the order p").args(1, 2).parts(|cx, a| sort(cx, a, false)).examples(&[("Sort[{3,1,2}]", "{1,2,3}"), ("Sort[{3,1,2},Greater]", "{3,2,1}")]),
     f("ReverseSort", "ReverseSort[l] sorts from the last to the first").args(1, 2).parts(|cx, a| sort(cx, a, true)).examples(&[("ReverseSort[{3,1,2}]", "{3,2,1}")]),
-    f("SortBy", "SortBy[l, f] sorts by the values of f").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| sort_by(cx, a, false)).examples(&[("SortBy[{{1,b},{2,a}},Last]", "{{2,a},{1,b}}")]),
-    f("ReverseSortBy", "ReverseSortBy[l, f] sorts by the values of f, largest first").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| sort_by(cx, a, true)).examples(&[("ReverseSortBy[{1,2,3},Minus]", "{1,2,3}")]),
+    f("SortBy", "SortBy[l, f] sorts by the values of f; SortBy[l, f, p] in the order p").attrs(OPERATOR_LAST).args(2, 3).parts(|cx, a| sort_by(cx, a, false)).examples(&[("SortBy[{{1,b},{2,a}},Last]", "{{2,a},{1,b}}")]),
+    f("ReverseSortBy", "ReverseSortBy[l, f] sorts by the values of f, largest first").attrs(OPERATOR_LAST).args(2, 3).parts(|cx, a| sort_by(cx, a, true)).examples(&[("ReverseSortBy[{1,2,3},Minus]", "{1,2,3}")]),
     f("Ordering", "Ordering[l] says where the smallest element is, the next, ...").args(1, 3).parts(ordering_of).examples(&[("Ordering[{c,a,b}]", "{2,3,1}"), ("Ordering[{3,1,2},-1]", "{1}")]),
     f("Order", "Order[a, b] is 1 if a comes first, -1 if b does, 0 if they are the same").args(2, 2).run(Exact, |_, a| Ok(Out::Done(Expr::from(match cmp(&a[0], &a[1]) {
         Ordering::Less => 1,
@@ -20,7 +20,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
         Ordering::Greater => -1,
     })))).examples(&[("Order[a,b]", "1")]),
     f("OrderedQ", "is the list in order?").args(1, 2).parts(ordered).examples(&[("OrderedQ[{1,2,2}]", "True"), ("OrderedQ[{1,2},Greater]", "False")]),
-    f("TakeLargest", "TakeLargest[l, n] is the list of the n largest numbers").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| extreme(cx, a, true)).examples(&[("TakeLargest[{1,5,3},2]", "{5,3}")]),
+    f("TakeLargest", "TakeLargest[l, n] is the list of the n largest numbers; TakeLargest[l -> \"Index\", n] says where they are").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| extreme(cx, a, true)).examples(&[("TakeLargest[{1,5,3},2]", "{5,3}")]),
     f("TakeSmallest", "TakeSmallest[l, n] is the list of the n smallest numbers").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| extreme(cx, a, false)).examples(&[("TakeSmallest[{4,5,3},2]", "{3,4}")]),
     f("TakeLargestBy", "TakeLargestBy[l, f, n]: the n elements with the largest f").args(3, 3).parts(|cx, a| extreme_by(cx, a, true)).examples(&[("TakeLargestBy[{1,-5,3},Abs,2]", "{-5,3}")]),
     f("TakeSmallestBy", "TakeSmallestBy[l, f, n]: the n elements with the smallest f").args(3, 3).parts(|cx, a| extreme_by(cx, a, false)).examples(&[("TakeSmallestBy[{1,-5,3},Abs,2]", "{1,3}")]),
@@ -200,6 +200,14 @@ fn sort_by(cx: &mut Cx, a: &[Val], back: bool) -> R {
     if !listy(cx, v.expr(), "SortBy")? {
         return Ok(Out::Same);
     }
+    if a.len() > 2 {
+        let keys = if f.is_list() { "Map[Function[$x,Map[#[$x]&,a2]],a1]" } else { "Map[a2,a1]" };
+        let turn = if back { "Reverse[#]&" } else { "#&" };
+        return match v.expr().as_assoc() {
+            Some(_) => told(&format!("KeyTake[a1,Keys[a1][[({turn})[Ordering[Values[{keys}],All,a3]]]]]"), a),
+            None => told(&format!("a1[[({turn})[Ordering[{keys},All,a3]]]]"), a),
+        };
+    }
     // With a list of functions, elements with equal values stay as they are; otherwise the elements themselves decide.
     let c = if f.is_list() {
         cx.spend(8 * (v.len() as u64).saturating_mul(f.len() as u64))?;
@@ -282,6 +290,23 @@ fn largest(cx: &Cx, x: &[Expr], big: bool) -> Result<Vec<usize>, Stop> {
 fn extreme(cx: &mut Cx, a: &[Val], big: bool) -> R {
     let v = &a[0];
     let name = if big { "TakeLargest" } else { "TakeSmallest" };
+    // The places of what is taken, or both
+    if let Some([l, what]) = v.expr().args_if(sym::RULE) {
+        let known = |w: &Expr| matches!(w.as_str(), Some("Index" | "Element"));
+        if !l.is_list() || !(known(what) || what.args_if(sym::LIST).is_some_and(|w| !w.is_empty() && w.iter().all(known))) {
+            return cx.refuse(Kind::Unsupported, format!("After the arrow, {name} knows \"Index\" and \"Element\" and lists of them, for a list"));
+        }
+        let x: Vec<Expr> = (0..l.len()).filter_map(|k| l.at(k)).collect();
+        let Some(n) = wanted(cx, a[1].expr(), x.len())? else { return Ok(Out::Same) };
+        if !sizes(cx, &x, name)? {
+            return Ok(Out::Same);
+        }
+        let mut at = largest(cx, &x, big)?;
+        at.truncate(n);
+        let one = |w: &Expr, k: usize| if w.as_str() == Some("Index") { Expr::from(k as i64 + 1) } else { x[k].clone() };
+        cx.owes(&v.firm().and(&a[1].firm()));
+        return Ok(Out::Done(pack(at.iter().map(|k| match what.args_if(sym::LIST) { Some(w) => pack(w.iter().map(|w| one(w, *k)).collect()), None => one(what, *k) }).collect())));
+    }
     if !listy(cx, v.expr(), name)? {
         return Ok(Out::Same);
     }

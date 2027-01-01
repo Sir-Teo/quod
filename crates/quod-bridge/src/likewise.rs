@@ -111,6 +111,10 @@ pub const FUNCTIONS: &[Function] = &[
     f("NProduct", "NProduct[f, {k, a, b}] is Product in decimals", 2).attrs(HOLD_ALL).run(Basis::Exact, |_, a| Ok(Out::Eval(put("N[Product[#1,#2]]", a)))).examples(&[("NProduct[k/2,{k,1,3}]", "0.75")]),
     f("NArgMin", "NArgMin[f, x], NArgMin[{f, conditions}, {x, y}]: where NMinimize finds the least value", 2).attrs(HOLD_ALL).run(Basis::Exact, |_, a| Ok(Out::Eval(put("ReplaceAll[#2,Last[NMinimize[#1,#2]]]", a)))).examples(&[("NArgMin[{x^2+y,x>=1,y>=2,x+y<=9},{x,y}][[2]]", "2.")]),
     f("NArgMax", "NArgMax[f, x], NArgMax[{f, conditions}, {x, y}]: where NMaximize finds the greatest value", 2).attrs(HOLD_ALL).run(Basis::Exact, |_, a| Ok(Out::Eval(put("ReplaceAll[#2,Last[NMaximize[#1,#2]]]", a)))).examples(&[("NArgMax[{x+y,x<=1,y<=2},{x,y}]", "{1.,2.}")]),
+    f("NMinValue", "NMinValue[f, x] is the least value that NMinimize finds", 2).attrs(HOLD_ALL).run(Basis::Exact, |_, a| Ok(Out::Eval(put("Replace[NMinimize[#1,#2],{v_,_}:>v]", a)))).examples(&[("NMinValue[{x^2+1,0<=x<=3},x]", "1.")]),
+    f("NMaxValue", "NMaxValue[f, x] is the greatest value that NMaximize finds", 2).attrs(HOLD_ALL).run(Basis::Exact, |_, a| Ok(Out::Eval(put("Replace[NMaximize[#1,#2],{v_,_}:>v]", a)))).examples(&[("NMaxValue[{x(1-x),0<=x<=1},x]", "0.25")]),
+    f("FindMinValue", "FindMinValue[f, {x, x0}] is the value of the low point that FindMinimum finds", 2).attrs(HOLD_ALL).run(Basis::Exact, |_, a| Ok(Out::Eval(put("Replace[FindMinimum[#1,#2],{v_,_}:>v]", a)))).examples(&[("Round[FindMinValue[(x-1)^2+2,{x,0}]]", "2")]),
+    f("FindMaxValue", "FindMaxValue[f, {x, x0}] is the value of the high point that FindMaximum finds", 2).attrs(HOLD_ALL).run(Basis::Exact, |_, a| Ok(Out::Eval(put("Replace[FindMaximum[#1,#2],{v_,_}:>v]", a)))).examples(&[("Round[FindMaxValue[5-(x-1)^2,{x,0}]]", "5")]),
     f("PrimeNu", "PrimeNu[n] is the number of different primes in n", 1).attrs(LISTABLE).run(Basis::Exact, |_, a| if a[0].is_int(1) { Ok(Out::Done(Expr::from(0))) } else { whole(a, "Length[FactorInteger[Abs[#1]]]") }).examples(&[("PrimeNu[{1,12,30}]", "{0,2,3}")]),
     f("PrimeOmega", "PrimeOmega[n] is the number of primes in n, each as often as it occurs", 1).attrs(LISTABLE).run(Basis::Exact, |_, a| if a[0].is_int(1) { Ok(Out::Done(Expr::from(0))) } else { whole(a, "If[Abs[#1]==1,0,Total[FactorInteger[Abs[#1]][[All,2]]]]") }).examples(&[("PrimeOmega[{1,12,32}]", "{0,3,5}")]),
     f("LiouvilleLambda", "LiouvilleLambda[n] is (-1)^PrimeOmega[n]", 1).attrs(LISTABLE).run(Basis::Exact, |_, a| whole(a, "(-1)^PrimeOmega[#1]")).examples(&[("LiouvilleLambda[{1,2,12}]", "{1,-1,-1}")]),
@@ -127,7 +131,7 @@ pub const FUNCTIONS: &[Function] = &[
     f("MeanFilter", "MeanFilter[l, r] is the mean of the neighbours up to r places away, fewer at the ends", 2).run(Basis::Exact, |cx, a| lists(cx, a, "MeanFilter", "Table[Mean[#1[[Max[1,i-#2];;Min[Length[#1],i+#2]]]],{i,Length[#1]}]")).examples(&[("MeanFilter[{1,2,6},1]", "{3/2,3,4}")]),
     f("TrimmedMean", "TrimmedMean[l, f] is the mean without the Floor[f n] smallest and as many of the largest of the n numbers", 2).run(Basis::Exact, |cx, a| lists(cx, a, "TrimmedMean", "Mean[Sort[#1][[1+Floor[#2 Length[#1]];;Length[#1]-Floor[#2 Length[#1]]]]]")).examples(&[("TrimmedMean[{100,1,2,3,-7},1/5]", "2")]),
     Function::new("Entropy", "Entropy[l] is the entropy of how often the elements of a list occur, with the natural logarithm; Entropy[b, l] takes the logarithm to the base b").args(1, 2)
-        .run(Basis::Exact, |cx, a| lists(cx, &[a[a.len() - 1].clone(), if a.len() == 2 { a[0].clone() } else { Expr::symbol(sym::E) }], "Entropy", "Simplify[-Total[Map[Function[p,p Log[p]],Values[Counts[#1]]/Length[#1]]]/Log[#2]]")).examples(&[("Entropy[2,{1,1,2,3}]", "3/2"), ("Entropy[{a,b}]", "Log[2]")]),
+        .run(Basis::Exact, |cx, a| if let (1, r @ Out::Eval(_)) = (a.len(), crate::chance::figure(cx, "Entropy", a)?) { Ok(r) } else { lists(cx, &[a[a.len() - 1].clone(), if a.len() == 2 { a[0].clone() } else { Expr::symbol(sym::E) }], "Entropy", "Simplify[-Total[Map[Function[p,p Log[p]],Values[Counts[#1]]/Length[#1]]]/Log[#2]]") }).examples(&[("Entropy[2,{1,1,2,3}]", "3/2"), ("Entropy[{a,b}]", "Log[2]")]),
     f("HypergeometricPFQ", "HypergeometricPFQ[{a, ...}, {b, ...}, x]: the functions with at most two numbers above and one below, by their own names", 3).run(Basis::Exact, |cx, a| {
         let (up, down) = (a[0].args(), a[1].args());
         let v = [up, down, &a[2..]].concat();
@@ -140,7 +144,4 @@ pub const FUNCTIONS: &[Function] = &[
             _ => return cx.refuse(Kind::Unsupported, "HypergeometricPFQ is there for at most two numbers above and one below"),
         }, &v)))
     }).examples(&[("HypergeometricPFQ[{},{},x]", "E^x"), ("HypergeometricPFQ[{1,1},{2},1/2]==Hypergeometric2F1[1,1,2,1/2]", "True")]),
-    f("MatrixFunction", "MatrixFunction[f, m] is f of a square matrix that has a full set of eigenvectors: f is taken of the eigenvalues", 2).run(Basis::Exact, |cx, a| lists(cx, &[a[1].clone(), a[0].clone()], "MatrixFunction", "Simplify[Apply[Function[{l,v},Transpose[v].DiagonalMatrix[Map[#2,l]].Inverse[Transpose[v]]],Eigensystem[#1]]]"))
-        .examples(&[("MatrixFunction[Sqrt,{{5,4},{4,5}}]", "{{2,1},{1,2}}")]),
-    f("MatrixLog", "MatrixLog[m] is the matrix whose MatrixExp is m, for a matrix with a full set of eigenvectors", 1).run(Basis::Exact, |cx, a| lists(cx, a, "MatrixLog", "MatrixFunction[Log,#1]")).examples(&[("MatrixLog[{{1,0},{0,E^2}}]", "{{0,0},{0,2}}")]),
 ];

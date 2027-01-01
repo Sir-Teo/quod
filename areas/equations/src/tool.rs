@@ -107,7 +107,12 @@ pub fn vanishes(cx: &mut Cx, e: &Expr) -> bool {
     for seed in 0..14i64 {
         let place: Vec<Expr> = (0..vars.len() as i64).map(|k| Expr::frac(11 + (7 * k + 5 * seed + 3 * k * seed) % 31, 19 + 2 * k)).collect();
         let v = match &program {
-            Some(p) => p.run(&place.iter().filter_map(num).collect::<Vec<f64>>()).map(|v| v[0]).filter(|v| v.is_finite()),
+            Some(p) => {
+                let at: Vec<f64> = place.iter().filter_map(num).collect();
+                let here = |k: f64| p.run(&at.iter().map(|x| x * (1.0 + k * 3e-15)).collect::<Vec<f64>>()).map(|v| v[0]).filter(|v| v.is_finite());
+                // What is left of large numbers because of rounding jumps about from one neighbour to the next: that is no value
+                here(0.0).filter(|v| v.abs() < 1e-9 || [1.0, 2.0, 3.0].iter().filter_map(|k| here(*k)).all(|w| (w - v).abs() < 0.3 * v.abs()))
+            }
             None => { let f = vars.iter().zip(&place).fold(e.clone(), |f, (v, p)| at(&f, v, p)); value_of(cx, &f) }
         };
         let Some(v) = v else { continue };
@@ -135,7 +140,12 @@ pub fn scan(cx: &mut Cx, e: &Expr) -> R<Option<Scan>> {
     for seed in 0..if program.is_some() { 96i64 } else { 9 } {
         let place: Vec<Expr> = (0..vars.len() as i64).map(|k| Expr::frac((2 * ((37 * (seed + 1) + 61 * k * (seed + 2)) % 59) - 57) * [1, 10, 1, 100][(seed >> (2 * k).min(6)) as usize % 4], 20)).collect();
         let v = match &program {
-            Some(p) => p.run(&place.iter().filter_map(num).collect::<Vec<f64>>()).map(|v| v[0]).filter(|v| v.is_finite()),
+            Some(p) => {
+                let at: Vec<f64> = place.iter().filter_map(num).collect();
+                let here = |k: f64| p.run(&at.iter().map(|x| x * (1.0 + k * 3e-15)).collect::<Vec<f64>>()).map(|v| v[0]).filter(|v| v.is_finite());
+                // What is left of large numbers because of rounding jumps about from one neighbour to the next: that is no value
+                here(0.0).filter(|v| v.abs() < 1e-9 || [1.0, 2.0, 3.0].iter().filter_map(|k| here(*k)).all(|w| (w - v).abs() < 0.3 * v.abs()))
+            }
             None => {
                 let f = vars.iter().zip(&place).fold(e.clone(), |f, (v, p)| at(&f, v, p));
                 let v = cx.quietly(&Expr::call("N", vec![f]), 500_000)?;

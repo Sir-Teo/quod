@@ -189,7 +189,7 @@ const DATA: &[&str] = &[
     "Range[10^12]\nRange[0,1,1/10^6]\nConstantArray[0,{1000,1000}]\nConstantArray[0,10^12]\nUnitVector[10^6,3]\nUnitVector[10^12,3]\nIntegerDigits[3^1000000]\nIntegerDigits[3^1000000,2]\nIntegerDigits[7,2,10^12]\nFromDigits[l]\nFromDigits[q,x]\nIntegerString[3^1000000,16]\nIntegerLength[3^1000000]\nDigitCount[3^1000000]\nIntegerReverse[3^1000000]\nRomanNumeral[Range[3999]]",
     "Dot[m,Transpose[m]]\nh=Table[Table[1/(i+j),{j,120}],{i,120}]\nDet[h]\nInverse[h]\nLinearSolve[h,Range[120]]\nMatrixPower[h,1000]\nRowReduce[h]\nNullSpace[h]\nMatrixRank[h]\nTr[h]\nNorm[h,1]\nNorm[l]\nNormalize[l]\nCross[Rest[Range[4]]^100000,{1,2,3}]\nKroneckerProduct[h,h]\nDet[Array[a,{6,6}]]\nInverse[Array[a,{5,5}]]",
     "h=Table[1/(i+j),{i,90},{j,90}]\nPseudoInverse[h]\nLeastSquares[h,Range[90]]\nOrthogonalize[h]\nQRDecomposition[h]\nLUDecomposition[h]\nCholeskyDecomposition[h]\nMatrixExp[Table[If[j>i,a[i,j],0],{i,40},{j,40}]]\nConjugateTranspose[ConstantArray[a,{1500,1500}]]",
-    "h=Table[Sin[1.*i*j],{i,700},{j,700}]\nEigenvalues[h]\nEigenvectors[h]\nEigensystem[h]\nEigenvalues[I h+1.]\nSingularValueList[h]\nSingularValueDecomposition[h]\nQRDecomposition[h]\nOrthogonalize[h]\nLUDecomposition[h]\nCholeskyDecomposition[h.Transpose[h]+IdentityMatrix[700]]\nPseudoInverse[h]\nLeastSquares[h,h]\nMatrixExp[h]\nConjugateTranspose[I h]",
+    "h=Table[Sin[1.*i*j],{i,700},{j,700}]\nEigenvalues[h]\nEigenvectors[h]\nEigensystem[h]\nEigenvalues[I h+1.]\nSingularValueList[h]\nSingularValueDecomposition[h]\nQRDecomposition[h]\nSchurDecomposition[h]\nHessenbergDecomposition[h]\nEigenvalues[{h,IdentityMatrix[700]}]\nLinearSolve[h][Range[700]]\nOrthogonalize[h]\nLUDecomposition[h]\nCholeskyDecomposition[h.Transpose[h]+IdentityMatrix[700]]\nPseudoInverse[h]\nLeastSquares[h,h]\nMatrixExp[h]\nConjugateTranspose[I h]",
     "h=ConstantArray[0.5,{900,900}]+IdentityMatrix[900]\nh.h\nDet[h]\nInverse[h]\nMatrixRank[h]\nNorm[h,2]\nDiagonal[h]\nDiagonalMatrix[Range[3000]]\nIdentityMatrix[10^5]\nUpperTriangularize[h]\nLowerTriangularize[h]\nSquareMatrixQ[h]\nSymmetricMatrixQ[h]\nSymmetricMatrixQ[Array[a,{300,300}]]",
     "as=AssociationThread[l,l]\nKeys[as]\nValues[as]\nLookup[as,l]\nKeyExistsQ[as,7]\nKeyTake[as,l]\nKeyDrop[as,l]\nKeySelect[as,EvenQ]\nKeyMap[g,as]\nKeyValueMap[g,as]\nKeySort[as]\nKeySortBy[as,-#&]\nSort[as]\nNormal[as]\nDeleteMissing[as]\nMissingQ[as]\nAssociationQ[as]\nMap[g,as]",
     "as=Association[Map[#->g[#]&,l]]\nAssociationMap[g,l]\nMerge[{as,as},Total]\nGroupBy[l,EvenQ]\nGroupBy[l,g]\nCounts[b]\nCountsBy[l,EvenQ]\nPositionIndex[b]\nKeyUnion[{as,as}]\nKeyIntersection[{as,as}]\nKeyComplement[{as,as}]\nJoinAcross[Map[<|k->#|>&,Take[l,30000]],Map[<|k->#|>&,Take[l,30000]],Key[k]]\nJoinAcross[Map[<|k->1,g->#|>&,Take[l,3000]],Map[<|k->1,h->#|>&,Take[l,3000]],Key[k]]",
@@ -201,6 +201,10 @@ const TEXT: &[&str] = &[
     "StringMatchQ[s,___~~\"c\"]\nStringContainsQ[s,\"aab\"]\nStringFreeQ[s,x_~~x_]\nStringStartsQ[s,\"ab\"..]\nStringEndsQ[s,\"b\"]\nStringCount[s,\"a\"~~_]\nStringPosition[s,\"b\"]\nStringCases[s,LetterCharacter..]\nStringCases[s,x:\"ab\":>g[x]]\nStringReplace[s,{\"a\"->\"b\",\"b\"->\"a\"}]\nStringDelete[s,\"a\"]\nStringSplit[s,\"b\"]\nStringTrim[s,(\"a\"|\"b\")..]",
     "StringMatchQ[s,RegularExpression[\"(a*)*(a|b)*(a?b?)*c\"]]\nStringCases[s,RegularExpression[\"(?:(?:ab){1,99}){1,40}c\"]]\nStringContainsQ[s,RegularExpression[\"(a|b)*\\\\1\\\\1c\"]]\nStringPosition[s,__~~\"c\"]\nStringPosition[s,__]",
 ];
+#[test]
+fn forms() {
+    all(FORMS);
+}
 #[test]
 fn numbers() {
     all(NUMBERS);
@@ -241,6 +245,21 @@ fn associations() {
 fn texts() {
     after("s=StringRepeat[\"ab\",200000]", TEXT.iter());
 }
+/// Functions of functions, shorter texts and polynomials in several names.
+const FORMS: &[&str] = &[
+    "l=Range[200000];While[True,FoldWhile[Plus,0,l,#>=0&];FoldWhileList[Plus,0,l,#>=0&];SequenceFold[g,{1},l];SequenceFoldList[g,{1,2},l]]",
+    "l=Range[200000];While[True,Comap[{g,h},l];ComapApply[{g,h},l];SubsetMap[Reverse,l,{1,2}];ArrayFilter[Total,l,2];CurryApplied[g,2][l][1];ReverseApplied[g][l,1]]",
+    "m=Table[i j,{i,300},{j,300}];While[True,HermitianMatrixQ[m];PositiveDefiniteMatrixQ[m];PositiveSemidefiniteMatrixQ[m];NegativeDefiniteMatrixQ[m];NegativeSemidefiniteMatrixQ[m];IndefiniteMatrixQ[m]]",
+    "PositiveDefiniteMatrixQ[Table[1/(i+j-1),{i,300},{j,300}]]",
+    "s=StringRepeat[\"running nationally \",2000];While[True,StringReplaceList[s,\"n\"->\"m\"]]",
+    "l=Range[200000];While[True,TextString[l];WordStem[Table[\"nationalization\",{3000}]];Interpreter[\"Number\"][\"12.5\"]]",
+    "While[True,URLBuild[URLParse[\"https://a.org:8080/b/c?d=e&f=g#h\"]]]",
+    "l=Table[<|\"a\"->Mod[i,7],\"b\"->i|>,{i,30000}];While[True,Query[GroupBy[\"a\"],Total,\"b\"][l];Dataset[l][Select[#b>3&],\"b\"]]",
+    "SymmetricPolynomial[12,Table[x[i],{i,24}]]",
+    "SymmetricReduction[Expand[(x+y+z+u+v)^20],{x,y,z,u,v}]",
+    "n=1;While[True,n=n+1;p=Expand[(x+y+1)^n];{FactorSquareFree[p],FactorSquareFreeList[p],FromCoefficientRules[CoefficientRules[p,{x,y}],{x,y}],PolynomialExtendedGCD[x^n+a,x^2+b x+1,x]}]",
+    "n=1;While[True,n=n+1;{ToRadicals[Root[#^4-n #-1&,1]],Root[#^2-n&,2],RootReduce[n/3]}]",
+];
 const COUNTS: &[&str] = &[
     "n=1;While[True,n=2n;{Precision[N[Pi,n]],Accuracy[N[Pi,n]],SetPrecision[Pi,n],SetAccuracy[E,n],RealDigits[Pi,10,n]}]",
     "RealDigits[1/(10^18+9)]",
@@ -358,7 +377,7 @@ const SESSION: &[&str] = &[
 #[test]
 fn every_function_is_tried() {
     let mut seen = std::collections::HashSet::new();
-    for l in [NUMBERS, ALGEBRA, LISTS, SEARCHES, PROGRAMS, DATA, TEXT, COUNTS, MEASURES, SESSION].concat().iter().flat_map(|p| p.split('\n')) {
+    for l in [NUMBERS, ALGEBRA, LISTS, SEARCHES, PROGRAMS, DATA, TEXT, FORMS, COUNTS, MEASURES, SESSION].concat().iter().flat_map(|p| p.split('\n')) {
         quod_expr::parse(l).unwrap().visit(&mut |t| {
             seen.extend(t.head_sym().map(|s| s.name().to_string()));
             true

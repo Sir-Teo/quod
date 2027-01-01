@@ -11,11 +11,12 @@ use crate::{Cx, Kind, Stop};
 use quod_expr::{sym, Expr};
 
 pub(super) const FUNCTIONS: &[Function] = &[
-    f("Map", "Map[f, e] applies f to each element").attrs(OPERATOR).args(2, 3).parts(map).examples(&[("Map[f,{a,b}]", "{f[a],f[b]}"), ("Map[f,{{a},{b}},{2}]", "{{f[a]},{f[b]}}")]),
+    f("Map", "Map[f, e] applies f to each element").attrs(OPERATOR).args(2, 4).parts(map).examples(&[("Map[f,{a,b}]", "{f[a],f[b]}"), ("Map[f,{{a},{b}},{2}]", "{{f[a]},{f[b]}}")]),
     f("Apply", "Apply[f, {a, b}] is f[a, b]").attrs(OPERATOR).args(2, 3).parts(apply).examples(&[("Plus@@{1,2,3}", "6")]),
     f("MapApply", "MapApply[f, {{a, b}, ...}] is {f[a, b], ...}").attrs(OPERATOR).args(2, 2).parts(|cx, a| apply_at(cx, &a[0], &a[1], 1, 1)).examples(&[("f@@@{{a,b},{c}}", "{f[a,b],f[c]}")]),
-    f("MapIndexed", "MapIndexed[f, l] gives f[element, {position}] for each element").attrs(OPERATOR).args(2, 2).parts(map_indexed).examples(&[("MapIndexed[f,{a,b}]", "{f[a,{1}],f[b,{2}]}")]),
-    f("MapThread", "MapThread[f, {{a, b}, {c, d}}] is {f[a, c], f[b, d]}").attrs(OPERATOR).args(2, 2).parts(map_thread).examples(&[("MapThread[f,{{a,b},{c,d}}]", "{f[a,c],f[b,d]}")]),
+    f("MapIndexed", "MapIndexed[f, l] gives f[element, {position}] for each element; MapIndexed[f, l, {2}] does so two levels down").attrs(OPERATOR).args(2, 3).parts(map_indexed)
+        .examples(&[("MapIndexed[f,{a,b}]", "{f[a,{1}],f[b,{2}]}"), ("MapIndexed[f,{{a},{b}},{2}]", "{{f[a,{1,1}]},{f[b,{2,1}]}}")]),
+    f("MapThread", "MapThread[f, {{a, b}, {c, d}}] is {f[a, c], f[b, d]}; MapThread[f, l, n] goes n levels down").attrs(OPERATOR).args(2, 3).parts(map_thread).examples(&[("MapThread[f,{{a,b},{c,d}}]", "{f[a,c],f[b,d]}"), ("MapThread[f,{{{a}},{{b}}},2]", "{{f[a,b]}}")]),
     f("Scan", "Scan[f, l] evaluates f of each element and forgets the values").attrs(OPERATOR).args(2, 2).parts(|cx, a| {
         if !listy(cx, a[1].expr(), "Scan")? {
             return Ok(Out::Same);
@@ -25,9 +26,14 @@ pub(super) const FUNCTIONS: &[Function] = &[
         Ok(Out::Eval(guard(Expr::of(sym::COMPOUND, c), a[1].prov().level())))
     }),
     f("Thread", "Thread[f[{a, b}, c]] is {f[a, c], f[b, c]}").args(1, 2).parts(thread).examples(&[("Thread[f[{a,b},c]]", "{f[a,c],f[b,c]}")]),
-    f("Through", "Through[{f, g}[x]] is {f[x], g[x]}").args(1, 1).parts(|cx, a| {
+    f("Through", "Through[{f, g}[x]] is {f[x], g[x]}; Through[e, h] does it only where the functions are in a call of h").args(1, 2).parts(|cx, a| {
         let (e, p) = (a[0].expr(), a[0].prov().whole());
         let h = e.head();
+        if let Some(only) = a.get(1) {
+            if !view::is_atom(e) && (view::is_atom(h) || h.head() != only.expr()) {
+                return value(cx, a[0].clone());
+            }
+        }
         if view::is_atom(e) || view::is_atom(h) {
             return if cx.is_open(e) { Ok(Out::Same) } else { value(cx, a[0].clone()) };
         }
@@ -43,12 +49,24 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("ComposeList[{f,g},x]", "{x,f[x],g[f[x]]}")]),
     f("Nest", "Nest[f, x, n] applies f n times").args(3, 3).parts(|cx, a| nest(cx, a, false)).examples(&[("Nest[#^2&,3,2]", "81")]),
     f("NestList", "NestList[f, x, n] is {x, f[x], f[f[x]], ...}").args(3, 3).parts(|cx, a| nest(cx, a, true)).examples(&[("NestList[f,x,2]", "{x,f[x],f[f[x]]}")]),
-    f("NestWhile", "NestWhile[f, x, t] applies f as long as t of the result is True").args(3, 6).parts(|cx, a| nest_while(cx, a, false)).examples(&[("NestWhile[#/2&,24,EvenQ]", "3")]),
+    f("NestWhile", "NestWhile[f, x, t] applies f as long as t of the result is True; NestWhile[f, x, t, m] gives t the last m results, and All gives it all").args(3, 6).parts(|cx, a| nest_while(cx, a, false)).examples(&[("NestWhile[#/2&,24,EvenQ]", "3")]),
     f("NestWhileList", "NestWhileList[f, x, t] is the list of the steps of NestWhile").args(3, 6).parts(|cx, a| nest_while(cx, a, true)).examples(&[("NestWhileList[#/2&,24,EvenQ]", "{24,12,6,3}")]),
     f("FixedPoint", "FixedPoint[f, x] applies f until nothing changes").args(2, 4).parts(|cx, a| fixed(cx, a, false)).examples(&[("FixedPoint[Min[#+1,5]&,1]", "5")]),
     f("FixedPointList", "FixedPointList[f, x] is the list of the steps of FixedPoint").args(2, 4).parts(|cx, a| fixed(cx, a, true)).examples(&[("FixedPointList[If[#>2,3,#+1]&,1]", "{1,2,3,3}")]),
     f("Fold", "Fold[f, x, {a, b}] is f[f[x, a], b]").args(2, 3).parts(|cx, a| fold(cx, a, false)).examples(&[("Fold[Plus,0,{1,2,3}]", "6"), ("Fold[f,{a,b,c}]", "f[f[a,b],c]")]),
     f("FoldList", "FoldList[f, x, {a, b}] is {x, f[x, a], f[f[x, a], b]}").args(2, 3).parts(|cx, a| fold(cx, a, true)).examples(&[("FoldList[Plus,0,{1,2,3}]", "{0,1,3,6}")]),
+    f("FoldWhile", "FoldWhile[f, x, {a, b, ...}, t] is Fold that goes on as long as t of the result is True").args(3, 5).parts(|cx, a| fold_while(cx, a, false)).examples(&[("FoldWhile[Plus,0,{5,8,9,4},#<20&]", "22")]),
+    f("FoldWhileList", "FoldWhileList[f, x, {a, b, ...}, t] is the list of the steps of FoldWhile").args(3, 5).parts(|cx, a| fold_while(cx, a, true)).examples(&[("FoldWhileList[Plus,0,{5,8,9,4},#<20&]", "{0,5,13,22}")]),
+    f("SequenceFold", "SequenceFold[f, {x, y}, {a, b, ...}] goes on from the last two results: f[x, y, a] comes first, then f[y, that, b]").args(3, 3).parts(|cx, a| sequence_fold(cx, a, false)).examples(&[("SequenceFold[Plus,{1,1},{0,0,0}]", "5")]),
+    f("SequenceFoldList", "SequenceFoldList[f, {x, y}, {a, b, ...}] is the list of the steps of SequenceFold").args(3, 3).parts(|cx, a| sequence_fold(cx, a, true)).examples(&[("SequenceFoldList[Plus,{1,1},{0,0,0}]", "{1,1,2,3,5}")]),
+    f("Comap", "Comap[{f, g}, x] is {f[x], g[x]}").attrs(OPERATOR).args(2, 3).parts(|_, a| told(if a.len() > 2 { "Map[#[a2]&,a1,a3]" } else { "Map[#[a2]&,a1]" }, a)).examples(&[("Comap[{f,g},x]", "{f[x],g[x]}"), ("Comap[{Total,Length}][{3,4,8}]", "{15,3}")]),
+    f("ComapApply", "ComapApply[{f, g}, {a, b}] is {f[a, b], g[a, b]}").attrs(OPERATOR).args(2, 2).parts(|_, a| told("Map[Apply[#,a2]&,a1]", a)).examples(&[("ComapApply[{Plus,Times},{3,4}]", "{7,12}")]),
+    f("SubsetMap", "SubsetMap[f, l, {i, j, ...}] puts the elements of f[{l[[i]], l[[j]], ...}] into the places i, j, ... of l").args(2, 3).parts(subset_map).on_head(|_, h, a| Ok(match (h.args(), a) {
+        ([f, at], [l]) => Out::Eval(Expr::call("SubsetMap", vec![f.clone(), l.clone(), at.clone()])),
+        _ => Out::Same,
+    })).examples(&[("SubsetMap[Reverse,{p,q,r,s},{1,2,4}]", "{s,q,r,p}"), ("SubsetMap[Accumulate,{1,2,3},{1,3}]", "{1,2,4}")]),
+    f("ArrayFilter", "ArrayFilter[f, l, r] puts f of the r neighbours on each side and the element itself in the place of each element; at the ends the last element is repeated").args(3, 3).parts(array_filter)
+        .examples(&[("ArrayFilter[Max,{1,5,2,4},1]", "{5,5,5,4}"), ("ArrayFilter[f,{a,b},1]", "{f[{a,a,b}],f[{a,b,b}]}")]),
     f("Select", "Select[l, f] keeps the elements for which f is True").attrs(OPERATOR_LAST).args(2, 3).parts(select).examples(&[("Select[{1,2,3,4},EvenQ]", "{2,4}")]),
     f("SelectFirst", "SelectFirst[l, f] is the first element for which f is True").attrs(OPERATOR_LAST).args(2, 3).parts(|cx, a| {
         if a[1].expr().args_if(sym::RULE).is_some() {
@@ -77,11 +95,11 @@ pub(super) const FUNCTIONS: &[Function] = &[
         }
         search(cx, a[0].clone(), a[1].clone(), false, Box::new(|_, k| Ok(Out::Done(Expr::from(k as i64)))))
     }).examples(&[("LengthWhile[{2,4,5,6},EvenQ]", "2")]),
-    f("AllTrue", "AllTrue[l, f]: is f True for all elements?").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| quantified(cx, a, sym::AND, false)).examples(&[("AllTrue[{2,4},EvenQ]", "True")]),
-    f("AnyTrue", "AnyTrue[l, f]: is f True for some element?").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| quantified(cx, a, sym::OR, false)).examples(&[("AnyTrue[{1,3},EvenQ]", "False")]),
-    f("NoneTrue", "NoneTrue[l, f]: is f True for no element?").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| quantified(cx, a, sym::OR, true)).examples(&[("NoneTrue[{1,3},EvenQ]", "True")]),
+    f("AllTrue", "AllTrue[l, f]: is f True for all elements? AllTrue[l, f, n]: for all parts at level n?").attrs(OPERATOR_LAST).args(2, 3).parts(|cx, a| quantified(cx, a, sym::AND, false)).examples(&[("AllTrue[{2,4},EvenQ]", "True")]),
+    f("AnyTrue", "AnyTrue[l, f]: is f True for some element? AnyTrue[l, f, n]: for some part at level n?").attrs(OPERATOR_LAST).args(2, 3).parts(|cx, a| quantified(cx, a, sym::OR, false)).examples(&[("AnyTrue[{1,3},EvenQ]", "False")]),
+    f("NoneTrue", "NoneTrue[l, f]: is f True for no element? NoneTrue[l, f, n]: for no part at level n?").attrs(OPERATOR_LAST).args(2, 3).parts(|cx, a| quantified(cx, a, sym::OR, true)).examples(&[("NoneTrue[{1,3},EvenQ]", "True")]),
     f("Pick", "Pick[l, s, p] keeps the elements of l where s has p, or True").args(2, 3).parts(pick_by).examples(&[("Pick[{a,b,c},{1,0,1},1]", "{a,c}")]),
-    f("Array", "Array[f, n] is {f[1], ..., f[n]}").args(2, 3).parts(array).examples(&[("Array[f,3]", "{f[1],f[2],f[3]}"), ("Array[f,{2,2},0]", "{{f[0,0],f[0,1]},{f[1,0],f[1,1]}}")]),
+    f("Array", "Array[f, n] is {f[1], ..., f[n]}; Array[f, n, {a, b}] takes n numbers from a to b, Array[f, n, 1, h] has h in place of the list").args(2, 4).parts(array).examples(&[("Array[f,3]", "{f[1],f[2],f[3]}"), ("Array[f,{2,2},0]", "{{f[0,0],f[0,1]},{f[1,0],f[1,1]}}")]),
     f("Inner", "Inner[f, u, v, g] is g[f[u1, v1], f[u2, v2], ...]").args(3, 4).parts(inner).examples(&[("Inner[f,{a,b},{x,y},g]", "g[f[a,x],f[b,y]]")]),
     f("Outer", "Outer[f, u, v] is the table of all f[ui, vj]").args(2, usize::MAX).parts(outer).examples(&[("Outer[f,{a,b},{x,y}]", "{{f[a,x],f[a,y]},{f[b,x],f[b,y]}}")]),
 ];
@@ -115,6 +133,32 @@ fn map(cx: &mut Cx, a: &[Val]) -> R {
     let (f, v) = (&a[0], &a[1]);
     if cx.is_open(v.expr()) {
         return Ok(Out::Same);
+    }
+    // Heads -> True: a head is a part like the others, one level below the call
+    let mut a = a;
+    if let Some([k, on]) = a.last().and_then(|o| o.expr().args_if(sym::RULE)).filter(|_| a.len() > 2) {
+        if !k.is_sym("Heads") || !(on.is(sym::TRUE) || on.is(sym::FALSE)) {
+            return cx.refuse(Kind::Unsupported, "Map knows the option Heads -> True or False");
+        }
+        let heads = on.is(sym::TRUE);
+        a = &a[..a.len() - 1];
+        if heads {
+            let Some((lo, hi)) = a.get(2).map_or(Ok(Some((1, 1))), |l| levels(cx, l.expr()))? else { return Ok(Out::Same) };
+            if lo < 0 || v.expr().depth() as i64 > DEEPEST {
+                return cx.refuse(Kind::Unsupported, "With heads, the levels are counted from the outside here, and up to 200 of them");
+            }
+            fn go(cx: &Cx, f: &Expr, e: &Expr, at: i64, lo: i64, hi: i64) -> Result<Expr, Stop> {
+                cx.spend(8)?;
+                let r = if view::is_atom(e) || at >= hi {
+                    e.clone()
+                } else {
+                    let h = go(cx, f, e.head(), at + 1, lo, hi)?;
+                    Expr::apply(h, (0..e.len()).map(|k| go(cx, f, &e.at(k).expect("a part"), at + 1, lo, hi)).collect::<Result<_, _>>()?)
+                };
+                Ok(if at >= lo { Expr::apply(f.clone(), vec![r]) } else { r })
+            }
+            return Ok(Out::Eval(guard(go(cx, &f.guarded(), v.expr(), 0, lo, hi)?, v.firm())));
+        }
     }
     let Some((lo, hi)) = a.get(2).map_or(Ok(Some((1, 1))), |l| levels(cx, l.expr()))? else { return Ok(Out::Same) };
     if let Some(l) = a.get(2) {
@@ -191,12 +235,44 @@ fn map_indexed(cx: &mut Cx, a: &[Val]) -> R {
     if view::is_atom(v.expr()) {
         return value(cx, v.clone());
     }
+    if let Some(l) = a.get(2) {
+        let Some((lo, hi)) = levels(cx, l.expr())? else { return Ok(Out::Same) };
+        cx.owes(&l.firm());
+        if (lo, hi) != (1, 1) {
+            if v.expr().depth() as i64 > DEEPEST {
+                return cx.refuse(Kind::Budget, "This is nested too deeply to go through level by level");
+            }
+            return Ok(Out::Eval(indexed(cx, f, v, &mut vec![], lo, hi)?));
+        }
+    }
     let at = |k: usize| match v.expr().as_assoc().and_then(|a| a.nth(k)) {
         Some((k, _)) => Expr::list(vec![Expr::fn1(sym::KEY, k.clone())]),
         None => Expr::ints(vec![k as i64 + 1]),
     };
     let c: Result<_, Stop> = v.els().enumerate().map(|(k, x)| cx.spend(16).map(|_| Expr::apply(f.guarded(), vec![x.guarded(), at(k)]))).collect();
     Ok(super::part::filled(v, c?))
+}
+/// `f[part, position]` for the parts at the levels from `lo` to `hi`, inner ones first; -1 are the atoms.
+fn indexed(cx: &Cx, f: &Val, v: &Val, at: &mut Vec<Expr>, lo: i64, hi: i64) -> Result<Expr, Stop> {
+    cx.spend(16 + at.len() as u64)?;
+    let (v, atoms, deep) = (&seen(v), lo < 0, at.len() as i64);
+    let (e, leaf) = (v.expr(), view::is_atom(v.expr()));
+    let r = if leaf || !atoms && deep >= hi {
+        v.guarded()
+    } else {
+        let mut c = vec![];
+        for k in 0..v.len() {
+            at.push(e.as_assoc().and_then(|a| a.nth(k)).map_or_else(|| Expr::from(k as i64 + 1), |p| Expr::fn1(sym::KEY, p.0.clone())));
+            c.push(indexed(cx, f, &v.el(k), at, lo, hi)?);
+            at.pop();
+        }
+        let r = match e.as_assoc() {
+            Some(a) => Expr::of(sym::ASSOCIATION, a.iter().zip(c).map(|(p, x)| Expr::fn2(sym::RULE, p.0.clone(), x)).collect()),
+            None => e.with_args(c),
+        };
+        guard(r, v.prov().level())
+    };
+    Ok(if atoms && leaf || !atoms && deep >= lo { Expr::apply(f.guarded(), vec![r, pack(at.clone())]) } else { r })
 }
 /// The lists in `v`, all of the same length. `None`: nobody knows yet.
 fn rows(cx: &Cx, v: Vec<Val>, name: &str) -> Result<Option<(Vec<Val>, usize)>, Stop> {
@@ -214,6 +290,23 @@ fn rows(cx: &Cx, v: Vec<Val>, name: &str) -> Result<Option<(Vec<Val>, usize)>, S
 fn map_thread(cx: &mut Cx, a: &[Val]) -> R {
     if !listed(cx, a[1].expr(), "MapThread")? {
         return Ok(Out::Same);
+    }
+    if let Some(n) = a.get(2) {
+        let Some(n) = times(cx, n.expr(), "MapThread")? else { return Ok(Out::Same) };
+        fn down(cx: &Cx, f: &Val, v: Vec<Val>, n: usize) -> Result<Option<Expr>, Stop> {
+            cx.spend(8 * v.len() as u64 + 8)?;
+            if n == 0 {
+                return Ok(Some(Expr::apply(f.guarded(), v.iter().map(Val::guarded).collect())));
+            }
+            let Some((v, m)) = rows(cx, v, "MapThread")? else { return Ok(None) };
+            let c: Result<Option<Vec<Expr>>, Stop> = (0..m).map(|k| down(cx, f, v.iter().map(|x| x.el(k)).collect(), n - 1)).collect();
+            Ok(c?.map(|c| guard(Expr::list(c), v.iter().fold(Prov::NONE, |p, x| p.and(&x.prov().level())))))
+        }
+        if n as i64 > DEEPEST {
+            return cx.refuse(Kind::Budget, "This is nested too deeply to go through level by level");
+        }
+        cx.owes(&a[1].prov().level().and(&a[2].firm()));
+        return Ok(down(cx, &a[0], a[1].els().collect(), n)?.map_or(Out::Same, Out::Eval));
     }
     let Some((v, n)) = rows(cx, a[1].els().collect(), "MapThread")? else { return Ok(Out::Same) };
     cx.spend(8 * (n as u64).saturating_mul(v.len() as u64))?;
@@ -324,7 +417,12 @@ struct Steps {
     going: bool,
     /// Nobody said how many steps there may be, so running out of them is no result.
     free: bool,
+    /// So many of the last values at most, once there are `least` of them.
     m: usize,
+    least: usize,
+    /// How many of the last values `f` gets, and what comes after them: the elements of a list, from this one on.
+    past: usize,
+    with: Option<(Val, usize)>,
     /// How many more times at most, and how many times when the test has failed.
     max: usize,
     extra: i64,
@@ -342,9 +440,10 @@ impl Steps {
             }
             return self.end(cx, true);
         }
-        if self.seen.len() >= self.m {
+        if self.seen.len() >= self.least {
             self.testing = true;
-            let last: Vec<&Val> = self.seen[self.seen.len() - self.m..].iter().collect();
+            cx.spend(self.m.min(self.seen.len()) as u64)?;
+            let last: Vec<&Val> = self.seen[self.seen.len().saturating_sub(self.m)..].iter().collect();
             return Ok(Out::Then(call(&self.test, &last), self));
         }
         self.apply()
@@ -352,10 +451,17 @@ impl Steps {
     fn apply(mut self: Box<Self>) -> R {
         self.testing = false;
         self.max -= 1;
-        let e = call(&self.f, &[self.seen.last().expect("there is a first value")]);
+        let mut x: Vec<&Val> = self.seen[self.seen.len() - self.past..].iter().collect();
+        let next = self.with.as_ref().map(|(l, k)| l.el(*k));
+        x.extend(&next);
+        let e = call(&self.f, &x);
+        if let Some(w) = &mut self.with {
+            w.1 += 1;
+        }
         // Values that nobody asks for any more are given up, a few at a time.
-        if !self.list && self.seen.len() > 2 * self.m + 64 {
-            self.seen.drain(..self.seen.len() - self.m);
+        let keep = self.m.max(self.past);
+        if !self.list && self.seen.len() > keep.saturating_mul(2).saturating_add(64) {
+            self.seen.drain(..self.seen.len() - keep);
         }
         Ok(Out::Then(e, self))
     }
@@ -413,12 +519,8 @@ fn most(cx: &Cx, e: Option<&Val>, name: &str) -> Result<Option<usize>, Stop> {
 }
 fn nest_while(cx: &mut Cx, a: &[Val], all: bool) -> R {
     let name = if all { "NestWhileList" } else { "NestWhile" };
-    let m = match a.get(3).map(|m| m.expr()) {
-        None => 1,
-        Some(m) => match m.as_i64() {
-            Some(m) if m > 0 => m as usize,
-            _ => return cx.refuse(Kind::Unsupported, format!("{name} can test the last 1, 2, ... values, and here is {}", m.text(40).0)),
-        },
+    let Some((least, m)) = a.get(3).map_or(Some((1, 1)), |m| last(m.expr())) else {
+        return cx.refuse(Kind::Unsupported, format!("{name} can test the last 1, 2, ... values, All of them, or from {{least, most}}, and here is {}", a[3].expr().text(40).0));
     };
     let Some(max) = most(cx, a.get(4), name)? else { return Ok(Out::Same) };
     let extra = match a.get(5).map(|n| n.expr().as_i64()) {
@@ -434,7 +536,111 @@ fn nest_while(cx: &mut Cx, a: &[Val], all: bool) -> R {
         b[5] = Expr::from(extra);
         return Ok(Out::Eval(Expr::fn1(sym::LAST, Expr::call("NestWhileList", b))));
     }
-    Box::new(Steps { f: a[0].clone(), test: a[2].clone(), going: true, free: false, m, max, extra, list: all, seen: vec![a[1].clone()], level, testing: false }).next(cx)
+    Box::new(Steps { f: a[0].clone(), test: a[2].clone(), going: true, free: false, m, least, past: 1, with: None, max, extra, list: all, seen: vec![a[1].clone()], level, testing: false }).next(cx)
+}
+/// How many of the last values a test needs, and how many it gets at most: `3`, `All` or `{2, 5}`.
+fn last(e: &Expr) -> Option<(usize, usize)> {
+    let many = |e: &Expr| if e.is(sym::ALL) || e.is(sym::INFINITY) { Some(usize::MAX) } else { e.as_i64().and_then(|n| usize::try_from(n).ok()).filter(|n| *n > 0) };
+    match e.args_if(sym::LIST) {
+        Some([a, b]) => Some((many(a)?, many(b)?)).filter(|(a, b)| a <= b && *a < usize::MAX),
+        Some([a]) => Some((many(a)?, usize::MAX)),
+        Some(_) => None,
+        None => many(e).map(|m| (if m == usize::MAX { 1 } else { m }, m)),
+    }
+}
+/// `FoldWhile[f, x, l, t]`, `FoldWhile[f, l, t]`, and with a number of values for the test at the end.
+fn fold_while(cx: &mut Cx, a: &[Val], all: bool) -> R {
+    let name = if all { "FoldWhileList" } else { "FoldWhile" };
+    let many = if a.len() > 3 { last(a[a.len() - 1].expr()) } else { None };
+    let (b, (least, m)) = match many {
+        Some(m) => (&a[..a.len() - 1], m),
+        None => (a, (1, 1)),
+    };
+    let (x, l, from) = match b {
+        [_, l, _] => (None, l, 1),
+        [_, x, l, _] => (Some(x.clone()), l, 0),
+        _ => return cx.refuse(Kind::Input, format!("{name} needs a function, a value, a list and a test")),
+    };
+    if !listed(cx, l.expr(), name)? {
+        return Ok(Out::Same);
+    }
+    let Some(x) = x.or_else(|| (l.len() > 0).then(|| l.el(0))) else { return cx.refuse(Kind::Input, format!("{name} of an empty list needs a value to start with")) };
+    let level = a[a.len() - 1].firm().and(&l.prov().level());
+    let test = b[b.len() - 1].clone();
+    Box::new(Steps { f: a[0].clone(), test, going: true, free: false, m, least, past: 1, with: Some((l.clone(), from)), max: l.len() - from, extra: 0, list: all, seen: vec![x], level, testing: false }).next(cx)
+}
+fn sequence_fold(cx: &mut Cx, a: &[Val], all: bool) -> R {
+    let name = if all { "SequenceFoldList" } else { "SequenceFold" };
+    if !listed(cx, a[1].expr(), name)? || !listed(cx, a[2].expr(), name)? {
+        return Ok(Out::Same);
+    }
+    if a[1].len() == 0 {
+        return cx.refuse(Kind::Input, format!("{name} needs at least one value to start with"));
+    }
+    let (seen, l) = (a[1].els().collect::<Vec<_>>(), a[2].clone());
+    let level = a[1].prov().level().and(&l.prov().level());
+    // No test: every element of the list is used
+    Box::new(Steps { f: a[0].clone(), test: Val::plain(Expr::null()), going: true, free: false, m: 1, least: usize::MAX, past: seen.len(), max: l.len(), with: Some((l, 0)), extra: 0, list: all, seen, level, testing: false }).next(cx)
+}
+/// `SubsetMap[f, l, places]`: as many values as there are places, each into its own.
+fn subset_map(cx: &mut Cx, a: &[Val]) -> R {
+    let [f, l, at] = a else { return Ok(Out::Same) };
+    if !listy(cx, l.expr(), "SubsetMap")? {
+        return Ok(Out::Same);
+    }
+    let s = at.expr();
+    let list_of = |v: Vec<Expr>| Expr::list(v.into_iter().map(|k| Expr::list(vec![k])).collect());
+    let places = if s.head_sym() == Some(sym::SPAN) || s.is(sym::ALL) {
+        let all = Expr::call("Part", vec![Expr::ints((1..=l.len() as i64).collect()), s.clone()]);
+        let (f, l) = (f.clone(), l.clone());
+        return after(all, move |_, v| Ok(Out::Eval(Expr::call("SubsetMap", vec![f.guarded(), l.guarded(), v.guarded()]))));
+    } else if s.is_list() && s.len() > 0 && !(0..s.len()).any(|k| s.at(k).is_some_and(|x| x.is_list())) {
+        list_of((0..s.len()).filter_map(|k| s.at(k)).collect())
+    } else if s.is_list() {
+        s.clone()
+    } else {
+        return cx.refuse(Kind::Input, "SubsetMap needs a list of places, such as {1, 3}");
+    };
+    cx.spend(16 * places.len() as u64)?;
+    cx.owes(&at.firm());
+    let (f, l, n) = (f.clone(), l.clone(), places.len());
+    let part = Expr::call("Extract", vec![l.guarded(), places.clone()]);
+    after(Expr::apply(f.guarded(), vec![part]), move |cx, v| {
+        if !v.is_list() || v.len() != n {
+            return if cx.is_open(v.expr()) { Ok(Out::Same) } else { cx.refuse(Kind::Input, format!("SubsetMap needs a function that gives a list of {n} values here")) };
+        }
+        let rules = (0..n).map(|k| Expr::fn2(sym::RULE, places.at(k).unwrap(), v.expr().at(k).unwrap())).collect();
+        Ok(Out::Eval(guard(Expr::call("ReplacePart", vec![l.guarded(), Expr::list(rules)]), v.firm())))
+    })
+}
+/// `ArrayFilter[f, l, r]`: a list, or an array with one distance for each level, or the same for two levels.
+fn array_filter(cx: &mut Cx, a: &[Val]) -> R {
+    let (f, v, r) = (&a[0], &a[1], a[2].expr());
+    if !listed(cx, v.expr(), "ArrayFilter")? {
+        return Ok(Out::Same);
+    }
+    let shape = super::lists::dimensions(cx, v.expr())?;
+    let far = |e: Expr| e.as_i64().and_then(|n| usize::try_from(n).ok()).filter(|n| *n < 1 << 20);
+    let r: Option<Vec<usize>> = if r.is_list() { (0..r.len()).map(|k| far(r.at(k)?)).collect() } else { far(r.clone()).map(|n| vec![n; shape.len()]) };
+    let Some(r) = r.filter(|r| r.len() == shape.len() && r.len() <= 8 && !shape.contains(&0)) else {
+        return cx.refuse(Kind::Input, "ArrayFilter needs an array and a distance of 0, 1, 2, ..., or one for each level");
+    };
+    let cells = shape.iter().zip(&r).fold(1u64, |t, (n, r)| t.saturating_mul(*n as u64).saturating_mul(2 * *r as u64 + 1));
+    cx.spend(cells.saturating_mul(8))?;
+    let _room = cx.reserve(cells.saturating_mul(16))?;
+    fn window(v: &Expr, at: &[usize], r: &[usize], shape: &[usize]) -> Expr {
+        let Some((k, rest)) = at.split_first() else { return v.clone() };
+        let near = |d: usize| v.at((k + d).saturating_sub(r[0]).min(shape[0] - 1)).expect("within the array");
+        pack((0..=2 * r[0]).map(|d| window(&near(d), rest, &r[1..], &shape[1..])).collect())
+    }
+    fn go(f: &Expr, v: &Expr, at: &mut Vec<usize>, r: &[usize], shape: &[usize]) -> Expr {
+        if at.len() == shape.len() {
+            return Expr::apply(f.clone(), vec![window(v, at, r, shape)]);
+        }
+        let n = shape[at.len()];
+        Expr::list((0..n).map(|k| { at.push(k); let e = go(f, v, at, r, shape); at.pop(); e }).collect())
+    }
+    Ok(Out::Eval(guard(go(&f.guarded(), v.expr(), &mut vec![], &r, &shape), v.firm().and(&a[2].firm()))))
 }
 /// Whoever wants more steps than this says how many.
 const MOST_STEPS: usize = 100_000;
@@ -444,7 +650,7 @@ fn fixed(cx: &mut Cx, a: &[Val], all: bool) -> R {
     let (max, free) = if max == usize::MAX { (MOST_STEPS, true) } else { (max, false) };
     let test = o.into_iter().next().map_or(Expr::symbol(sym::SAMEQ), |o| o.1);
     let level = a[2..].iter().fold(Prov::NONE, |p, x| p.and(&x.firm()));
-    Box::new(Steps { f: a[0].clone(), test: Val::plain(test), going: false, free, m: 2, max, extra: 0, list: all, seen: vec![a[1].clone()], level, testing: false }).next(cx)
+    Box::new(Steps { f: a[0].clone(), test: Val::plain(test), going: false, free, m: 2, least: 2, past: 1, with: None, max, extra: 0, list: all, seen: vec![a[1].clone()], level, testing: false }).next(cx)
 }
 
 // ---------- tests of elements ----------
@@ -487,11 +693,25 @@ fn quantified(cx: &mut Cx, a: &[Val], by: quod_expr::Sym, not: bool) -> R {
     if !listy(cx, a[0].expr(), "This function")? {
         return Ok(Out::Same);
     }
+    if let Some(n) = a.get(2) {
+        let parts = Expr::call("Level", vec![a[0].guarded(), Expr::list(vec![n.guarded()])]);
+        let name = if not { "NoneTrue" } else if by == sym::OR { "AnyTrue" } else { "AllTrue" };
+        return Ok(Out::Eval(Expr::call(name, vec![parts, a[1].guarded()])));
+    }
     let c = calls(cx, &a[1], &a[0])?;
     let r = Expr::of(by, c);
     Ok(Out::Eval(guard(if not { Expr::fn1(sym::NOT, r) } else { r }, a[0].prov().level().firm())))
 }
 fn select(cx: &mut Cx, a: &[Val]) -> R {
+    // Select[l -> "Index", f] is Select[l, f -> "Index"]
+    if let Some([l, w]) = a[0].expr().args_if(sym::RULE) {
+        let f = Expr::fn2(sym::RULE, a[1].guarded(), w.clone());
+        let v = [Expr::fn1(sym::FIRST, a[0].guarded()), f];
+        if !l.is_list() && !cx.is_open(l) {
+            return cx.refuse(Kind::Input, "Select needs a list in front of the arrow");
+        }
+        return Ok(Out::Eval(Expr::call("Select", v.into_iter().chain(a[2..].iter().map(Val::guarded)).collect())));
+    }
     let l = a[0].clone();
     if !listy(cx, l.expr(), "Select")? {
         return Ok(Out::Same);
@@ -635,7 +855,14 @@ fn array(cx: &mut Cx, a: &[Val]) -> R {
     let Some(dims) = dims else { return Ok(Out::Same) };
     let one = Expr::from(1);
     let from = a.get(2).map_or(&one, |o| o.expr());
-    let from: Vec<Expr> = if from.is_list() { (0..from.len()).map(|k| from.at(k).unwrap()).collect() } else { vec![from.clone(); dims.len()] };
+    // {a, b} for one direction, and a list of such pairs for more, say where to begin and where to end
+    let pair = |e: &Expr| e.args_if(sym::LIST).filter(|v| v.len() == 2).map(|v| [v[0].clone(), v[1].clone()]).or_else(|| (e.is_list() && e.len() == 2).then(|| [e.at(0).unwrap(), e.at(1).unwrap()]));
+    let ends: Option<Vec<[Expr; 2]>> = if dims.len() == 1 { pair(from).map(|p| vec![p]) } else if from.is_list() && from.len() == dims.len() { (0..from.len()).map(|k| pair(&from.at(k)?)).collect() } else { None };
+    let step: Vec<Expr> = match &ends {
+        Some(e) => e.iter().zip(&dims).map(|(e, n)| Expr::fn2(sym::TIMES, Expr::fn2(sym::PLUS, e[1].clone(), Expr::fn2(sym::TIMES, Expr::from(-1), e[0].clone())), Expr::fn2(sym::POWER, Expr::from((*n - 1).max(1)), Expr::from(-1)))).collect(),
+        None => vec![Expr::from(1); dims.len()],
+    };
+    let from: Vec<Expr> = if let Some(e) = ends { e.into_iter().map(|[a, _]| a).collect() } else if from.is_list() { (0..from.len()).map(|k| from.at(k).unwrap()).collect() } else { vec![from.clone(); dims.len()] };
     if from.len() != dims.len() {
         return cx.refuse(Kind::Input, "Array needs a beginning for each dimension");
     }
@@ -648,21 +875,23 @@ fn array(cx: &mut Cx, a: &[Val]) -> R {
     let total = dims.iter().fold(1u64, |t, n| t.saturating_mul(*n as u64 + 1));
     cx.spend(total.saturating_mul(16))?;
     let _room = cx.reserve(total.saturating_mul(64))?;
-    fn go(f: &Expr, dims: &[i64], from: &[Expr], at: &mut Vec<Expr>) -> Expr {
+    let h = a.get(3).map_or(Expr::symbol(sym::LIST), Val::guarded);
+    fn go(f: &Expr, h: &Expr, dims: &[i64], from: &[Expr], step: &[Expr], at: &mut Vec<Expr>) -> Expr {
         let Some((n, rest)) = dims.split_first() else { return Expr::apply(f.clone(), at.clone()) };
         let row = (0..*n).map(|k| {
-            at.push(match from[0].as_i64().and_then(|a| a.checked_add(k)) {
+            let unit = step[0].as_i64() == Some(1);
+            at.push(match from[0].as_i64().and_then(|a| a.checked_add(k)).filter(|_| unit) {
                 Some(i) => Expr::from(i),
-                None => Expr::fn2(sym::PLUS, from[0].clone(), Expr::from(k)),
+                None => Expr::fn2(sym::PLUS, from[0].clone(), if unit { Expr::from(k) } else { Expr::fn2(sym::TIMES, Expr::from(k), step[0].clone()) }),
             });
-            let r = go(f, rest, &from[1..], at);
+            let r = go(f, h, rest, &from[1..], &step[1..], at);
             at.pop();
             r
         });
-        Expr::list(row.collect())
+        Expr::apply(h.clone(), row.collect())
     }
     let look = a[1..].iter().fold(Prov::NONE, |p, x| p.and(&x.firm()));
-    Ok(Out::Eval(guard(go(&a[0].guarded(), &dims, &from, &mut vec![]), look)))
+    Ok(Out::Eval(guard(go(&a[0].guarded(), &h, &dims, &from, &step, &mut vec![]), look)))
 }
 fn inner(cx: &mut Cx, a: &[Val]) -> R {
     let (f, u, v) = (&a[0], &a[1], &a[2]);

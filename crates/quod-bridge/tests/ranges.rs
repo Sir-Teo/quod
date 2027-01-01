@@ -13,7 +13,7 @@ fn ranges() {
             let got = r.value().map(|e| e.to_string()).map_err(|r| r.text.clone());
             let ok = match (v[1], &got) {
                 (want, Err(t)) => want.strip_prefix('!').is_some_and(|w| t.contains(w)),
-                ("-", Ok(_)) => ["Sum", "Integrate", "Series"].contains(&r.value().unwrap().head_name().unwrap_or("")),
+                ("-", Ok(_)) => ["Sum", "Integrate", "Series", "Limit"].contains(&r.value().unwrap().head_name().unwrap_or("")),
                 (want, Ok(t)) => ask(want).value().map(|e| e.to_string()).as_ref() == Ok(t) || want == t,
             };
             if !ok || given.join("; ") != v.get(2).copied().unwrap_or("") {

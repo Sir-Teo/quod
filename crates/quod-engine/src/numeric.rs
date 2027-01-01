@@ -130,6 +130,25 @@ fn ln_gamma(x: f64) -> f64 {
     (y - 0.5) * y.ln() - y + 0.5 * (2.0 * PI).ln() + (1.0 / 12.0 - z * (1.0 / 360.0 - z * (1.0 / 1260.0 - z * (1.0 / 1680.0 - z / 1188.0)))) / y - p.ln()
 }
 
+/// The real w with w E^w = z: branch 0 from -1 up, branch -1 from -1 down.
+fn lambert(branch: i64, z: f64) -> Option<f64> {
+    if z == 0.0 && branch == 0 { return Some(0.0); }
+    let low = -(-1f64).exp();
+    if !z.is_finite() || z < low || !(branch == 0 || branch == -1 && z < 0.0) { return None; }
+    // Near -1/E both branches leave -1 like a square root
+    let p = (2.0 * (z / -low + 1.0)).max(0.0).sqrt();
+    let mut w = match branch { 0 if z > 3.0 => z.ln() - z.ln().ln(), 0 => p.min(1.0 + z.abs()) - 1.0, _ if z > -0.25 => (-z).ln() - (-(-z).ln()).ln(), _ => -1.0 - p };
+    for _ in 0..60 {
+        // Halley's step for w - z E^-w
+        let t = z * (-w).exp();
+        let (f, up) = (w - t, 1.0 + t);
+        let d = f / (up + 0.5 * f * t / up);
+        if !d.is_finite() { break; }
+        w -= d;
+        if d.abs() <= 1e-16 * (1.0 + w.abs()) { break; }
+    }
+    ((w * w.exp() - z).abs() <= 1e-13 * (z.abs() + 1e-300)).then_some(w)
+}
 /// Complex floating-point value with variables bound by `env`.
 pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
     let (h, a) = match e.node() {
@@ -159,6 +178,11 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
     let one = c(1.0, 0.0);
     let i = c(0.0, 1.0);
     match (h, a.len()) {
+        ("ProductLog", 1 | 2) => {
+            let branch = if a.len() == 2 { a[0].as_i64()? } else { 0 };
+            let z = eval(a.last()?, env)?;
+            return if z.im == 0.0 { lambert(branch, z.re).map(|w| c(w, 0.0)) } else { None };
+        }
         ("Plus", _) => return a.iter().try_fold(c(0.0, 0.0), |s, x| Some(s.add(eval(x, env)?))),
         ("Times", _) => return a.iter().try_fold(one, |s, x| Some(s.mul(eval(x, env)?))),
         ("Power", 2) => {
@@ -630,4 +654,23 @@ pub fn agree(a: &Expr, b: &Expr) -> Option<usize> {
         }
     }
     if n >= 8 { Some(n) } else { None }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lambert;
+    #[test]
+    fn product_logarithm_undoes_w_times_e_to_the_w() {
+        for k in -79..400 {
+            let w = k as f64 / 80.0;
+            let got = lambert(0, w * w.exp()).unwrap();
+            assert!((got - w).abs() < 1e-7 * (1.0 + w.abs()), "{w} {got}");
+            let (v, z) = (-1.0 - (k + 80) as f64 / 40.0, |v: f64| v * v.exp());
+            let got = lambert(-1, z(v)).unwrap();
+            assert!((got - v).abs() < 1e-7 * v.abs(), "{v} {got}");
+        }
+        assert_eq!(lambert(0, -0.4), None);
+        assert_eq!(lambert(-1, 1.0), None);
+        assert!((lambert(0, 1.0).unwrap() - 0.567_143_290_409_783_8).abs() < 1e-15);
+    }
 }

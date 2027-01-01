@@ -161,7 +161,7 @@ fn coefficient(cx: &mut Cx, a: &[Expr]) -> F {
     let Some([x, at, n]) = a[1].args_if(sym::LIST) else { return cx.refuse(Kind::Input, "Write one coefficient as SeriesCoefficient[f, {x, a, n}]") };
     crate::calculus::unknown(cx, x)?;
     let Some(n) = n.as_i64() else {
-        return if n.as_rat().is_some() { cx.refuse(Kind::Unsupported, "SeriesCoefficient works with whole powers") } else { Ok(Found::Nothing) };
+        return if n.as_rat().is_some() { cx.refuse(Kind::Unsupported, "SeriesCoefficient works with whole powers") } else { crate::forms::general(cx, &a[0], x, at, n) };
     };
     if n.abs() > 2000 {
         return cx.refuse(Kind::Budget, "This coefficient is too far out in the series");
@@ -176,6 +176,12 @@ fn coefficient(cx: &mut Cx, a: &[Expr]) -> F {
     }
     let s = cx.value(&Expr::call("Series", vec![a[0].clone(), Expr::list(vec![x.clone(), at.clone(), Expr::from(n.max(0))])]))?;
     if s.head_name() == Some("Series") {
+        // E^(1/x) has all negative powers of x
+        if at.is_int(0) {
+            if let Some(v) = crate::forms::essential(cx, &a[0], x, n)? {
+                return Ok(Found::Weak(v, Basis::Certified));
+            }
+        }
         return Ok(Found::Nothing);
     }
     // Where the series ends says how far it knows the coefficients.

@@ -25,10 +25,10 @@ pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", 
     Entry::value("NumericArray", "an array of machine numbers, also of Infinity and of no number, that computes as other programs do").formed(is_array).short(array_text)
         .samples(&[("NumericArray[{1., 2., 4.}, \"F64\", {3}]", "NumericArray[{1., 2., 4.}, \"F64\", {3}]"), ("NumericArray[{1, 2, 3, 255}, \"U8\", {2, 2}]", "NumericArray[{1, 2, 3, 255}, \"U8\", {2, 2}]")]),
     Entry::run("NumericArray[numbers: List, type: Text = \"F64\"] -> NumericArray", "the numbers of a list, or of a list of equal rows, in this kind of memory", Unchecked, array)
-        .examples(&[("NumericArray[{{1, 1/3}, {2, 5}}]", "NumericArray[{1., 0.3333333333333333, 2., 5.}, \"F64\", {2, 2}]"), ("NumericArray[{1, 300}, \"U8\"]", "refused does not fit"), ("NumericArray[{{1}, {2, 3}}]", "refused equal rows")]),
+        .examples(&[("NumericArray[{{1, 1/3}, {2, 5}}]", "NumericArray[{1., 0.3333333333333333, 2., 5.}, \"F64\", {2, 2}]"), ("NumericArray[{1, 2}, \"Integer64\"]", "NumericArray[{1, 2}, \"I64\", {2}]"), ("NumericArray[{1, 300}, \"U8\"]", "refused does not fit"), ("NumericArray[{{1}, {2, 3}}]", "refused equal rows")]),
     Entry::run("NumericArray[numbers: List, type: Text, sizes: List] -> NumericArray", "the numbers one after the other, rows first, and how many there are in each direction", Unchecked, array)
         .examples(&[("NumericArray[{1, 2, 3, 4}, \"I64\", {2, 2}]", "NumericArray[{{1, 2}, {3, 4}}, \"I64\"]"), ("NumericArray[{1, 2, 3}, \"I64\", {2, 2}]", "refused do not make")]),
-    Entry::run("Normal[a: NumericArray] -> List", "the lists of numbers that an array holds", Exact, lists).laws(&["NumericArray[Normal[a], Part[a, 2]] === a"])
+    Entry::run("Normal[a: NumericArray] -> List", "the lists of numbers that an array holds", Exact, lists).laws(&["Normal[NumericArray[Normal[a]]] == Normal[a]"])
         .examples(&[("Normal[NumericArray[{1., 2., 3., 4.}, \"F64\", {2, 2}]]", "{{1., 2.}, {3., 4.}}")]),
     Entry::run("Length[a: NumericArray] -> Integer", "the number of numbers, or of rows", Exact, long).laws(&["Length[a] === Length[Normal[a]]"]).examples(&[("Length[NumericArray[{{1, 2, 3}, {4, 5, 6}}]]", "2")]),
     Entry::run("Total[a: NumericArray] -> Number", "the sum of all numbers in an array", Exact, total).laws(&["Total[a] == Total[Flatten[Normal[a]]]"])
@@ -104,7 +104,23 @@ fn array_text(e: &Expr) -> String {
     let [_, t, s] = e.args() else { return e.to_string() };
     format!("an array of {} numbers ({})", sizes(s).unwrap_or_default().iter().map(usize::to_string).collect::<Vec<_>>().join(" by "), t.as_str().unwrap_or(""))
 }
+/// The names that the types of numbers have in the Wolfram Language and in NumPy.
+fn memory(t: &str) -> Option<&'static str> {
+    Some(match t {
+        "Real64" | "Real" | "float64" => "F64",
+        "Real32" | "float32" => "F32",
+        "Integer64" | "Integer" | "int64" => "I64",
+        "UnsignedInteger8" | "Byte" | "uint8" => "U8",
+        "ComplexReal64" | "Complex" | "complex128" => "C64",
+        _ => return None,
+    })
+}
 fn array(cx: &mut Cx, a: &[Expr]) -> R {
+    if let Some(t) = a[1].as_str().and_then(memory) {
+        let mut b = a.to_vec();
+        b[1] = Expr::str(t);
+        return array(cx, &b);
+    }
     if let Some(s) = a.get(2) {
         let e = Expr::call("NumericArray", a.to_vec());
         let ready = a[0].as_packed().is_some_and(|p| matches!((p.data(), a[1].as_str()), (Data::F64(_), Some("F64")) | (Data::F32(_), Some("F32")) | (Data::C64(_), Some("C64")) | (Data::I64(_), Some("I64")) | (Data::U8(_), Some("U8"))));

@@ -23,24 +23,34 @@ mod chance;
 pub mod claims;
 mod constrained;
 mod decimals;
+mod differential;
 mod endless;
+mod families;
 mod extension;
+mod flows;
+mod forms;
 mod fields;
 mod improper;
 mod likewise;
 mod matrices;
 pub mod numeric;
+mod numbers;
 mod old;
 mod pieces;
 mod products;
 mod reals;
+mod region;
 pub mod reply;
 mod several;
+mod sharp;
 pub mod special;
+mod spectral;
 mod spelling;
 mod sums;
 mod table;
 mod things;
+mod tool;
+mod within;
 
 use quod_kernel::{Function, Kernel, Package, Registry};
 use std::sync::{Arc, LazyLock};
@@ -59,6 +69,8 @@ pub static PACKAGES: &[Package] = &[
     package("real numbers", reals::FUNCTIONS),
     package("decimals", decimals::FUNCTIONS),
     package("more on matrices", matrices::FUNCTIONS),
+    package("functions of matrices", spectral::FUNCTIONS),
+    package("short forms", forms::FUNCTIONS), package("flows and best points", flows::FUNCTIONS),
     package("fields, steps and blocks", fields::FUNCTIONS),
     package("distributions", chance::LAWS_AS_FUNCTIONS),
     package("chance", chance::FUNCTIONS),

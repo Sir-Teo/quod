@@ -16,6 +16,8 @@ mod regex;
 pub(crate) mod seq;
 mod stats;
 pub(crate) mod strings;
+mod query;
+mod words;
 
 use crate::language::view;
 use crate::registry::{attr::*, f, Function, Imp, Out, Package};
@@ -27,7 +29,7 @@ pub(crate) use numbers::digits as digits_of;
 
 pub const PACKAGE: Package = Package { name: "data", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: stats::PRELUDE };
 
-const TABLES: &[&[Function]] = &[FUNCTIONS, assoc::FUNCTIONS, bits::FUNCTIONS, func::FUNCTIONS, lists::FUNCTIONS, logic::FUNCTIONS, matrix::FUNCTIONS, numbers::FUNCTIONS, order::FUNCTIONS, stats::FUNCTIONS, strings::FUNCTIONS];
+const TABLES: &[&[Function]] = &[FUNCTIONS, assoc::FUNCTIONS, bits::FUNCTIONS, func::FUNCTIONS, lists::FUNCTIONS, logic::FUNCTIONS, matrix::FUNCTIONS, numbers::FUNCTIONS, order::FUNCTIONS, stats::FUNCTIONS, strings::FUNCTIONS, query::FUNCTIONS, words::FUNCTIONS];
 const fn count() -> usize {
     let (mut n, mut t) = (0, 0);
     while t < TABLES.len() {
@@ -79,8 +81,14 @@ const FUNCTIONS: &[Function] = &[
     f("Rest", "all but the first element").args(1, 1).parts(|cx, a| part::all_but_one(cx, a, true)).examples(&[("Rest[{a,b,c}]", "{b,c}")]),
     f("Append", "Append[l, e] is l with e at the end").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| part::append(cx, a, false)).examples(&[("Append[{a,b},c]", "{a,b,c}")]),
     f("Prepend", "Prepend[l, e] is l with e in front").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| part::append(cx, a, true)).examples(&[("Prepend[{a,b},c]", "{c,a,b}")]),
-    f("Insert", "Insert[l, e, n] puts e at position n").args(3, 3).parts(part::insert).examples(&[("Insert[{a,b},x,2]", "{a,x,b}")]),
+    f("Insert", "Insert[l, e, n] puts e at position n; Insert[e, n] is a function that does so").args(2, 3).on_head(|_, h, a| Ok(match (h.args(), a) {
+        ([e, n], [l]) => Out::Eval(Expr::call("Insert", vec![l.clone(), e.clone(), n.clone()])),
+        _ => Out::Same,
+    })).parts(|cx, a| if a.len() < 3 { Ok(Out::Same) } else { part::insert(cx, a) }).examples(&[("Insert[{a,b},x,2]", "{a,x,b}")]),
     f("Delete", "Delete[l, n] takes out element n").attrs(OPERATOR_LAST).args(2, 2).parts(part::delete).examples(&[("Delete[{a,b,c},2]", "{a,c}")]),
-    f("ReplacePart", "ReplacePart[l, n -> e] puts e in the place of element n").attrs(OPERATOR_LAST).args(2, 2).parts(part::replace_part).examples(&[("ReplacePart[{a,b,c},2->x]", "{a,x,c}")]),
-    f("MapAt", "MapAt[f, l, n] applies f to element n").args(3, 3).parts(part::map_at).examples(&[("MapAt[f,{a,b,c},2]", "{a,f[b],c}")]),
+    f("ReplacePart", "ReplacePart[l, n -> e] puts e in the place of element n; ReplacePart[m, {i_, i_} -> e] in all places that fit").attrs(OPERATOR_LAST).args(2, 2).parts(part::replace_part).examples(&[("ReplacePart[{a,b,c},2->x]", "{a,x,c}")]),
+    f("MapAt", "MapAt[f, l, n] applies f to element n; MapAt[f, n] is a function that does so").args(2, 3).on_head(|_, h, a| Ok(match (h.args(), a) {
+        ([f, n], [l]) => Out::Eval(Expr::call("MapAt", vec![f.clone(), l.clone(), n.clone()])),
+        _ => Out::Same,
+    })).parts(|cx, a| if a.len() < 3 { Ok(Out::Same) } else { part::map_at(cx, a) }).examples(&[("MapAt[f,{a,b,c},2]", "{a,f[b],c}")]),
 ];

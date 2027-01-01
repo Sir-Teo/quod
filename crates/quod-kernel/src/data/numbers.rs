@@ -9,7 +9,7 @@ use quod_expr::{sym, Data, Expr, Node};
 use quod_num::{Int, Rat};
 
 pub(super) const FUNCTIONS: &[Function] = &[
-    f("Range", "Range[n] is {1, ..., n}; Range[a, b, d] goes from a to b in steps of d").attrs(LISTABLE).args(1, 3).run(Exact, range).examples(&[("Range[3]", "{1,2,3}"), ("Range[1,2,1/2]", "{1,3/2,2}")]),
+    f("Range", "Range[n] is {1, ..., n}; Range[a, b, d] goes from a to b in steps of d, and a may be a name if b - a is a number").attrs(LISTABLE).args(1, 3).run(Exact, range).examples(&[("Range[3]", "{1,2,3}"), ("Range[1,2,1/2]", "{1,3/2,2}")]),
     f("ConstantArray", "ConstantArray[c, n] is a list of n times c; {m, n} gives rows").args(2, 2).parts(|cx, a| {
         let n = a[1].expr();
         let Some(d) = (if n.is_list() { (0..n.len()).map(|k| n.at(k)?.as_i64()).collect::<Option<Vec<_>>>() } else { n.as_i64().map(|n| vec![n]) }) else { return Ok(Out::Same) };
@@ -57,7 +57,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
         let sum = sum(cx, &a[0])?;
         Ok(Out::Eval(Expr::fn2(sym::TIMES, Expr::frac(1, n), sum)))
     }).examples(&[("Mean[{1,2,4}]", "7/3")]),
-    f("Median", "the middle of the numbers in order").args(1, 1).run(Exact, |cx, a| {
+    f("Median", "the middle of the numbers in order; of a matrix that of each column").args(1, 1).run(Exact, |cx, a| {
+        if columns(cx, &a[0])? {
+            return Ok(said("Map[Median,Transpose[a1]]", a));
+        }
         let Some(x) = sorted(cx, &a[0], "Median")? else { return Ok(Out::Same) };
         let n = x.len();
         if n % 2 == 1 {
@@ -65,10 +68,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
         }
         Ok(Out::Eval(Expr::fn2(sym::TIMES, Expr::frac(1, 2), Expr::fn2(sym::PLUS, x[n / 2 - 1].clone(), x[n / 2].clone()))))
     }).examples(&[("Median[{1,5,2}]", "2"), ("Median[{1,2}]", "3/2")]),
-    f("Variance", "how far the numbers are from their average: the sum of the squares over n - 1").args(1, 1).run(Exact, |cx, a| variance(cx, &a[0])).examples(&[("Variance[{1,2,4}]", "7/3")]),
-    f("StandardDeviation", "the square root of the variance").args(1, 1).run(Exact, |cx, a| deviation(cx, &a[0])).examples(&[("StandardDeviation[{1,3}]", "Sqrt[2]")]),
+    f("Variance", "how far the numbers are from their average: the sum of the squares over n - 1").args(1, 1).run(Exact, |cx, a| if columns(cx, &a[0])? { Ok(said("Map[Variance,Transpose[a1]]", a)) } else { variance(cx, &a[0]) }).examples(&[("Variance[{1,2,4}]", "7/3")]),
+    f("StandardDeviation", "the square root of the variance").args(1, 1).run(Exact, |cx, a| if columns(cx, &a[0])? { Ok(said("Map[StandardDeviation,Transpose[a1]]", a)) } else { deviation(cx, &a[0]) }).examples(&[("StandardDeviation[{1,3}]", "Sqrt[2]")]),
     f("Accumulate", "Accumulate[l] is the list of the sums of the first 1, 2, ... elements").args(1, 1).parts(accumulate).examples(&[("Accumulate[{a,b,c}]", "{a,a+b,a+b+c}")]),
-    f("Differences", "the differences of neighbours").args(1, 2).parts(|cx, a| neighbours(cx, a, "Differences", |x, y| Expr::fn2(sym::PLUS, y, Expr::fn2(sym::TIMES, Expr::from(-1), x)))).examples(&[("Differences[{1,4,9}]", "{3,5}"), ("Differences[{1,4,9},2]", "{2}")]),
+    f("Differences", "the differences of neighbours; Differences[l, n] n times, and Differences[l, n, d] of elements d apart").args(1, 3).parts(|cx, a| if a.len() > 2 { told("Nest[Drop[#,a3]-Drop[#,-a3]&,a1,a2]", a) } else { neighbours(cx, a, "Differences", |x, y| Expr::fn2(sym::PLUS, y, Expr::fn2(sym::TIMES, Expr::from(-1), x))) }).examples(&[("Differences[{1,4,9}]", "{3,5}"), ("Differences[{1,4,9},2]", "{2}")]),
     f("Ratios", "the quotients of neighbours").args(1, 2).parts(|cx, a| neighbours(cx, a, "Ratios", |x, y| Expr::fn2(sym::TIMES, y, Expr::fn2(sym::POWER, x, Expr::from(-1))))).examples(&[("Ratios[{1,2,6}]", "{2,3}")]),
     f("MinMax", "MinMax[l] is {Min[l], Max[l]}").args(1, 2).run(Exact, |cx, a| {
         if !listy(cx, &a[0], "MinMax")? {
@@ -145,8 +148,17 @@ pub(super) const FUNCTIONS: &[Function] = &[
         d.reverse();
         Ok(Out::Done(Expr::int(undigits(cx, d, &b)?)))
     }).examples(&[("IntegerReverse[120]", "21")]),
-    f("FromDigits", "FromDigits[{1, 2}, b] is the number with these digits in base b").args(1, 2).run(Exact, from_digits).examples(&[("FromDigits[{1,2,3}]", "123"), ("FromDigits[\"ff\",16]", "255")]),
+    f("FromDigits", "FromDigits[{1, 2}, b] is the number with these digits in base b").args(1, 2).run(Exact, |cx, a| match (a[0].as_str(), a.get(1).and_then(|b| b.as_str())) {
+        (Some(s), Some("Roman")) => match from_roman(s) {
+            Some(n) => Ok(Out::Done(Expr::from(n))),
+            None => cx.refuse(Kind::Input, format!("\"{s}\" is no number in Roman numerals")),
+        },
+        _ => from_digits(cx, a),
+    }).examples(&[("FromDigits[\"XVII\",\"Roman\"]", "17"), ("FromDigits[{1,2,3}]", "123"), ("FromDigits[\"ff\",16]", "255")]),
     f("IntegerString", "IntegerString[n, b, k] writes n in base b, with at least k digits").attrs(LISTABLE).args(1, 3).run(Exact, |cx, a| {
+        if a.len() == 2 && a[1].as_str() == Some("Roman") {
+            return Ok(said("RomanNumeral[a1]", a));
+        }
         let Some((n, b)) = based(cx, a)? else { return Ok(Out::Same) };
         if b.to_i64().is_none_or(|b| b > 36) {
             return cx.refuse(Kind::Input, "There are digits for the bases from 2 to 36");
@@ -179,6 +191,30 @@ pub(super) const FUNCTIONS: &[Function] = &[
 ];
 const ROMAN: [(i64, &str); 13] = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")];
 
+/// A number as `RomanNumeral` writes it, and no other way: `IC` is not 99.
+fn from_roman(s: &str) -> Option<i64> {
+    let (mut rest, mut n) = (s.to_uppercase(), 0);
+    for (v, t) in ROMAN {
+        let most = if t.len() > 1 || "VLD".contains(t) { 1 } else { 3 };
+        for _ in 0..most {
+            let Some(r) = rest.strip_prefix(t).map(str::to_string) else { break };
+            (rest, n) = (r, n + v);
+        }
+    }
+    let mut back = String::new();
+    let mut m = n;
+    for (v, t) in ROMAN {
+        while m >= v {
+            back.push_str(t);
+            m -= v;
+        }
+    }
+    (rest.is_empty() && n > 0 && back == s.to_uppercase()).then_some(n)
+}
+/// Is it a matrix, whose columns are looked at one by one?
+fn columns(cx: &Cx, e: &Expr) -> Result<bool, Stop> {
+    Ok(e.is_list() && e.at(0).is_some_and(|r| r.is_list() && r.len() > 0) && super::lists::dimensions(cx, e)?.len() == 2)
+}
 fn machine(e: &Expr) -> bool {
     matches!(e.node(), Node::Real(_))
 }
@@ -190,7 +226,23 @@ fn range(cx: &mut Cx, a: &[Expr]) -> R {
         [a, b, d] => (a, b, d),
         _ => unreachable!("one to three arguments"),
     };
-    let (Some(x), Some(y), Some(s)) = (exact(lo), exact(hi), exact(d)) else { return Ok(Out::Same) };
+    let (Some(x), Some(y), Some(s)) = (exact(lo), exact(hi), exact(d)) else {
+        // From a name on, as far as the difference is a number: Range[x, x + 2]
+        if a.len() > 1 && a.iter().all(|e| !e.is_list() && !cx.is_open(e) || e.is_number() || e.bloom() != 0) && a.iter().any(|e| e.bloom() != 0) && a.iter().all(|e| e.as_str().is_none()) {
+            let far = Expr::fn2(sym::TIMES, Expr::fn2(sym::PLUS, hi.clone(), Expr::fn2(sym::TIMES, Expr::from(-1), lo.clone())), Expr::fn2(sym::POWER, d.clone(), Expr::from(-1)));
+            if let Some(q) = exact(&cx.value(&far)?) {
+                if q.is_neg() {
+                    return Ok(Out::Done(Expr::list(vec![])));
+                }
+                let n = q.floor().to_i64().filter(|n| *n < 1 << 30);
+                let Some(n) = n else { return cx.refuse(Kind::Budget, "This range is too long") };
+                cx.spend(16 * n as u64 + 16)?;
+                let at = |k: i64| Expr::fn2(sym::PLUS, lo.clone(), Expr::fn2(sym::TIMES, Expr::from(k), d.clone()));
+                return Ok(Out::Eval(Expr::list((0..=n).map(at).collect())));
+            }
+        }
+        return Ok(Out::Same);
+    };
     if s.is_zero() {
         return cx.refuse(Kind::Input, "A range needs a step that is not 0");
     }

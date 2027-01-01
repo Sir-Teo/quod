@@ -160,7 +160,7 @@ pub fn places(q: &Rat) -> Option<u32> {
 pub fn readable(e: &Expr) -> bool {
     match e.node() {
         Node::Str(_) => false,
-        Node::Fn(h, a) => h.as_sym().is_some_and(|h| matches!(h.name(), "Plus" | "Times" | "Power" | "Factorial" | "Binomial" | "Sqrt" | "Exp" | "Subtract" | "Divide" | "Minus" | "Gamma" | "Mod") || numeric::supported(h.name())) && a.iter().all(readable),
+        Node::Fn(h, a) => h.as_sym().is_some_and(|h| matches!(h.name(), "Plus" | "Times" | "Power" | "Factorial" | "Binomial" | "Sqrt" | "Exp" | "Subtract" | "Divide" | "Minus" | "Gamma" | "Mod" | "ProductLog") || numeric::supported(h.name())) && a.iter().all(readable),
         _ => true,
     }
 }

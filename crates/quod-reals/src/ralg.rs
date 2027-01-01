@@ -149,7 +149,14 @@ impl RealAlg {
     pub fn index(&self) -> usize {
         match &self.0 {
             Repr::Q(_) => 1,
-            Repr::R(_) => self.conjugates().ok().and_then(|v| v.iter().position(|r| r == self)).expect("a number is among the roots of its minimal polynomial") + 1,
+            Repr::R(_) => match self.conjugates() {
+                Ok(v) => v.iter().position(|r| r == self).expect("a number is among the roots of its minimal polynomial") + 1,
+                // The work was stopped on the way, and then nothing of this is shown
+                Err(_) => {
+                    crate::budget::poison();
+                    0
+                }
+            },
         }
     }
     /// The real roots of the minimal polynomial, increasing.

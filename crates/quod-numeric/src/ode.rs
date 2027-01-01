@@ -208,7 +208,8 @@ fn first_step(s: &mut Sys, o: &Options, t: f64, y: &[f64], f0: &[f64], dir: f64,
     let d2 = rms(&df, &sc) / h0;
     let m = d1.max(d2);
     let h1 = if !m.is_finite() { h0 * 1e-3 } else if m <= 1e-15 { (h0 * 1e-3).max(1e-6) } else { (0.01 / m).powf(0.2) };
-    (100.0 * h0).min(h1).min(span).min(o.h_max)
+    // A value that is almost 0 makes h0 so small that the clock could not tell the step from none
+    (100.0 * h0).max(1e-10 * t.abs()).min(h1.max(1e-13 * t.abs())).min(span).min(o.h_max)
 }
 
 /// Radau IIA with the linear algebra split into one real and one complex system.

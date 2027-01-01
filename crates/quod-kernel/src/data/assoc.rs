@@ -19,8 +19,8 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("MissingQ", "is it Missing[...]?").args(1, 1).run(Exact, |_, a| Ok(Out::Done(Expr::bool(a[0].head_sym() == Some(sym::MISSING))))).examples(&[("MissingQ[Missing[]]", "True")]),
     f("AssociationQ", "is it an association?").args(1, 1).run(Exact, |cx, a| Ok(if cx.is_open(&a[0]) { Out::Same } else { Out::Done(Expr::bool(a[0].as_assoc().is_some())) }))
         .examples(&[("AssociationQ[<|1->2|>]", "True")]),
-    f("Keys", "the keys of an association or of a list of rules").args(1, 1).parts(|cx, a| columns(cx, &a[0], true)).examples(&[("Keys[<|a->1,b->2|>]", "{a,b}")]),
-    f("Values", "the values of an association or of a list of rules").args(1, 1).parts(|cx, a| columns(cx, &a[0], false)).examples(&[("Values[<|a->1,b->2|>]", "{1,2}")]),
+    f("Keys", "the keys of an association or of a list of rules; Keys[as, f] puts f around each").args(1, 2).parts(|cx, a| if a.len() > 1 { told("Map[a2,Keys[a1]]", a) } else { columns(cx, &a[0], true) }).examples(&[("Keys[<|a->1,b->2|>]", "{a,b}")]),
+    f("Values", "the values of an association or of a list of rules; Values[as, f] puts f around each").args(1, 2).parts(|cx, a| if a.len() > 1 { told("Map[a2,Values[a1]]", a) } else { columns(cx, &a[0], false) }).examples(&[("Values[<|a->1,b->2|>]", "{1,2}")]),
     f("Lookup", "Lookup[as, k, d] is the value for k, or d if there is none").args(2, 3).parts(lookup).examples(&[("Lookup[<|a->1|>,b,0]", "0"), ("Lookup[<|a->1|>,{a}]", "{1}")]),
     f("KeyExistsQ", "KeyExistsQ[as, k]: does as have the key k?").attrs(OPERATOR_LAST).args(2, 2).parts(exists).examples(&[("KeyExistsQ[<|a->1|>,b]", "False")]),
     f("KeyTake", "KeyTake[as, {k, ...}] keeps only these keys").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| over(cx, a, take)).examples(&[("KeyTake[<|a->1,b->2|>,{b,c}]", "<|b->2|>")]),
@@ -29,7 +29,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("KeySelect", "KeySelect[as, f] keeps the keys for which f is True").attrs(OPERATOR_LAST).args(2, 2).parts(select).examples(&[("KeySelect[<|1->a,2->b|>,EvenQ]", "<|2->b|>")]),
     f("KeyMap", "KeyMap[f, as] applies f to the keys").attrs(OPERATOR).args(2, 2).parts(key_map).examples(&[("KeyMap[f,<|a->1|>]", "<|f[a]->1|>")]),
     f("KeyValueMap", "KeyValueMap[f, as] is the list of all f[k, v]").attrs(OPERATOR).args(2, 2).parts(key_value).examples(&[("KeyValueMap[f,<|a->1|>]", "{f[a,1]}")]),
-    f("KeySort", "KeySort[as] sorts by keys").args(1, 1).parts(|cx, a| {
+    f("KeySort", "KeySort[as] sorts by keys; KeySort[as, p] in the order p").args(1, 2).parts(|cx, a| {
+        if a.len() > 1 {
+            return told("KeyTake[a1,Sort[Keys[a1],a2]]", a);
+        }
         let Some(p) = pairs_of(cx, &a[0], "KeySort")? else { return Ok(Out::Same) };
         let keys: Vec<Expr> = p.iter().map(|p| p.0.clone()).collect();
         let order = super::order::ordering(cx, &keys)?;
@@ -71,7 +74,11 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("KeyComplement[{<|a->1,b->2|>,<|b->3|>}]", "<|a->1|>")]),
     f("JoinAcross", "JoinAcross[as, bs, k] joins the rows of two tables that have the same value for k").args(3, 4).parts(join_across)
         .examples(&[("JoinAcross[{<|a->1,b->2|>},{<|a->1,c->3|>},Key[a]]", "{<|a->1,b->2,c->3|>}")]),
-    f("Normal", "Normal[as] is the list of rules, and Normal[s] is a series without its remainder").args(1, 1).parts(|cx, a| match a[0].expr().as_assoc() {
+    f("Normal", "Normal[as] is the list of rules, Normal[s] is a series without its remainder, and Normal[Dataset[rows]] are the rows").args(1, 1).parts(|cx, a| match a[0].expr().as_assoc() {
+        None if a[0].expr().args_of("Dataset").is_some_and(|d| d.len() == 1) => {
+            let r = Val::new(a[0].expr().args()[0].clone(), a[0].prov().whole());
+            value(cx, r)
+        }
         Some(_) => {
             cx.spend(8 * a[0].len() as u64)?;
             let r = list((0..a[0].len()).map(|k| a[0].item(k)).collect(), a[0].prov().level());
@@ -92,7 +99,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
             }
         }
     }).examples(&[("Normal[1+x+O[x^2]]", "1+x"), ("Normal[<|a->1|>]", "{a->1}")]),
-    f("DeleteMissing", "DeleteMissing[l] leaves out what is Missing[...]").args(1, 1).parts(|cx, a| {
+    f("DeleteMissing", "DeleteMissing[l] leaves out what is Missing[...]; DeleteMissing[l, n] at the levels from 1 to n").args(1, 2).parts(|cx, a| {
+        if a.len() > 1 {
+            return told("DeleteCases[a1,_Missing,a2]", a);
+        }
         if !listy(cx, a[0].expr(), "DeleteMissing")? {
             return Ok(Out::Same);
         }

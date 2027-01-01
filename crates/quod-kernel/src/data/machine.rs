@@ -724,6 +724,26 @@ pub(super) fn qr(cx: &mut Cx, m: &M) -> R {
     };
     Ok(Out::Done(Expr::list(vec![q.list(false), r.list(false)])))
 }
+/// `{q, t}`, for real numbers with blocks of two where a pair is complex.
+pub(super) fn schur(cx: &mut Cx, m: &M) -> R {
+    square(cx, m, "SchurDecomposition")?;
+    cost(cx, m, cube(m) * 10.0)?;
+    let (t, q) = match m {
+        Real(m) => says(cx, quod_numeric::eig::schur_real(m)).map(|(t, q)| (Real(t), Real(q)))?,
+        Complex(m) => says(cx, quod_numeric::eig::schur(m)).map(|(t, q)| (Complex(t), Complex(q)))?,
+    };
+    Ok(Out::Done(Expr::list(vec![q.list(false), t.list(false)])))
+}
+/// `{p, h}`.
+pub(super) fn hessenberg(cx: &mut Cx, m: &M) -> R {
+    square(cx, m, "HessenbergDecomposition")?;
+    cost(cx, m, cube(m) * 2.0)?;
+    let (h, p) = match m {
+        Real(m) => says(cx, quod_numeric::eig::hessenberg(m)).map(|(h, p)| (Real(h), Real(p)))?,
+        Complex(m) => says(cx, quod_numeric::eig::hessenberg(m)).map(|(h, p)| (Complex(h), Complex(p)))?,
+    };
+    Ok(Out::Done(Expr::list(vec![p.list(false), h.list(false)])))
+}
 /// `{lu, p, c}`: both factors in one matrix, the order of the rows, and the condition number.
 pub(super) fn lu(cx: &mut Cx, m: &M) -> R {
     square(cx, m, "LUDecomposition")?;
