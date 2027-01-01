@@ -114,3 +114,42 @@ read A box with 8 cans weighs 5 kg. The box alone weighs 1 kg. How much does one
 read A bag of 12 apples weighs 1.8 kg. How much does one apple weigh? => 0.15 kg
 read A truck weighs 7.5 tonnes empty. It loads 40 crates of 65 kg. How much does it weigh now? => 10,100 kg
 refuse A crate weighs 24 kg. How much do the apples in it weigh? => how heavy the crate is
+
+scene two kinds and what each of them does
+settles is meant for the same time was not said
+about day hour week minute
+name r = what one * does in that time
+name c = how many * there are
+name u = the time it is told for
+set do = gives|give|eats|eat|needs|need|drinks|drink|lays|lay|makes|make|uses|use|digs|dig|paints|paint|produces|builds|plants|packs|picks|fills
+q: {x:mass} => x
+q: {x:vol} => x
+q: {x:len} => x
+q: {x:n} ({K:kind}) => role stuff K; x
+say a|an|one|the|every|each {A:kind} @do {x:q} (of {_:kind}) {T:each} (,) (and) a|an|one|the|every|each {B:kind} (@do) {y:q} => differ A B; r[A] = x / T; r[B] = y / T; u = T
+say a|an|one|the|every|each {A:kind} @do {x:q} (of {_:kind}) {T:each} (,) (and) a|an|one|the|every|each {B:kind} (@do) {k:times} (of) that|this|as_much => differ A B; r[A] = x / T; r[B] = k * x / T; u = T
+say one {_:kind} @do {x:q} {T:each} (,) (and) another|the_other {y:q} => r[one] = x / T; r[two] = y / T; u = T
+ask how_much|how_many ({F:kind}) do|does {m:n} {A:kind} and {n:n} {B:kind} @do {T:each} => differ A B; known r[A]; known r[B]; (m * r[A] + n * r[B]) * T as F
+ask how_much|how_many ({F:kind}) do|does both|they (both) @do {T:each} => test count(r) = 2; sum(r) * T as F
+ask how_much|how_many ({F:kind}) do|does {m:n} {A:kind} and {n:n} {B:kind} @do {T:each} => differ A B; known r[A]; known r[B]; test in(u, days) >= 1; (m * r[A] + n * r[B]) * T as F
+ask how_much|how_many ({F:kind}) do|does {m:n} {A:kind} and {n:n} {B:kind} @do in {t:time} => differ A B; known r[A]; known r[B]; test max(in(u, minute) - 1440, 1439 - in(t, minute)) >= 0; (m * r[A] + n * r[B]) * t as F
+ask how_much|how_many ({F:kind}) do|does both|they (both) @do in {t:time} => test count(r) = 2; test max(in(u, minute) - 1440, 1439 - in(t, minute)) >= 0; sum(r) * t as F
+ask how_much|how_many ({F:kind}) do|does both|they (both) @do together|altogether in {t:time} => test count(r) = 2; test max(in(u, minute) - 1440, 1439 - in(t, minute)) >= 0; sum(r) * t as F
+read A cow gives 25 litres a day and a goat 3 litres. How much do 4 cows and 10 goats give in a week? => 910 litres
+twin A cow gives 25 litres a day and a goat 3 litres. How much do 4 cows and 10 goats give a day? => 130 litres
+read A dog eats 300 g a day and a cat half of that. How much do both eat in a week? => 3,150 g
+read One worker lays 50 bricks an hour and another 70. How many do they lay together in 8 hours? => 960
+refuse A cow gives 25 litres a day. How much do 4 cows and 10 goats give in a week? => nothing said of goats
+
+scene so much in that time, and then for another time or way
+about takes take minutes hours hour minute seconds uses use
+name r = how much in one minute
+set verb = mow|paint|drive|fill|cover|read|type|print|walk|ride|swim|run|cycle
+q: {x:area} => x
+q: {x:len} => x
+q: {x:vol} => x
+say a|the {K:thing} of {x:q} takes {t:time} (to @verb) => role job K; r = x / t
+say a|the {K:thing} of {x:q} is|are mowed|painted|filled|read in {t:time} => role job K; r = x / t
+ask how_long does|will a|the {K:thing} of {y:q} take => role job K; assume It goes on at the same speed.; y / r
+read A lawn of 200 m² takes 40 minutes to mow. How long does a lawn of 350 m² take? => 1 hour 10 minutes
+twin A lawn of 200 m² takes 40 minutes to mow. How long does a lawn of 300 m² take? => 1 hour

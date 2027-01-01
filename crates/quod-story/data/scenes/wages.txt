@@ -95,3 +95,18 @@ read A phone plan costs 10 euros a month plus 0.08 euros a minute. The bill was 
 twin A phone plan costs 10 euros a month plus 0.08 euros a minute. The bill was 18.40 euros. How many minutes were used? => 105 minutes
 refuse A taxi costs 4 euros plus 2 euros per km. What does a bus cost? => no bus
 refuse Tom pays 10 euros a month and 5 euros for each film. What does he pay this month? => how many films
+
+scene paid twice as much on some day
+about hour hours double twice
+about earns gets paid
+name p = the wage for an hour
+name k = how many times as much that day
+set day = sunday|sundays|saturday|saturdays|holidays|weekends|the_weekend|a_holiday
+say {_:thing} (is) earns|gets|paid {m:money?} an|per hour (,) (and) {q:times} (as much|that) on @day => p = m / hour; k = q
+say he|she|they|{_:who} works|work (for) {h:time} on @day => known k; known p; g = p * k * h
+say {_:thing} (is) earns|gets|paid {m:money?} an|per hour (,) (and) {q:times} (as much|that) for overtime => p = m / hour; k = q; mark over
+say he|she|they|{_:who} works|work {h:time} and {t:time} overtime => marked over; g = p * h + p * k * t
+name g = what that makes
+ask what|how_much does|do he|she|they|{_:who} get|earn|receive (for that|it / for that|this|the day / in_all|altogether) => g
+read A man is paid 12 euros an hour and double on Sunday. He works 5 hours on Sunday. What does he get? => 120 euros
+twin A man is paid 12 euros an hour and double on Sunday. He works 4 hours on Sunday. What does he get? => 96 euros

@@ -130,3 +130,89 @@ read Tom has 2 brothers and each brother has 3 sisters. How many sisters does To
 twin Lisa has 2 brothers and each brother has 3 sisters. How many sisters does Lisa have? => 2
 read Paul has 3 sisters and each sister has 2 brothers. How many brothers does Paul have? => 1
 refuse Robin has 3 sisters and each sister has 2 brothers. How many brothers does Robin have? => a boy or a girl
+
+scene how often it goes into it
+about jumps jump steps step times pieces often turns
+name s = the length of one
+name d = the whole way
+say {_:thing} jumps|steps {x:len} (far) (at_once|each_time|with_every_jump) => s = x
+say one|a|the|each|every step|jump|stride|turn (of {_:thing}) is {x:len} (long|far) => s = x
+ask how_many jumps|steps|turns|strides (does|do|are) (he|she|it|i|{_:thing}|needed) (need|make|take) (for|in) {y:len} => test y > s; up(y / s) as whole
+ask how_many jumps|steps|turns|strides (are needed) for {y:len} => test y > s; up(y / s) as whole
+read A frog jumps 60 cm. How many jumps for 9 m? => 15
+twin A frog jumps 60 cm. How many jumps for 6 m? => 10
+
+scene halves and pieces of pieces
+about cut piece pieces half parts
+name n = how many pieces there are
+name l = how long one is
+say {_:thing} is|are cut in|into half|halves|two (,) (and) each|every half|piece|part (is|are) (cut) in|into {m:n} (pieces|parts|slices) => n = 2 * m
+say {_:thing} is|are cut in|into {k:n} (equal) (pieces|parts) (,) (and) each|every piece|part|one (is|are) (cut) in|into half|halves => n = 2 * k
+say {_:thing} is|are cut in|into {k:n} (equal) (pieces|parts) (,) (and) each|every piece|part|one (is|are) (cut) in|into {m:n} (pieces|parts|slices) => n = m * k
+say a|the {x:len} (long) {_:kind} is cut in|into {k:n} (equal) (pieces|parts) (,) (and) each|every piece|part|one (is) (cut) in|into half|halves => l = x / (2 * k); n = 2 * k
+ask how_many pieces|parts|slices (are|is) (there|that) (in_all|altogether|now) => new l; n as whole
+ask how_long is a|one|each (small|little) (piece|part) => l
+read A cake is cut in half and each half is cut into 6. How many pieces? => 12
+twin A cake is cut in half and each half is cut into 5. How many pieces? => 10
+read A 60 cm ribbon is cut into 4 equal pieces, and each piece in half. How long is a piece? => 7.5 cm
+
+scene for every so many one more
+about every each
+name n = how many there are
+name k = for how many one comes
+name z = how many come then
+say {x:n} {K:kind} ~go|travel|come|eat|visit|sit (on|to|at|in|together) ( a|the {_:thing} ) => role good K; n = x
+say there are {x:n} {K:kind} => role good K; n = x
+say for every|each {y:n} {K:kind} (,) one|1|a|an {B:kind} (comes|goes|is|there_is) (along|needed|with_them) => role good K; role more B; known n; test down(n / y) = n / y; z = n / y
+say one|1|a|an {B:kind} (comes|goes|is) (along|needed|with_them) for every|each {y:n} {K:kind} => role good K; role more B; known n; test down(n / y) = n / y; z = n / y
+ask how_many {B:kind} (are|is) (there|needed|come|go|travel) (along) => role more B; z as B
+ask how_many people (are|is) (there|go|travel|come) (in_all|altogether) => known z; n + z as whole
+read 40 children go on a trip. For every 8 children one adult comes along. How many people go? => 45
+twin 40 children go on a trip. For every 5 children one adult comes along. How many people go? => 48
+
+scene every one gets so many
+about every each all
+about sheets left remain remains over brings bring gets get
+name t = how many there are at first
+name n = how many get some
+name x = how many each of them gets
+say there are {a:n} {K:kind} => role good K; t = a
+say every|each {P:kind} (of|in) (a (class|group) of) {m:n} gets|takes|needs {a:n} ({K:kind}) => role good K; role crew P; n = m; x = a
+say each|every of (the) {m:n} {P:kind} gets|takes|needs {a:n} ({K:kind}) => role good K; role crew P; n = m; x = a
+say every|each {P:kind} brings|pays {m:money} => role crew P; x2 = m
+name x2 = what each of them brings
+say {m:n} {P:kind} bring|pay (the|their) (money|it) => role crew P; known x2; n = m
+say {m:n} ({P:kind}) (do not bring it / forget it|the_money|their_money / do not pay) => role crew P; known x2; aside; gone = m
+name gone = how many bring nothing
+loose gone
+ask how_many ({K:kind}) remain|are_left|is_left|are_over (over) => role good K; test t >= n * x; t - n * x as K
+ask how_much money is there (now|then|in_all) => known n; known x2; n * x2
+ask how_much (money) do|does they|all (of them) bring (in_all|together) => known n; known x2; n * x2
+read There are 100 sheets. Every child of 24 gets 4 sheets. How many sheets remain? => 4
+twin There are 100 sheets. Every child of 23 gets 4 sheets. How many sheets remain? => 8
+read Every pupil brings 3 euros. 26 pupils bring money, 2 forget it. How much money is there? => 78 euros
+
+scene points for winning
+about points wins win draw draws
+name w = the points for a win
+name d = the points for a draw
+name s = the points together
+say a|the|{_:thing} (team) gets|wins|has {x:n} points for a|each|every win (,) (and) {y:n} (points|point) for a|each|every draw => w = x; d = y
+say it|they|she|he has|have|wins|won {a:n} wins (,) (and) {b:n} draws ( and {c:n} losses|defeats ) => s = a * w + b * d; lost = or(c, 0)
+name lost = how many were lost
+loose lost
+ask how_many points (does|has|have|do) (it|they|he|she|{_:thing}) (have|got|get) => s as whole
+read A team wins 3 points for a win and 1 for a draw. It has 5 wins, 2 draws and 3 losses. How many points? => 17
+twin A team wins 3 points for a win and 1 for a draw. It has 4 wins, 2 draws and 3 losses. How many points? => 14
+
+scene a place in a row
+about race place place first runners behind before ahead queue
+name k = the place
+name n = how many there are
+set go = comes|is|finishes|stands|came|finished
+say (in a|the race|queue|competition) {_:who} @go {p:nth} => k = p
+say (and) there are {m:n} {_:kind} (in_all) => n = m
+ask how_many (are|is|came|come|stand|finished) behind|after him|her|them|{_:who} => test n >= k; n - k as whole
+ask how_many (are|is|came|come|stand|finished) before|ahead_of|in_front_of him|her|them|{_:who} => aside; k - 1 as whole
+read In a race Anna is 3rd and there are 12 runners. How many are behind her? => 9
+twin In a race Anna is 4th and there are 12 runners. How many are behind her? => 8

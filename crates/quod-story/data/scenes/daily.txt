@@ -180,6 +180,7 @@ say a|the pack|bag|box|sack|stock|tank|bottle of {x:q} (costs {m:money}) => new 
 say <who> @off {x:q} (of {_:kind}) {T:each} => new r; r = x / T; u = T
 name u = the time it takes
 name cost = what it all costs
+loose cost
 ask how_long does|will the pack|bag|box|sack|stock|bottle last => known v; known r; v / r
 ask how_many {U:unit} does|will a|the {_:thing} (of {x:q}) last => or(x, v) / r as U
 read A pack of 500 sheets costs 4 euros. I print 40 sheets a day. How long does the pack last? => 12.5 days

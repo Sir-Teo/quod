@@ -1,4 +1,5 @@
 scene some go and some come
+settles the boxes has was not said
 about has have had there are is was were starts start contains holds of from sells sold
 unread
 settles  for one 
@@ -87,6 +88,7 @@ say <when> (then|also) ~give as many (again) to {_:thing} => known w; by last; t
 say {A:thing} of|with {a:n} {K:kind} ~cut|sack|dismiss {p:part} (of them) => new v; role holder A; self A; role good K; v = a; w = p * a; v := v - p * v
 say {A:thing} of|with {a:n} {K:kind} ~lay|let {p:part} (of them) off|go => new v; role holder A; self A; role good K; v = a; w = p * a; v := v - p * v
 say {A:thing} of|with {a:n} {K:kind} ~let go {p:part} (of them) => new v; role holder A; self A; role good K; v = a; w = p * a; v := v - p * v
+say <when> (then|also) ~sell|eat|give|use all but|except {x:n} (of them) => known v; by last; w := or(w, 0 * x) + v - x; v := x; mark went_too
 ask how_many|how_much|what ( {F:kind} / {U:unit} ) are|is|were|was|remain|remains|stay|stayed|stays <left> <where> => all F; moved v; v as F
 ask how_many|how_much ( {F:kind} / {U:unit} ) are|is|were|was still <where> => all F; moved v; v as F
 ask how_many|how_much ( {F:kind} / {U:unit} ) @does {A:thing} (still) have|has|keep|own|hold|contain|carry <left> <where> => all F; without went; self A; moved v; v as F

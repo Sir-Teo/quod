@@ -9,6 +9,8 @@ set at = at|with ( a speed of )
 set then = ( then|again )
 set rest = [ rest|rests|rested|stop|stops|stopped|pause|pauses / has|takes|makes a break|rest|pause of / waits ]
 name v2 = the speed on the way back
+name slow = the time it took at first
+loose slow
 say {A:thing} @ride {l:len} (there|to_work|to_school) in {h:time} => role who A; new s; s = l; t = h; v = l / h
 say {A:thing} @ride {l:len} (there) at {k:speed} => role who A; new s; s = l; t = l / k; v = k
 say {A:thing} @ride {h:time} at {k:speed} => role who A; new s; s = k * h; t = h; v = k
@@ -25,6 +27,8 @@ say (then|he|she|it) <rest> (for) {h:time} [and / , / , and / , then / and then]
 say (then|he|she|it) <rest> (for) {h:time} [and / , / , and / , then / and then] <then> @ride (another|a_further) {l:len} at {k:speed} => known s; p := or(p, 0) + h; s := s + l; t := t + l / k; aside
 say {A:who} walk|walks|walked|ride|rides|drive|drives|cycle|cycles|go|goes|run|runs ( there|to_work|to_school / to the {_:thing} ) at {k:speed} and @ride (home|back) (back) at {q:speed} => role who A; new s; v = k; v2 = q; mark back
 say the|this way|distance|road|route is {l:len} (long) (each_way|one_way) => marked back; s = 2 * l; t = l / v + l / v2
+say a|the journey|trip|way|tour|ride|route|drive|flight of {l:len} takes {h:time} => new s; s = l; t = h; mark trip_too
+say a|the journey|trip|way|tour|ride|route|drive|flight of {l:len} takes {h:time} => new s; s = l; slow = h
 ask how_far does|did|has {A:thing} (still) (@ride|gone|come|get|got|walked|driven|ridden|travelled) (in all|total / altogether) => role who A; s
 ask how_long does|did {A:thing} (@ride|take|need) (for {W:thing}) (in all|total / altogether) => role who A; test W > 0; t + p
 ask how_long does|did {A:thing} @ride (in all|total / altogether) => role who A; t
@@ -33,6 +37,7 @@ ask how_long does|did the whole trip|journey|tour|ride|way take|last (in all) =>
 ask what is|was his|her|its|the average speed => new p; s / t
 ask what is|was his|her|its|the average speed for|of|on the whole|entire|total trip|journey|tour|way|ride => s / (t + or(p, 0))
 ask how_long does|do|did|am {A:who} (@ride|on_the_way) (in_total|in_all|altogether) => role who A; marked back; t
+ask how_long does|will it take at {k:speed} => known s; aside; s / k
 read A cyclist rides 30 km there at 15 km/h and back at 10 km/h. How long does he ride? => 5 hours
 read A cyclist rides 24 km there at 12 km/h and back at 24 km/h. What is his average speed? => 16 km/h
 read A car drives 2 hours at 80 km/h, stops for 30 minutes and drives 1 hour at 50 km/h. How far has it gone? => 210 km
@@ -40,6 +45,8 @@ read A cyclist rides 40 km in 3 hours, then rests an hour, then 30 km in 3 hours
 twin A cyclist rides 40 km in 3 hours, then 30 km in 4 hours. What is his average speed for the whole trip? => 10 km/h
 read I walk to work at 5 km/h and cycle back at 15 km/h. The way is 3 km. How long do I travel in total? => 48 minutes
 twin I walk to work at 5 km/h and cycle back at 20 km/h. The way is 4 km. How long do I travel in total? => 1 hour
+read A journey of 360 km takes 4 hours. How long does it take at 120 km/h? => 3 hours
+twin A journey of 360 km takes 4 hours. How long does it take at 90 km/h? => 4 hours
 refuse A cyclist rides 40 km in 3 hours, then rests an hour, then 30 km in 3 hours. What is his average speed? => with the rest or without
 refuse A car drives 2 hours at 80 km/h, stops for 30 minutes and drives on. How far has it gone? => no number for the rest
 

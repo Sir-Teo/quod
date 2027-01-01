@@ -36,23 +36,31 @@ twin Fresh plums are 80% water, dried ones 20%. How many kg of fresh plums are n
 refuse Fresh plums are 80% water. How many kg of dried plums come from 12 kg of fresh ones? => how much water is left in them
 
 scene taken without looking
-about likely probability chance
+about likely probability chance thrown tossed heads tails coin dice die
 name n = how many there are
 name c = how many are *
 name k = how many are taken
+name h = how likely one row of throws is
 say {_:thing} has|holds|contains {a:n} {X:phrase} and {b:n} {Y:phrase} {K:kind} => role good K; differ X Y; n = a + b; c[X] = a; c[Y] = b
 say there are|in {a:n} {X:phrase} and {b:n} {Y:phrase} {K:kind} in {_:thing} => role good K; differ X Y; n = a + b; c[X] = a; c[Y] = b
 say [i|you|we / {_:who}] ~take|draw|pull|pick {m:n} ({K:kind}) (out) [ without looking|replacement / at random / blindly / at once ] => role good K; k = m
 say [i|you|we / {_:who}] ~take|draw|pull|pick a|an|one ({K:kind}) (out) [ without looking / at random / blindly ] => role good K; k = 1
+say a|the (fair) coin is|are thrown|tossed|flipped {m:n} times => k = m; h = pow(1 / 2, m)
+say [i|you|we / {_:who}] ~throw|toss|flip a|the (fair) coin {m:n} times => k = m; h = pow(1 / 2, m)
 ask how likely are they|both|the_two (both) {X:phrase} => test k = 2; known c[X]; c[X] * (c[X] - 1) / (n * (n - 1))
 ask how likely is it that they|both|the_two are (both) {X:phrase} => test k = 2; known c[X]; c[X] * (c[X] - 1) / (n * (n - 1))
 ask what is the probability|chance that (they|both|the_two) are (both) {X:phrase} => test k = 2; known c[X]; c[X] * (c[X] - 1) / (n * (n - 1))
 ask what is the probability|chance that (it|{K:thing}) is {X:phrase} => role good K; test k = 1; known c[X]; c[X] / n
 ask how likely is (it|{K:thing}) (to_be) {X:phrase} => role good K; test k = 1; known c[X]; c[X] / n
+ask how likely are|is {x:n} heads|tails (in_a_row) => known h; test x = k; h
+ask what is the probability|chance of|for {x:n} heads|tails (in_a_row) => known h; test x = k; h
 read A bag has 5 red and 7 green sweets. I take two without looking. How likely are both green? => 7/22
 twin A bag has 5 red and 7 green sweets. I take two without looking. How likely are both red? => 5/33
 read A box has 3 blue and 9 red pens. Tom takes one at random. What is the probability that it is blue? => 1/4
+read A coin is thrown 3 times. How likely are 3 heads? => 1/8
+twin A coin is thrown 4 times. How likely are 4 heads? => 1/16
 refuse A bag has 5 red and 7 green sweets. I take two without looking. How likely are both yellow? => there are none
+refuse A coin is thrown 4 times. How likely are 3 heads? => not all of them
 
 scene so many of two prices
 about cost costs euros euro cents dollars pounds
