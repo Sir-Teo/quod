@@ -79,6 +79,7 @@ dijkstra A-B 1, B-C 2, A-C 5 from A	GraphDistances[Graph[{{A, B, 1}, {B, C, 2}, 
 is there a graph with degree sequence 3 3 2 2 2	GraphicalSequenceQ[{3, 3, 2, 2, 2}]	One such graph
 is there a graph with degree sequence 3,3,3,1	GraphicalSequenceQ[{3, 3, 3, 1}]	
 degree sequence 3 2 2	GraphicalSequenceQ[{3, 2, 2}]	
+how many edges does a graph with 5 vertices and degree 4 each have	RegularEdgeCount[5, 4]	
 how many edges are in a graph with 6 vertices where every vertex has degree 4	RegularEdgeCount[6, 4]	
 how many edges does a 3-regular graph with 8 vertices have	RegularEdgeCount[8, 3]	
 how many vertices in a graph with 15 edges where every vertex has degree 3	RegularVertexCount[15, 3]	
@@ -86,6 +87,7 @@ how many vertices with 7 edges if every vertex has degree 3	RegularVertexCount[7
 how many edges in a tree with 10 vertices	TreeEdgeCount[10]	
 number of trees on 6 labelled vertices	LabeledTreeCount[6]	
 eulers formula for a planar graph with 8 vertices and 12 edges how many faces	PlanarFaceCount[8, 12]	
+genus of a closed surface with 10 vertices, 24 edges and 12 faces	SurfaceGenus[10, 24, 12]	
 can the Königsberg bridges be crossed exactly once	KonigsbergBridges[]	
 can you cross the seven bridges of konigsberg exactly once	KonigsbergBridges[]	
 seven bridges of konigsberg	KonigsbergBridges[]	
