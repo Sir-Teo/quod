@@ -56,6 +56,8 @@ class Case:
             return self.known[i]
         try:
             got = Side(j.run(), Q(10) ** -j.digits)
+            if j.digits <= 15 and too_small(got.v):
+                raise Failed('below the range of machine numbers, where digits are lost')
         except (Missing, Failed, Unreadable) as e:
             got = e
         except Exception as e:  # a fault in `post`
@@ -68,6 +70,9 @@ class Row:
     def __init__(self, case, answer, verdict, why='', judges='', coarse=False, skipped=(), value=None):
         self.case, self.answer, self.verdict, self.why, self.judges = case, answer, verdict, why, judges
         self.coarse, self.skipped, self.value = coarse, list(skipped), value
+
+def too_small(v):
+    return isinstance(v, Num) and v.dec and 0 < v.size() < Q(23, 10) * Q(10) ** -308
 
 def without_number(text):
     """A function or name left in the answer to N[..], or None. Rules, lists and the signs of arithmetic are no such thing."""

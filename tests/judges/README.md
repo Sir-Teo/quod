@@ -71,6 +71,23 @@ def cases(r, count):
         yield Case(f'Limit[{f}, x -> 0]', [maxima(f'limit({to(f, "maxima")},x,0)'), sympy(f'limit({to(f, "sympy")},x,0)')], 'number', 'limit')
 ```
 
+N[..] has to give a number: if a function or a name is left in the answer, that is never an agreement, even if the frame could work it out.
+
+## The fields and what was found
+
+| File | About |
+|---|---|
+| `fields/algebra.py` | whole numbers, polynomials, equations, inequalities, groups, finite fields, counting |
+| `fields/analysis.py` | derivatives, integrals, limits, series, sums, differential equations, special functions, transforms |
+| `fields/matrices.py` | matrices, numerics, fits, optimisation, signals, control, array programs |
+| `fields/chance.py` | distributions, data, tests, graphs, units, dates, money |
+| `known.tsv` | the faults found so far, one line for a cause, the most harmful first; then what is open and what was refuted |
+| `stored_*.py` | the right answers stored in Quod's own tests, worked out again by other means |
+
+A run ends with 1 as long as the faults in `known.tsv` are there. Look a disagreement up in that file first. A line goes when the fault is repaired and the field agrees.
+
+`stored_chance.py` and the others use packages of both Python environments. If these are two, put the second one into `PYTHONPATH`.
+
 ## What it proves
 
 - An agreement says that two programs with different authors and methods came to the same value, and that the comparison would have noticed another one. `--teeth` spoils each agreed answer in up to three places and lists what was not noticed. Look at each of those: some changes are no mistake, such as another constant of integration, and others show a comparison that is too weak.
@@ -78,4 +95,5 @@ def cases(r, count):
 - Equal at some points is no proof that two formulas are equal. Points that are drawn at random do not find a wrong single point, such as `<` in place of `<=`. Name such points with `points`.
 - A disagreement is not yet a fault of Quod. Judges have faults of their own, and conventions differ: branch cuts, sample or population, rules for quantiles, the scale of a Fourier transform, order, constants. Find out who is right by a third way.
 - Two judges are not always two opinions: SciPy, Octave and R share numerical libraries, and SymPy works with mpmath.
+- Some answers are tested less than they look. Fits are only as sharp as the judge (6 to 7 digits), the answers of the control and damping pages are rounded to 7 digits, conditions are tested at points, and conditions that stand beside an answer are not judged at all.
 - The cases are those somebody thought of. A field that agrees everywhere has not been shown to be free of faults.

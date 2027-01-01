@@ -256,7 +256,7 @@ def distributions(r):
             yield Case(f'Variance[{law}]', constant(Sym('Infinity')), 'number', 'variance that is not there')
 
 def whole(r):
-    EX = 'import math\nmp.mp.dps = 50'
+    EX = 'import math\nmp.mp.dps = 150'
     for name, par, in_r, mass, lo, mid, wide, exact in steps(r):
         law = named(name, par)
         for where in ('body', 'far', 'between', 'outside'):
