@@ -1086,6 +1086,7 @@ fn residue(cx: &mut Cx, a: &[Expr]) -> F {
     if k == 0 { return Ok(Found::Weak(int(0), Basis::Certified)); }
     let v = put("Simplify[(D[nn/ll, {xx, kk}] /. xx -> pp)/kk!]", &[("nn", &parts[0]), ("ll", &low), ("xx", x), ("kk", &int(k - 1)), ("pp", p)]);
     let Some(v) = found(cx, "vv", &[("vv", &v)])? else { return Ok(Found::Nothing) };
+    let left = Expr::of(sym::TIMES, crate::families::factors(&left).into_iter().filter(|t| !t.variables().is_empty()).collect());
     if !left.variables().is_empty() { cx.covers(Expr::fn2(sym::UNEQUAL, left, int(0)))?; }
     Ok(Found::Weak(v, Basis::Certified))
 }

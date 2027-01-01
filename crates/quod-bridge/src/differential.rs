@@ -116,7 +116,6 @@ pub fn more(cx: &mut Cx, a: &[Expr]) -> F {
     }
     // Solutions as curves are equations, and not rules
     if v.args().iter().any(|s| !s.is_list()) {
-        cx.note(format!("No short formula for {y} itself was found. This is what stays constant along each solution, C[1] being any number."));
         return Ok(Found::Again(v));
     }
     Ok(Found::Again(if y.is_atom() {
