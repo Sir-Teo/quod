@@ -1,0 +1,238 @@
+# Made by scripts/depth-cases.py
+# Systems, against a Runge-Kutta solution
+({x[t],y[t]}/.First[DSolve[{x'[t]==(1) x[t]+(2) y[t],y'[t]==(3) x[t]+(2) y[t],x[0]==1,y[0]==0},{x[t],y[t]},t]])/.t->1/2	{3.3195408353994411,4.069515263530211}	2e-08
+({x[t],y[t]}/.First[DSolve[{x'[t]==(2) x[t]+(1) y[t],y'[t]==(0) x[t]+(2) y[t],x[0]==1,y[0]==1},{x[t],y[t]},t]])/.t->1/3	{2.5969787214060562,1.94773404105464}	2e-08
+({x[t],y[t],z[t]}/.First[DSolve[{x'[t]==(0) x[t]+(1) y[t]+(0) z[t],y'[t]==(0) x[t]+(0) y[t]+(1) z[t],z'[t]==(-1) x[t]+(-1) y[t]+(-1) z[t],x[0]==1,y[0]==0,z[0]==2},{x[t],y[t],z[t]},t]])/.t->3/2	{1.79556911929487,0.27015805558095518,-1.1261786388495685}	2e-08
+({x[t],y[t],z[t]}/.First[DSolve[{x'[t]==(1) x[t]+(2) y[t]+(1) z[t],y'[t]==(0) x[t]+(1) y[t]+(0) z[t],z'[t]==(0) x[t]+(0) y[t]+(2) z[t],x[0]==0,y[0]==1,z[0]==1},{x[t],y[t],z[t]},t]])/.t->1/2	{2.7182818284588821,1.6487212707001246,2.718281828458891}	2e-08
+({x[t],y[t],z[t]}/.First[DSolve[{x'[t]==(2) x[t]+(1) y[t]+(0) z[t],y'[t]==(0) x[t]+(2) y[t]+(1) z[t],z'[t]==(0) x[t]+(0) y[t]+(2) z[t],x[0]==1,y[0]==2,z[0]==3},{x[t],y[t],z[t]},t]])/.t->1/2	{6.4559193425895938,9.5139863996063792,8.1548454853770664}	2e-08
+({x[t],y[t],z[t],w[t]}/.First[DSolve[{x'[t]==(0) x[t]+(-1) y[t]+(0) z[t]+(0) w[t],y'[t]==(1) x[t]+(0) y[t]+(0) z[t]+(0) w[t],z'[t]==(0) x[t]+(0) y[t]+(0) z[t]+(-2) w[t],w'[t]==(0) x[t]+(0) y[t]+(2) z[t]+(0) w[t],x[0]==1,y[0]==0,z[0]==1,w[0]==1},{x[t],y[t],z[t],w[t]},t]])/.t->1/2	{0.87758256189037376,0.47942553860420117,-0.30116867893962096,1.3817732906760565}	2e-08
+({x[t],y[t],z[t]}/.First[DSolve[{x'[t]==(3) x[t]+(1) y[t]+(-1) z[t],y'[t]==(1) x[t]+(2) y[t]+(-1) z[t],z'[t]==(3) x[t]+(3) y[t]+(-1) z[t],x[0]==1,y[0]==0,z[0]==1},{x[t],y[t],z[t]},t]])/.t->1/2	{2.7182818284587813,0.0,2.7182818284587813}	2e-08
+({x[t],y[t]}/.First[DSolve[{x'[t]==(0) x[t]+(-1) y[t]+Cos[t],y'[t]==(1) x[t]+(0) y[t]+0,x[0]==1,y[0]==0},{x[t],y[t]},t]])/.t->2	{-0.37764495968135792,1.8185948536512961}	2e-08
+({x[t],y[t]}/.First[DSolve[{x'[t]==(1) x[t]+(1) y[t]+t,y'[t]==(0) x[t]+(1) y[t]+Exp[t],x[0]==0,y[0]==0},{x[t],y[t]},t]])/.t->1	{2.0774227426885057,2.7182818284590282}	2e-08
+({x[t],x'[t],y[t],y'[t]}/.First[DSolve[{x''[t]==-2x[t]+y[t],y''[t]==x[t]-2y[t],x[0]==1,y[0]==0,x'[0]==0,y'[0]==1},{x,y},t]])/.t->5/4	{0.11301824100816669,-0.75443343313101874,1.1512887407426899,0.12077117617070507}	2e-08
+# Steps and blows, against a Runge-Kutta solution from break to break
+(y[x]/.First[DSolve[{y''[x]+4y[x]==DiracDelta[x-1],y[0]==0,y'[0]==0},y[x],x]])/.x->3	-0.37840124765384281	2e-08
+(y[x]/.First[DSolve[{y''[x]+2y'[x]+5y[x]==3DiracDelta[x-2],y[0]==0,y'[0]==1},y[x],x]])/.x->3	0.49481210460283032	2e-08
+(y[x]/.First[DSolve[{y'[x]+3y[x]==UnitStep[x-1],y[0]==2},y[x],x]])/.x->2	0.32169514823069845	2e-08
+(y[x]/.First[DSolve[{y''[x]+y[x]==x UnitStep[x-2],y[0]==1,y'[0]==0},y[x],x]])/.x->4	3.2693526254047227	2e-08
+(y[x]/.First[DSolve[{y''[x]-y[x]==Exp[-x]UnitStep[x-1],y[0]==0,y'[0]==0},y[x],x]])/.x->2	0.14849853757254194	2e-08
+# Partial derivatives: the equation and the start, at a place
+(u[x,t]/.First[DSolve[{D[u[x,t],t]+3D[u[x,t],x]==0,u[x,0]==Exp[-x^2]},u[x,t],{x,t}]])/.{x->1/2,t->1/3}	0.77880078307140487	1e-10
+(u[x,t]/.First[DSolve[{D[u[x,t],t]+2D[u[x,t],x]==-u[x,t],u[x,0]==Sin[x]},u[x,t],{x,t}]])/.{x->1/2,t->1/4}	0.0	1e-10
+(u[x,t]/.First[DSolve[{D[u[x,t],t]+x D[u[x,t],x]==0,u[x,0]==Sin[x]},u[x,t],{x,t}]])/.{x->1/2,t->1/4}	0.37963376351076965	1e-10
+(u[x,t]/.First[DSolve[{D[u[x,t],t]-x D[u[x,t],x]==u[x,t],u[x,0]==x^2},u[x,t],{x,t}]])/.{x->1/2,t->1/4}	0.52925000415316867	1e-10
+(u[x,t]/.First[DSolve[{D[u[x,t],t,t]==4D[u[x,t],x,x],u[x,0]==Sin[x],Derivative[0,1][u][x,0]==Cos[x]},u[x,t],{x,t}]])/.{x->1/2,t->1/4}	0.63110323860592238	1e-10
+(u[x,t]/.First[DSolve[{D[u[x,t],t,t]==D[u[x,t],x,x],u[x,0]==Exp[-x^2],Derivative[0,1][u][x,0]==x},u[x,t],{x,t}]])/.{x->1/2,t->1/4}	0.8795979437721994	1e-10
+(u[x,t]/.First[DSolve[{D[u[x,t],t]==D[u[x,t],x,x],u[x,0]==Sin[x]+3Sin[2x],u[0,t]==0,u[Pi,t]==0},u[x,t],{x,t}]])/.{x->1/2,t->1/4}	1.3020566118487199	1e-10
+(u[x,t]/.First[DSolve[{D[u[x,t],t]==2D[u[x,t],x,x]+u[x,t],u[x,0]==Cos[x]^2},u[x,t],{x,t}]])/.{x->1/2,t->1/4}	0.68895793951690835	1e-10
+# Functions of matrices, against mpmath and scipy
+MatrixExp[{{0,1},{-1,0}}]	{{0.54030230586813965,0.8414709848078965},{-0.84147098480789662,0.54030230586813965}}	1e-10
+MatrixExp[{{2,1},{0,2}}]	{{7.3890560989306735,7.3890560989307517},{0.0,7.3890560989306735}}	1e-10
+MatrixExp[{{1,2},{3,4}}]	{{51.968956198707552,74.736564567006923},{112.10484685051041,164.07380304921796}}	1e-10
+MatrixExp[{{1,2,1},{0,1,0},{0,0,2}}]	{{2.7182818284590455,5.4365636569180928,4.670774270471628},{0.0,2.7182818284590455,0.0},{0.0,0.0,7.3890560989306735}}	1e-10
+MatrixExp[{{2,1,0},{0,2,1},{0,0,2}}]	{{7.3890560989306735,7.3890560989307517,3.6945280494655317},{0.0,7.3890560989306735,7.3890560989307517},{0.0,0.0,7.3890560989306735}}	1e-10
+MatrixExp[{{0,1,0},{0,0,1},{1,0,0}}]	{{1.1680583133759186,1.0418653550989099,0.50835815998421685},{0.50835815998421674,1.1680583133759186,1.0418653550989097},{1.0418653550989101,0.50835815998421696,1.1680583133759186}}	1e-10
+MatrixExp[{{3,1,-1},{1,2,-1},{3,3,-1}}]	{{11.49291482202749,2.2873552871788432,-4.103858723096816},{2.2873552871788423,3.7560492270947283,-2.2873552871788427},{12.311576169290447,6.8620658615365278,-4.9225200703597736}}	1e-10
+MatrixExp[{{0,1,0,0},{0,0,1,0},{0,0,0,1},{-1,0,-2,0}}]	{{0.96103779827208802,0.99205532427777487,0.42073549240394825,0.15058433946987834},{-0.15058433946987834,0.96103779827208802,0.69088664533801813,0.42073549240394814},{-0.42073549240394825,-0.1505843394698784,0.1195668134641914,0.69088664533801813},{-0.69088664533801813,-0.42073549240394836,-1.5323576301459148,0.11956681346419162}}	1e-10
+MatrixPower[{{2,1},{0,2}},k]/.k->6	{{64.0,192.0},{0.0,64.0}}	1e-10
+MatrixPower[{{1,2},{3,4}},k]/.k->6	{{5743.0,8370.0},{12555.0,18298.0}}	1e-10
+MatrixPower[{{1,2,1},{0,1,0},{0,0,2}},k]/.k->6	{{1.0,12.0,63.0},{0.0,1.0,0.0},{0.0,0.0,64.0}}	1e-10
+MatrixPower[{{4,1},{0,4}},1/2]	{{1.9999999999999964,0.24999999999999956},{0.0,1.9999999999999964}}	1e-10
+MatrixPower[{{2,1},{1,3}},1/2]	{{1.3763819204711734,0.32491969623290617},{0.32491969623290634,1.7013016167040795}}	1e-10
+MatrixPower[{{5,1,0},{1,5,0},{0,0,2}},1/3]	{{1.7022608224001692,0.11485977043197018,0.0},{0.11485977043197018,1.7022608224001692,0.0},{0.0,0.0,1.2599210498948732}}	1e-10
+MatrixPower[{{2,1},{1,3}},-3/2]	{{0.48556882894188808,-0.21029244484765347},{-0.21029244484765339,0.27527638409423472}}	1e-10
+MatrixLog[{{2,1},{0,2}}]	{{0.69314718055994529,0.5},{0.0,0.69314718055994529}}	1e-10
+MatrixLog[{{5,4},{4,5}}]	{{1.0986122886681096,1.0986122886681096},{1.0986122886681096,1.0986122886681096}}	1e-10
+MatrixLog[{{1,1,0},{0,1,1},{0,0,1}}]	{{0.0,1.0,-0.5},{0.0,0.0,1.0},{0.0,0.0,0.0}}	1e-10
+MatrixLog[{{0,1},{-1,0}}]	{{-0.00000000000000022204460492503128,1.5707963267948961},{-1.5707963267948966,-0.00000000000000022204460492503128}}	1e-10
+MatrixFunction[Sin,{{0,1},{-1,0}}]	{{0.0,1.1752011936438016},{-1.1752011936438016,0.0}}	1e-10
+MatrixFunction[Sin,{{2,1},{0,2}}]	{{0.9092974268256816,-0.41614683654714213},{0.0,0.9092974268256816}}	1e-10
+MatrixFunction[Sin,{{1,2},{3,4}}]	{{-0.46558148631373036,-0.14842445991317646},{-0.2226366898697647,-0.68821817618349512}}	1e-10
+MatrixFunction[Sin,{{1,2,1},{0,1,0},{0,0,2}}]	{{0.84147098480789639,1.0806046117362795,0.06782644201778526},{0.0,0.84147098480789639,0.0},{0.0,0.0,0.9092974268256816}}	1e-10
+MatrixFunction[Sin,{{2,1,0},{0,2,1},{0,0,2}}]	{{0.9092974268256816,-0.41614683654714213,-0.45464871341284069},{0.0,0.9092974268256816,-0.41614683654714213},{0.0,0.0,0.9092974268256816}}	1e-10
+# Integrals by families, against mpmath's quadrature
+Integrate[Log[Cos[x]],{x,0,Pi/2}]	-1.0887930451518011	1e-10
+Integrate[Log[Sin[x]]^2,{x,0,Pi/2}]	2.0466220244727406	1e-10
+Integrate[Log[Sin[x]] Log[Cos[x]],{x,0,Pi/2}]	0.10872973195400189	1e-10
+Integrate[Log[2 Sin[x]],{x,0,Pi}]	0.0	1e-10
+Integrate[Log[Tan[x]]^2,{x,0,Pi/2}]	3.8757845850374775	1e-10
+Integrate[Sqrt[Tan[x]],{x,0,Pi/2}]	2.2214414690791825	1e-09
+Integrate[Sin[x]^(3/2) Cos[x]^(1/2),{x,0,Pi/2}]	0.55536036726979578	1e-10
+Integrate[Log[x]/(1+x^2),{x,0,1}]	-0.91596559417721902	1e-10
+Integrate[Log[x]^2/(1+x^2),{x,0,Infinity}]	3.8757845850374775	1e-10
+Integrate[Log[x]/(1+x),{x,0,1}]	-0.82246703342411322	1e-10
+Integrate[Log[x]^2/(1-x),{x,0,1}]	2.4041138063191886	1e-10
+Integrate[Log[x]/(1+x+x^2),{x,0,1}]	-0.7813024128964863	1e-10
+Integrate[Log[x]^3/(1+x),{x,0,1}]	-5.6821969769834755	1e-10
+Integrate[Log[x]/(1-x^2),{x,0,1}]	-1.2337005501361698	1e-10
+Integrate[Log[x]/(1+x)^2,{x,0,1}]	-0.69314718055994531	1e-10
+Integrate[Log[1-x]/x,{x,0,1}]	-1.6449340668482264	1e-10
+Integrate[Log[1+x]/x,{x,0,1}]	0.82246703342411322	1e-10
+Integrate[Log[1+x^2]/x,{x,0,1}]	0.41123351671205661	1e-10
+Integrate[Log[x] Log[1-x],{x,0,1}]	0.35506593315177356	1e-10
+Integrate[Log[x] Log[1+x],{x,0,1}]	-0.20876139454400384	1e-10
+Integrate[x Log[1+x+x^2]/x^2,{x,0,1}]	1.096622711232151	1e-10
+Integrate[Log[x]/Sqrt[1-x^2],{x,0,1}]	-1.0887930451518011	1e-10
+Integrate[Sqrt[x] Log[x]^2,{x,0,1}]	0.59259259259259259	1e-10
+Integrate[Sqrt[x]/(1+x),{x,0,1}]	0.42920367320510338	1e-10
+Integrate[x^(1/3)(1-x)^(1/2),{x,0,1}]	0.45889596174287594	1e-10
+Integrate[1/Sqrt[1-x^4],{x,0,1}]	1.3110287771460599	1e-09
+Integrate[x/(Exp[x]-1),{x,0,Infinity}]	1.6449340668482264	1e-10
+Integrate[x^3/(Exp[x]-1),{x,0,Infinity}]	6.4939394022668291	1e-10
+Integrate[x^2/(Exp[2x]+1),{x,0,Infinity}]	0.22538566934242393	1e-10
+Integrate[x/Sinh[x],{x,0,Infinity}]	2.4674011002723397	1e-10
+Integrate[x/Cosh[x],{x,0,Infinity}]	1.831931188354438	1e-10
+Integrate[x^2/Sinh[x]^2,{x,0,Infinity}]	1.6449340668482264	1e-10
+Integrate[x^2 Exp[x]/(Exp[x]-1)^2,{x,0,Infinity}]	3.2898681336964529	1e-10
+Integrate[Sqrt[x]/(Exp[x]-1),{x,0,Infinity}]	2.315157373394117	1e-09
+Integrate[Sqrt[x]/(Exp[x]+1),{x,0,Infinity}]	0.67809389515310101	1e-09
+Integrate[x Exp[-x]/(1-Exp[-3x]),{x,0,Infinity}]	1.1217330139363438	1e-10
+Integrate[x/(Exp[x]+Exp[-x]-1),{x,0,Infinity}]	1.1719536193447294	1e-10
+Integrate[1/(1+x^5),{x,0,Infinity}]	1.0689593321155951	1e-10
+Integrate[x^2/(1+x^7),{x,0,Infinity}]	0.46034065176003168	1e-10
+Integrate[1/(2+3x^4)^2,{x,0,Infinity}]	0.18818427772143253	1e-10
+Integrate[1/(1+x^3)^(3/2),{x,0,Infinity}]	0.93478807021696951	1e-10
+Integrate[Log[x]/(1+x^3),{x,0,Infinity}]	-0.73108180748810064	1e-10
+Integrate[Log[x]/(4+x^2),{x,0,Infinity}]	0.54439652257590053	1e-10
+Integrate[Log[x]^2/(1+x+x^2),{x,0,Infinity}]	3.5360952470003194	1e-10
+Integrate[Log[1+x^2]/(1+x^2),{x,0,Infinity}]	2.1775860903036021	1e-10
+Integrate[Log[1+x]/(1+x^2),{x,0,1}]	0.27219826128795027	1e-10
+Integrate[Log[1+Tan[x]],{x,0,Pi/4}]	0.27219826128795027	1e-10
+Integrate[x Sin[x]/(1+Cos[x]^2),{x,0,Pi}]	2.4674011002723397	1e-10
+Integrate[Sqrt[Sin[x]]/(Sqrt[Sin[x]]+Sqrt[Cos[x]]),{x,0,Pi/2}]	0.78539816339744831	1e-10
+Integrate[Sin[x]^3/(Sin[x]^3+Cos[x]^3),{x,0,Pi/2}]	0.78539816339744831	1e-10
+Integrate[1/((1+x^2)(1+x^5)),{x,0,Infinity}]	0.78539816339744831	1e-10
+Integrate[x^2/(1+x^4),{x,0,Infinity}]	1.1107207345395916	1e-10
+Integrate[1/(1+x^6),{x,-Infinity,Infinity}]	2.0943951023931955	1e-10
+Integrate[x^2/Cosh[x]^2,{x,-Infinity,Infinity}]	1.6449340668482264	1e-10
+Integrate[Sin[x]^6,{x,0,Pi/2}]	0.49087385212340519	1e-10
+Integrate[ArcTan[x]/x,{x,0,1}]	0.91596559417721902	1e-10
+Integrate[ArcSin[x]/x,{x,0,1}]	1.0887930451518011	1e-10
+Integrate[ArcTan[x]^2,{x,0,1}]	0.24528120346676643	1e-10
+Integrate[x^2 Log[x]^3,{x,0,1}]	-0.074074074074074074	1e-10
+Integrate[x Log[Sin[x]],{x,0,Pi}]	-3.4205442319285583	1e-10
+Integrate[(x/Sin[x])^2,{x,0,Pi/2}]	2.1775860903036021	1e-10
+Integrate[x/Tan[x],{x,0,Pi/2}]	1.0887930451518011	1e-10
+Integrate[x/Sin[x],{x,0,Pi/2}]	1.831931188354438	1e-10
+Assuming[a>0,Integrate[x^3/(Exp[a x]-1),{x,0,Infinity}]]/.{a->2,b->3}	0.40587121264167682	1e-09
+Assuming[a>0&&b>0,Integrate[1/(a+b x^4),{x,0,Infinity}]]/.{a->2,b->3}	0.50182474059048676	1e-09
+Assuming[a>0,Integrate[Log[x]/(a^2+x^2),{x,0,Infinity}]]/.{a->2,b->3}	0.54439652257590053	1e-09
+Assuming[a>0,Integrate[Sin[x]^a,{x,0,Pi/2}]]/.{a->2,b->3}	0.78539816339744831	1e-09
+Assuming[a>0&&b>0,Integrate[x^(a-1)(1-x)^(b-1),{x,0,1}]]/.{a->2,b->3}	0.083333333333333333	1e-09
+Assuming[a>0,Integrate[x^3/(Exp[a x]-1),{x,0,Infinity}]]/.{a->1/2,b->5}	103.90303043626927	1e-09
+Assuming[a>0&&b>0,Integrate[1/(a+b x^4),{x,0,Infinity}]]/.{a->1/2,b->5}	1.2492083395547837	1e-09
+Assuming[a>0,Integrate[Log[x]/(a^2+x^2),{x,0,Infinity}]]/.{a->1/2,b->5}	-2.1775860903036021	1e-09
+Assuming[a>0,Integrate[Sin[x]^a,{x,0,Pi/2}]]/.{a->1/2,b->5}	1.1981402347355922	1e-09
+Assuming[a>0&&b>0,Integrate[x^(a-1)(1-x)^(b-1),{x,0,1}]]/.{a->1/2,b->5}	0.8126984126984127	1e-09
+# Principal values, against the sum of what is left and right of each pole
+Integrate[1/x,{x,-1,2},PrincipalValue->True]	0.69314718055994531	1e-09
+Integrate[1/(x^2-1),{x,0,3},PrincipalValue->True]	-0.34657359027997265	1e-09
+Integrate[x^2/(x-1),{x,0,4},PrincipalValue->True]	13.09861228866811	1e-09
+Integrate[1/(x^3-x),{x,-2,5},PrincipalValue->True]	0.1234300389657629	1e-09
+Integrate[1/(x^2-4),{x,0,Infinity},PrincipalValue->True]	0.0	1e-09
+# Regions: exact values, and a quadrature
+Integrate[x^2+y^2,Element[{x,y},Disk[{0,0},2]]]	25.132741228718346	1e-10
+NIntegrate[x^2+y^2,Element[{x,y},Disk[{0,0},2]]]	25.132741228718346	1e-07
+Integrate[x^2 y^2,Element[{x,y},Disk[{1,0},1]]]	0.91629785729702303	1e-10
+NIntegrate[x^2 y^2,Element[{x,y},Disk[{1,0},1]]]	0.91629785729702303	1e-07
+Integrate[x y,Element[{x,y},Triangle[{{0,0},{2,0},{1,3}}]]]	3.0	1e-10
+NIntegrate[x y,Element[{x,y},Triangle[{{0,0},{2,0},{1,3}}]]]	3.0	1e-07
+Integrate[x+y^2,Element[{x,y},Polygon[{{0,0},{4,0},{4,3},{2,1},{0,3}}]]]	29.333333333333333	1e-10
+NIntegrate[x+y^2,Element[{x,y},Polygon[{{0,0},{4,0},{4,3},{2,1},{0,3}}]]]	29.333333333333333	1e-07
+Integrate[x^2+y^2+z^2,Element[{x,y,z},Ball[{0,0,0},1]]]	2.5132741228718346	1e-10
+NIntegrate[x^2+y^2+z^2,Element[{x,y,z},Ball[{0,0,0},1]]]	2.5132741228718346	1e-07
+Integrate[z^2,Element[{x,y,z},Sphere[{0,0,0},2]]]	67.020643276582256	1e-10
+NIntegrate[z^2,Element[{x,y,z},Sphere[{0,0,0},2]]]	67.020643276582256	1e-07
+Integrate[x y z,Element[{x,y,z},Cuboid[{0,0,0},{1,2,3}]]]	4.5	1e-10
+NIntegrate[x y z,Element[{x,y,z},Cuboid[{0,0,0},{1,2,3}]]]	4.5	1e-07
+Integrate[z,Element[{x,y,z},Cone[{{0,0,0},{0,0,3}},2]]]	9.4247779607693797	1e-10
+NIntegrate[z,Element[{x,y,z},Cone[{{0,0,0},{0,0,3}},2]]]	9.4247779607693797	1e-07
+Integrate[x^2,Element[{x,y,z},Cylinder[{{0,0,0},{0,0,2}},1]]]	1.5707963267948966	1e-10
+NIntegrate[x^2,Element[{x,y,z},Cylinder[{{0,0,0},{0,0,2}},1]]]	1.5707963267948966	1e-07
+Integrate[x,Element[{x,y},ImplicitRegion[x^2<y<x,{x,y}]]]	0.083333333333333333	1e-10
+NIntegrate[x,Element[{x,y},ImplicitRegion[x^2<y<x,{x,y}]]]	0.083333333333333333	1e-07
+Integrate[1,Element[{x,y},RegionDifference[Disk[{0,0},2],Disk[{0,0},1]]]]	9.4247779607693797	1e-10
+NIntegrate[1,Element[{x,y},RegionDifference[Disk[{0,0},2],Disk[{0,0},1]]]]	9.4247779607693797	1e-07
+Integrate[x+y,Element[{x,y},Circle[{1,2},3]]]	56.548667764616278	1e-10
+NIntegrate[x+y,Element[{x,y},Circle[{1,2},3]]]	56.548667764616278	1e-07
+Integrate[x y,Element[{x,y},Line[{{0,0},{3,4}}]]]	20.0	1e-10
+NIntegrate[x y,Element[{x,y},Line[{{0,0},{3,4}}]]]	20.0	1e-07
+Integrate[x,Element[{x,y,z},Tetrahedron[{{0,0,0},{1,0,0},{0,2,0},{0,0,3}}]]]	0.25	1e-10
+NIntegrate[x,Element[{x,y,z},Tetrahedron[{{0,0,0},{1,0,0},{0,2,0},{0,0,3}}]]]	0.25	1e-07
+# Quadrature in several variables, with many digits, and of functions of the table
+NIntegrate[Cos[x y],{x,0,1},{y,0,2}]	1.6054129768026948	1e-09
+NIntegrate[Exp[-x^2-y^2],{x,-Infinity,Infinity},{y,-Infinity,Infinity}]	3.1415926535897932	1e-09
+NIntegrate[Sqrt[x+y],{x,0,1},{y,0,x}]	0.48758056659898403	1e-08
+NIntegrate[1/(1+x+y+z),{x,0,1},{y,0,1},{z,0,1}]	0.41797207529931597	1e-09
+NIntegrate[BesselJ[1,x],{x,0,30}]	1.0863679835810402	1e-09
+NIntegrate[BesselJ[0,x]^2,{x,0,5}]	1.3869833803300556	1e-09
+10^20 ((NIntegrate[Exp[-x^2],{x,0,1},WorkingPrecision->30])-Rationalize[0.746824132812,0])	42702539.946743613	0.001
+10^20 ((NIntegrate[Exp[Sin[x]],{x,0,2},WorkingPrecision->30])-Rationalize[4.23653115722,0])	100977627.55165492	0.001
+10^20 ((NIntegrate[Log[x]/(1+x^3),{x,0,1},WorkingPrecision->25])-Rationalize[-0.951517713416,0])	-41504186.648283147	0.001
+10^20 ((NIntegrate[Exp[-x]/(1+x^4),{x,0,Infinity},WorkingPrecision->25])-Rationalize[0.630477834918,0])	49835734.912633147	0.001
+10^20 ((x/.FindRoot[x^3==2,{x,1},WorkingPrecision->30])-Rationalize[1.25992104989,0])	487316476.72106073	0.001
+10^20 ((x/.FindRoot[Cos[x]==x,{x,1},WorkingPrecision->40])-Rationalize[0.739085133215,0])	16064165.531208767	0.001
+# Zeros and slow sums
+t/.FindRoot[Zeta[1/2+I t],{t,21}]	21.022039638771555	1e-09
+x/.FindRoot[x^2+2x+5,{x,I}]	(-1.0)+(2.0)I	1e-09
+x/.FindRoot[x^3+x+1,{x,1+I}]	(0.34116390191400966)+(1.1615413999972519)I	1e-09
+x/.FindRoot[Exp[x]==x,{x,I}]	(0.31813150520476414)+(1.3372357014306894)I	1e-09
+x/.FindRoot[ArcTan[x]==1,{x,1,0,3}]	1.5574077246549022	1e-09
+x/.FindRoot[Tan[x]==x,{x,4.4,4,4.6}]	4.4934094579090642	1e-09
+x/.FindRoot[BesselJ[0,x],{x,2,2.5}]	2.4048255576957728	1e-09
+NSum[1/(n^2+Sqrt[n]),{n,1,Infinity}]	1.046152528586987	1e-09
+NSum[(-1)^n/Sqrt[n+1],{n,0,Infinity}]	0.60489864342163037	1e-09
+NSum[Log[n]/n^(3/2),{n,1,Infinity}]	3.9322397374311015	1e-09
+NSum[1/(n Log[n]^2),{n,2,Infinity}]	2.109742801236892	1e-06
+NSum[(-1)^n Log[n]/n,{n,1,Infinity}]	0.15986890374243097	1e-09
+# Differential equations with other conditions, against scipy and closed forms
+NDSolveValue[{y''[x]==-Exp[y[x]],y[0]==0,y[1]==0},y[0.5],{x,0,1}]	0.14053921440045161	1e-07
+NDSolveValue[{y''[x]==y[x]^3-x,y'[0]==0,y[2]==1},y[1],{x,0,2}]	0.96603636748619537	1e-07
+NDSolveValue[{y''[x]+y[x]==0,y[0]+y'[0]==1,y[1]==0},y[0.25],{x,0,1}]	2.2633122488799154	1e-07
+NDSolveValue[{x'[t]==y[t],y'[t]==-x[t],x[0]==0,x[1]==1},x[0.5],{t,0,1}]	0.56974696366227456	1e-07
+NDSolveValue[{y'[t]==-y[t-1],y[t/;t<=0]==1},y[2],{t,0,2}]	-0.5	1e-07
+NDSolveValue[{y'[t]==-y[t-1],y[t/;t<=0]==1},y[3],{t,0,4}]	-0.16666666666666667	1e-07
+NDSolveValue[{y'[t]==y[t-1](1-y[t]),y[t/;t<=0]==0.5},y[6],{t,0,10}]	0.99539231039038334	1e-07
+NDSolveValue[{y'[t]==2y[t](1-y[t-1/2]),y[t/;t<=0]==1/10},y[5],{t,0,6}]	0.99363578049032164	1e-07
+NDSolveValue[{y''[t]==-10,y[0]==5,y'[0]==0,WhenEvent[y[t]==0,y'[t]->-0.5y'[t]]},y[1.5],{t,0,1.5}]	1.25	1e-06
+NDSolveValue[{y'[t]==y[t],y[0]==1,WhenEvent[y[t]>2,y[t]->1]},y[1],{t,0,2}]	1.3591409142295226	1e-06
+NDSolveValue[{D[u[x,t],t]==D[u[x,t],x,x],u[x,0]==Sin[x],u[0,t]==0,u[Pi,t]==0},u[1,0.5],{x,0,Pi},{t,0,0.5}]	0.51037795154457281	1e-06
+NDSolveValue[{D[u[x,t],{t,2}]==4D[u[x,t],{x,2}],u[x,0]==Sin[Pi x],Derivative[0,1][u][x,0]==0,u[0,t]==0,u[1,t]==0},u[0.3,0.7],{x,0,1},{t,0,1}]	-0.25	1e-05
+NDSolveValue[{D[u[t,x],t]==D[u[t,x],x,x],u[0,x]==Cos[x],Derivative[0,1][u][t,0]==0,Derivative[0,1][u][t,Pi]==0},u[1,0.5],{t,0,1},{x,0,Pi}]	0.32284458245003301	1e-06
+NDSolveValue[{D[u[x,t],t]==D[u[x,t],x,x]-u[x,t]+x,u[x,0]==x,u[0,t]==0,u[2,t]==2},u[1,1],{x,0,2},{t,0,1}]	1.0	1e-06
+NDEigenvalues[{-u''[x],DirichletCondition[u[x]==0,True]},u[x],{x,0,2},4]	{2.4674011002723397,9.8696044010893586,22.206609902451057,39.478417604357434}	1e-07
+NDEigenvalues[-u''[x]+x^2u[x],u[x],{x,-8,8},4]	{1.0,3.0,5.0,7.0}	1e-07
+NDEigenvalues[{-u''[x]+x u[x],DirichletCondition[u[x]==0,True]},u[x],{x,0,20},3]	{2.338107410459767,4.0879494441309706,5.5205598280955511}	1e-06
+# Curves and best points
+BSplineFunction[{{0,0},{1,3},{3,3},{4,0},{5,5}}][0.3]	{1.7459999999999998,2.6459999999999999}	1e-09
+BSplineFunction[{{0,0},{1,3},{3,3},{4,0},{5,5}},SplineDegree->2][0.6]	{3.2799999999999998,2.0399999999999996}	1e-09
+ConvexOptimization[Exp[x]+Exp[-2x+y]+y^2,{x+y>=1},{x,y},"PrimalMinimumValue"]	2.4245755810961156	1e-07
+{x,y}/.ConvexOptimization[Exp[x]+Exp[y],{x+y==2},{x,y}]	{1.0,1.0}	1e-05
+{x,y}/.QuadraticOptimization[x^2+y^2-4x-6y,{x+y<=3},{x,y}]	{1.0,2.0}	1e-09
+{x,y}/.SemidefiniteOptimization[x+y,{VectorGreaterEqual[{{{x,2},{2,y}},0},{"SemidefiniteCone",2}]},{x,y}]	{2.0,2.0}	1e-06
+# Equations in a range, minima, short forms
+x/.Solve[Sin[x]==x/3&&x>0,x]	{2.2788626600758283}	1e-09
+x/.Solve[Exp[x]==4x&&0<x<3,x]	{0.3574029561813889,2.1532923641103496}	1e-09
+x/.Solve[x^5-x-1==0&&x>0,x]	{1.1673039782614187}	1e-09
+x/.Solve[Tan[x]==x&&0<x<12,x]	{4.4934094579090642,7.7252518369377072,10.9041216594289}	1e-09
+First[Minimize[x Log[x],x]]	-0.36787944117144232	1e-09
+First[Minimize[{x^2+y^2,x+2y==5},{x,y}]]	5.0	1e-09
+Limit[HarmonicNumber[n]-Log[n],n->Infinity]	0.57721566490153286	1e-09
+SeriesCoefficient[Gamma[x],{x,0,0}]	-0.57721566490153286	1e-09
+SeriesCoefficient[Gamma[z],{z,-3,-1}]	-0.16666666666666667	1e-09
+SeriesCoefficient[Zeta[s],{s,1,0}]	0.57721566490153286	1e-09
+ArcLength[{Cos[t],Sin[t],t},{t,0,2}]	2.8284271247461901	1e-09
+ArcLength[x^2,{x,0,1}]	1.4789428575445974	1e-09
+FourierCoefficient[x^2,x,3]	-0.22222222222222222	1e-09
+FourierSinCoefficient[x,x,4]	-0.5	1e-09
+MellinTransform[Exp[-x^2],x,s]/.s->3	0.44311346272637901	1e-09
+Convolve[Exp[-x^2],Exp[-2x^2],x,y]/.y->1/2	0.86622735686917724	1e-09
+# Two matrices together, factors, slow tails, whole numbers
+Eigenvalues[{{{1,2},{2,1}},{{2,0},{0,1}}}]	{2.1861406616345072,-0.68614066163450715}	1e-09
+Sort[Eigenvalues[{N[{{4,1,0},{1,3,1},{0,1,2}}],{{2,1,0},{1,2,0},{0,0,3}}}]]	{0.49372776890923409,1.5364335757054495,2.636505322051983}	1e-09
+LinearSolve[{{2,1},{1,3}}][{1,2}]	{0.2,0.6}	1e-09
+Module[{q,t},{q,t}=SchurDecomposition[{{1.,2,0},{0,1,-3},{2,1,1}}];q.t.Transpose[q]]	{{1.0,2.0,0.0},{0.0,1.0,-3.0},{2.0,1.0,1.0}}	1e-09
+Module[{p,h},{p,h}=HessenbergDecomposition[{{1.,2,3},{4,5,6},{7,8,10}}];p.h.Transpose[p]]	{{1.0,2.0,3.0},{4.0,5.0,6.0},{7.0,8.0,10.0}}	1e-09
+NIntegrate[1/(x Log[x]^2),{x,2,Infinity}]	1.4426950408889634	1e-09
+NIntegrate[1/(x Log[x]^(3/2)),{x,3,Infinity}]	1.9081291640000028	1e-08
+NMinimize[x^2-3x+y^2-x y,{x,y},Integers][[1]]	-3.0	1e-09

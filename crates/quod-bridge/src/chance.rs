@@ -239,6 +239,20 @@ pub(crate) fn elsewhere(cx: &Cx, name: &str, a: &[Expr]) -> Option<Out> {
 pub(crate) fn figure(cx: &Cx, name: &str, a: &[Expr]) -> R {
     Ok(if is_foreign(&a[0]) { elsewhere(cx, name, a) } else { None }.unwrap_or(Out::Same))
 }
+/// The middle half of a distribution, and the tables of MultinormalDistribution, which are in it already.
+fn middle(cx: &mut Cx, name: &str, a: &[Expr]) -> R {
+    if name == "InterquartileRange" && Dist::read(cx, &a[0])?.is_some() {
+        let at = |k: i64| Expr::call("Quantile", vec![a[0].clone(), Expr::frac(k, 4)]);
+        return Ok(Out::Eval(crate::tool::put("FullSimplify[uu - ll]", &[("uu", &at(3)), ("ll", &at(1))])));
+    }
+    if let ("Covariance" | "Correlation", Some([_, m])) = (name, a[0].args_of("MultinormalDistribution")) {
+        if let Some(rows) = elements(m).and_then(|r| r.iter().map(elements).collect::<Option<Vec<_>>>()).filter(|r| r.iter().all(|x| x.len() == r.len())) {
+            let over = |i: usize, j: usize| crate::tool::put("cc/Sqrt[vv ww]", &[("cc", &rows[i][j]), ("vv", &rows[i][i]), ("ww", &rows[j][j])]);
+            return Ok(Out::Eval(if name == "Covariance" { m.clone() } else { Expr::list((0..rows.len()).map(|i| Expr::list((0..rows.len()).map(|j| over(i, j)).collect())).collect()) }));
+        }
+    }
+    figure(cx, name, a)
+}
 fn undistributed(cx: &Cx, e: &Expr, name: &str) -> R {
     if cx.is_open(e) || e.head_sym().is_some_and(|h| !e.is_list() && h.name().ends_with("Distribution")) { Ok(Out::Same) } else { cx.refuse(Kind::Input, format!("{name} needs a distribution, such as NormalDistribution[0, 1]")) }
 }
@@ -979,13 +993,13 @@ pub const FUNCTIONS: &[Function] = &[
         .examples(&[("Expectation[x^2,Distributed[x,NormalDistribution[1,2]]]", "5"), ("Expectation[x (x-1),Distributed[x,PoissonDistribution[3]]]", "9")]),
     f("RandomVariate", "RandomVariate[d, n] is a list of n random numbers with the distribution d", 1, 2).run(Taught, variate)
         .examples(&[("Length[RandomVariate[NormalDistribution[0,1],5]]", "5"), ("RandomVariate[DiscreteUniformDistribution[{3,3}]]", "3")]),
-    f("Moment", "Moment[d, k] is the average of x^k for a distribution", 2, 2).run(Taught, |cx, a| figure(cx, "Moment", a)),
-    f("CentralMoment", "CentralMoment[d, k] is the average of (x - Mean[d])^k for a distribution", 2, 2).run(Taught, |cx, a| figure(cx, "CentralMoment", a)),
-    f("Skewness", "Skewness[d] says how far a distribution leans to one side", 1, 1).run(Taught, |cx, a| figure(cx, "Skewness", a)),
-    f("Kurtosis", "Kurtosis[d] says how heavy the ends of a distribution are", 1, 1).run(Taught, |cx, a| figure(cx, "Kurtosis", a)),
-    f("InterquartileRange", "InterquartileRange[d] is the distance from the first to the third quartile of a distribution", 1, 1).run(Taught, |cx, a| figure(cx, "InterquartileRange", a)),
-    f("Covariance", "Covariance[d] is the table of variances of a distribution of several numbers", 1, 1).run(Taught, |cx, a| figure(cx, "Covariance", a)),
-    f("Correlation", "Correlation[d] is the table of correlations of a distribution of several numbers", 1, 1).run(Taught, |cx, a| figure(cx, "Correlation", a)),
+    f("Moment", "Moment[d, k] is the average of x^k for a distribution", 2, 2).run(Taught, |cx, a| figure(cx, "Moment", a)).examples(&[("Moment[NormalDistribution[0,1],4]", "3")]),
+    f("CentralMoment", "CentralMoment[d, k] is the average of (x - Mean[d])^k for a distribution", 2, 2).run(Taught, |cx, a| figure(cx, "CentralMoment", a)).examples(&[("CentralMoment[ExponentialDistribution[2],2]", "1/4")]),
+    f("Skewness", "Skewness[d] says how far a distribution leans to one side", 1, 1).run(Taught, |cx, a| figure(cx, "Skewness", a)).examples(&[("Skewness[ExponentialDistribution[3]]", "2")]),
+    f("Kurtosis", "Kurtosis[d] says how heavy the ends of a distribution are", 1, 1).run(Taught, |cx, a| figure(cx, "Kurtosis", a)).examples(&[("Kurtosis[NormalDistribution[0,1]]", "3")]),
+    f("InterquartileRange", "InterquartileRange[d] is the distance from the first to the third quartile of a distribution", 1, 1).run(Taught, |cx, a| middle(cx, "InterquartileRange", a)).examples(&[("InterquartileRange[UniformDistribution[{0,8}]]", "4")]),
+    f("Covariance", "Covariance[d] is the table of variances of a distribution of several numbers", 1, 1).run(Taught, |cx, a| middle(cx, "Covariance", a)).examples(&[("Covariance[MultinormalDistribution[{0,0},{{1,1},{1,4}}]]", "{{1,1},{1,4}}")]),
+    f("Correlation", "Correlation[d] is the table of correlations of a distribution of several numbers", 1, 1).run(Taught, |cx, a| middle(cx, "Correlation", a)).examples(&[("Correlation[MultinormalDistribution[{0,0},{{1,1},{1,4}}]]", "{{1,1/2},{1/2,1}}")]),
     f("InverseErf", "InverseErf[x] is the number whose Erf is x", 1, 1).attrs(LISTABLE).numeric(&INVERSE_ERF).derivative(&["Sqrt[Pi]/2 Exp[InverseErf[#]^2]&"]).domain("-1 < # < 1 &").run(Taught, |cx, a| inverse(cx, &a[0], "InverseErf", [(-1, "-Infinity"), (0, "0"), (1, "Infinity")]))
         .examples(&[("InverseErf[0]", "0"), ("Round[1000 InverseErf[1/2]]", "477")]),
     f("InverseErfc", "InverseErfc[x] is the number whose Erfc is x", 1, 1).attrs(LISTABLE).numeric(&INVERSE_ERFC).derivative(&["-Sqrt[Pi]/2 Exp[InverseErfc[#]^2]&"]).domain("0 < # < 2 &").run(Taught, |cx, a| inverse(cx, &a[0], "InverseErfc", [(2, "-Infinity"), (1, "0"), (0, "Infinity")]))

@@ -42,7 +42,7 @@ Integrate[Abs[Abs[x]-1],{x,-2,2}]	?value	2
 Integrate[Sin[x]/x,{x,1,10}]	?value	0.71226452385169103
 NIntegrate[Exp[-(x-2000)^2],{x,0,Infinity}]	?value	Sqrt[Pi]
 NIntegrate[Exp[-x^2],{x,-Infinity,Infinity}]	?value	Sqrt[Pi]
-NIntegrate[BesselJ[0,x],{x,0,1}]	declines
+NIntegrate[BesselJ[0,x],{x,0,1}]	value	0.9197304100897602
 NIntegrate[f[x],{x,0,1}]	declines
 NIntegrate[1/x,{x,-1,1}]	declines
 NIntegrate[Sin[x],{x,0,Infinity}]	declines

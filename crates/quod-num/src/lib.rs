@@ -17,7 +17,7 @@ pub mod iv;
 mod mag;
 pub mod prime;
 mod rat;
-mod rball;
+pub mod rball;
 mod ring;
 mod busy;
 pub mod sha;

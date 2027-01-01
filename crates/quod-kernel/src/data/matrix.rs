@@ -23,7 +23,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
         square(cx, &m, "Inverse")?;
         solve(cx, &m, None)
     }).examples(&[("Inverse[{{1,2},{3,4}}]", "{{-2,1},{3/2,-1/2}}")]),
-    f("LinearSolve", "LinearSolve[m, b] is an x with m . x == b").args(2, 2).run(Exact, |cx, a| {
+    f("LinearSolve", "LinearSolve[m, b] is an x with m . x == b, and LinearSolve[m] a function that gives x for each b").args(1, 2).run(Exact, |cx, a| {
+        if a.len() == 1 {
+            return Ok(if matrix(cx, &a[0], "LinearSolve")?.is_some() { Out::Done(Expr::call("LinearSolveFunction", a.to_vec())) } else { Out::Same });
+        }
         if !listed(cx, &a[0], "LinearSolve")? || !listed(cx, &a[1], "LinearSolve")? {
             return Ok(Out::Same);
         }
@@ -38,8 +41,14 @@ pub(super) const FUNCTIONS: &[Function] = &[
         let b = if rows { a[1].clone() } else { Expr::list((0..a[1].len()).map(|k| Expr::list(vec![a[1].at(k).unwrap()])).collect()) };
         let Some(b) = matrix(cx, &b, "LinearSolve")? else { return Ok(Out::Same) };
         solve(cx, &m, Some((b, rows)))
-    }).examples(&[("LinearSolve[{{1,2},{3,4}},{5,6}]", "{-4,9/2}")]),
-    f("MatrixPower", "MatrixPower[m, n] is m . m . ... with n factors").args(2, 2).run(Exact, power).examples(&[("MatrixPower[{{1,1},{0,1}},5]", "{{1,5},{0,1}}"), ("MatrixPower[{{1,1},{0,1}},-1]", "{{1,-1},{0,1}}")]),
+    }).examples(&[("LinearSolve[{{1,2},{3,4}},{5,6}]", "{-4,9/2}"), ("LinearSolve[{{2,1},{5,3}}][{4,7}]", "{5,-6}")]),
+    f("LinearSolveFunction", "what LinearSolve[m] gives: it can be called with the right side b").args(1, 1).on_head(|_, head, a| match (head.args_of("LinearSolveFunction"), a) {
+        (Some([m]), [b]) => Ok(Out::Eval(Expr::call("LinearSolve", vec![m.clone(), b.clone()]))),
+        _ => Ok(Out::Same),
+    }).examples(&[("LinearSolve[{{2,1},{5,3}}][{4,7}]", "{5,-6}")]),
+    f("SchurDecomposition", "{q, t} with m == q . t . ConjugateTranspose[q], where the columns of q are perpendicular and of length 1, and t has 0 below the diagonal and its blocks").args(1, 1).run(Exact, |cx, a| factors(cx, &a[0], "SchurDecomposition", machine::schur)).examples(&[("SchurDecomposition[{{2.,0.},{0.,3.}}]", "{{{1.,0.},{0.,1.}},{{2.,0.},{0.,3.}}}")]),
+    f("HessenbergDecomposition", "{p, h} with m == p . h . ConjugateTranspose[p], where h has 0 below the line under the diagonal").args(1, 1).run(Exact, |cx, a| factors(cx, &a[0], "HessenbergDecomposition", machine::hessenberg)).examples(&[("HessenbergDecomposition[{{1.,2.},{3.,4.}}]", "{{{1.,0.},{0.,1.}},{{1.,2.},{3.,4.}}}")]),
+    f("MatrixPower", "MatrixPower[m, n] is m . m . ... with n factors").args(2, 3).run(Exact, |cx, a| if a.len() == 3 { Ok(Out::Same) } else { power(cx, a) }).examples(&[("MatrixPower[{{1,1},{0,1}},5]", "{{1,5},{0,1}}"), ("MatrixPower[{{1,1},{0,1}},-1]", "{{1,-1},{0,1}}")]),
     f("RowReduce", "the matrix after elimination, with 1 at the beginning of each row").args(1, 1).run(Exact, |cx, a| {
         if let Some(m) = machine::given(cx, &a[0], "RowReduce")? {
             return machine::row_reduce(cx, &m);
@@ -220,18 +229,27 @@ pub(super) const FUNCTIONS: &[Function] = &[
         let real = |x: &Expr| x.as_rat().is_some();
         Ok(Out::Eval(Expr::list((0..m.wide).map(|j| pack(m.rows.iter().map(|r| if real(&r[j]) { r[j].clone() } else { Expr::call("Conjugate", vec![r[j].clone()]) }).collect())).collect())))
     }).examples(&[("ConjugateTranspose[{{1,I},{2,3}}]", "{{1,2},{-I,3}}")]),
-    f("Eigenvalues", "the eigenvalues of a matrix, for machine numbers the largest first; Eigenvalues[m, k] is the first k of them").args(1, 2).run(Exact, |cx, a| {
+    f("Eigenvalues", "the eigenvalues of a matrix, for machine numbers the largest first; Eigenvalues[m, k] is the first k of them, and Eigenvalues[{a, b}] are the numbers t with a . v == t b . v").args(1, 2).run(Exact, |cx, a| {
         if a.len() == 2 {
             return some(a, "Eigenvalues");
         }
+        if let Some(m) = paired(cx, &a[0], "Eigenvalues")? {
+            return Ok(Out::Eval(Expr::call("Eigenvalues", vec![m])));
+        }
         let Some(m) = machine::given(cx, &a[0], "Eigenvalues")? else { return Ok(Out::Same) };
         Ok(Out::Done(machine::spectrum(cx, &m, false)?.values))
-    }).examples(&[("Eigenvalues[{{2.,0.},{0.,3.}}]", "{3.,2.}")]),
+    }).examples(&[("Eigenvalues[{{2.,0.},{0.,3.}}]", "{3.,2.}"), ("Eigenvalues[{{{2.,0.},{0.,3.}},{{1,0},{0,2}}}]", "{2.,1.5}")]),
     f("Eigenvectors", "for each eigenvalue a vector that the matrix only makes longer or shorter").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = paired(cx, &a[0], "Eigenvectors")? {
+            return Ok(Out::Eval(Expr::call("Eigenvectors", vec![m])));
+        }
         let Some(m) = machine::given(cx, &a[0], "Eigenvectors")? else { return Ok(Out::Same) };
         Ok(Out::Done(machine::spectrum(cx, &m, true)?.vectors.expect("asked for")))
     }).examples(&[("Eigenvectors[{{2.,0.},{0.,3.}}]", "{{0.,1.},{1.,0.}}")]),
     f("Eigensystem", "the list of the eigenvalues and that of the eigenvectors").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = paired(cx, &a[0], "Eigensystem")? {
+            return Ok(Out::Eval(Expr::call("Eigensystem", vec![m])));
+        }
         let Some(m) = machine::given(cx, &a[0], "Eigensystem")? else { return Ok(Out::Same) };
         let s = machine::spectrum(cx, &m, true)?;
         Ok(Out::Done(Expr::list(vec![s.values, s.vectors.expect("asked for")])))
@@ -364,7 +382,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
         }
         Ok(Out::Eval(Expr::call("Dot", vec![Expr::call("PseudoInverse", vec![a[0].clone()]), a[1].clone()])))
     }).examples(&[("LeastSquares[{{1,0},{1,1},{1,2}},{1,2,4}]", "{5/6,3/2}")]),
-    f("MatrixExp", "MatrixExp[m] is 1 + m + m.m/2! + m.m.m/3! + ...").args(1, 1).run(Exact, |cx, a| {
+    f("MatrixExp", "MatrixExp[m] is 1 + m + m.m/2! + m.m.m/3! + ...").args(1, 2).run(Exact, |cx, a| {
+        if a.len() == 2 {
+            return Ok(Out::Same);
+        }
         if let Some(m) = machine::given(cx, &a[0], "MatrixExp")? {
             return Ok(Out::Done(machine::exp(cx, &m)?.list(false)));
         }
@@ -398,6 +419,34 @@ fn matrix(cx: &Cx, e: &Expr, name: &str) -> Result<Option<Rows>, Stop> {
         return cx.refuse(Kind::Input, format!("{name} needs a matrix with rows of the same length"));
     }
     Ok(Some(Rows { rows, wide }))
+}
+/// `{a, b}` with two matrices: the eigenvalues of both together are those of `Inverse[b] . a`.
+fn paired(cx: &mut Cx, e: &Expr, name: &str) -> Result<Option<Expr>, Stop> {
+    let Some([a, b]) = e.args_if(sym::LIST) else { return Ok(None) };
+    if ![a, b].iter().all(|m| m.is_list() && m.at(0).is_some_and(|r| r.is_list())) {
+        return Ok(None);
+    }
+    let (Some(p), Some(q)) = (matrix(cx, a, name)?, matrix(cx, b, name)?) else { return Ok(None) };
+    square(cx, &p, name)?;
+    square(cx, &q, name)?;
+    if p.wide != q.wide {
+        return cx.refuse(Kind::Input, format!("{name} needs two matrices of the same size"));
+    }
+    let zero = cx.value(&Expr::call("Det", vec![b.clone()]))?;
+    if zero.as_rat().is_some_and(|d| d.is_zero()) || zero.as_real() == Some(0.0) {
+        return cx.refuse(Kind::Unsupported, "The second matrix is singular, so some of the eigenvalues are infinite. That is not worked out here");
+    }
+    Ok(Some(cx.value(&Expr::call("LinearSolve", vec![b.clone(), a.clone()]))?))
+}
+/// Factors that only machine numbers have here.
+fn factors(cx: &mut Cx, e: &Expr, name: &str, go: fn(&mut Cx, &machine::M) -> R) -> R {
+    match machine::given(cx, e, name)? {
+        Some(m) => go(cx, &m),
+        None => match matrix(cx, e, name)? {
+            Some(_) => cx.refuse(Kind::Unsupported, format!("{name} needs machine numbers here, as in {name}[N[m]]")),
+            None => Ok(Out::Same),
+        },
+    }
 }
 fn square(cx: &Cx, m: &Rows, name: &str) -> Result<(), Stop> {
     same(cx, m.rows.len(), m.wide, name)
@@ -888,7 +937,8 @@ fn power(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(m) = matrix(cx, &a[0], "MatrixPower")? else { return Ok(Out::Same) };
     square(cx, &m, "MatrixPower")?;
     let Some(n) = a[1].as_i64() else {
-        return if a[1].is_number() { cx.refuse(Kind::Unsupported, "Only whole powers of a matrix are supported here") } else { Ok(Out::Same) };
+        // Roots and powers with a name go through the eigenvalues, in the bridge.
+        return Ok(Out::Same);
     };
     let size = m.wide as i64;
     if n == 0 {

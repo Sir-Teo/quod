@@ -863,8 +863,8 @@ fn agree(cx: &mut Cx, e: &Expr, v: &Expr) -> Result<Option<bool>, Stop> {
 }
 pub(super) fn integrate(cx: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
     let x = &if a[1].is_list() { a[1].clone() } else { cx.value(&a[1])? };
-    if x.is_list() {
-        // An integral from one place to another, which this does not know.
+    if x.is_list() || matches!(x.head_sym(), Some(sym::AND | sym::ELEMENT)) {
+        // An integral from one place to another or over a region, which this does not know.
         return Ok(Found::Nothing);
     }
     if x.as_sym().is_none_or(quod_expr::is_constant_sym) {

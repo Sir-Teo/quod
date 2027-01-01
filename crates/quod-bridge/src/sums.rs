@@ -159,6 +159,9 @@ fn generating(cx: &mut Cx, a: &[Expr]) -> F {
 /// The equations of a recurrence with the formula put in for the unknown sequence.
 fn recurrence(cx: &mut Cx, a: &[Expr], name: &str) -> F {
     names(cx, &a[2..3])?;
+    if name == "RSolve" && a[1].is_list() && !a[1].is_empty() {
+        return match a[1].args() { [f] => recurrence(cx, &[a[0].clone(), f.clone(), a[2].clone()], name), _ => crate::forms::sequences(cx, a) };
+    }
     let (f, n) = (a[1].head().clone(), a[2].clone());
     let f = if a[1].is_atom() { a[1].clone() } else { f };
     let Some(mut o) = ask(cx, name, a)? else { return Ok(Found::Nothing) };
@@ -351,7 +354,7 @@ pub const FUNCTIONS: &[Function] = &[
     f("GeneratingFunction", "GeneratingFunction[f, n, x] is the sum of f x^n over n from 0 to Infinity", 3, 3).binds(second).search(generating, claims::never).examples(&[("Together[GeneratingFunction[1,n,x]-1/(1-x)]", "0")]),
     f("RSolve", "RSolve[{equation, starting values}, a[n], n] solves a recurrence", 3, 3).attrs(HOLD_FIRST).search(|cx, a| recurrence(cx, a, "RSolve"), claims::never).examples(&[("RSolve[{a[n+1]==2a[n],a[0]==3},a[n],n]", "{{a[n]->3 2^n}}")]),
     f("RSolveValue", "RSolveValue[{equation, starting values}, a[n], n] is the formula for a[n]", 3, 3).attrs(HOLD_FIRST).search(|cx, a| recurrence(cx, a, "RSolveValue"), claims::never).examples(&[("RSolveValue[{a[n+1]==2a[n],a[0]==3},a[n],n]", "3 2^n")]),
-    f("NSum", "NSum[f, {n, a, b}] is a sum in decimals", 2, usize::MAX).attrs(HOLD_ALL).binds(second).search(|_, a| Ok(Found::Again(Expr::call("N", vec![Expr::of(sym::SUM, a.to_vec())]))), claims::never).examples(&[("NSum[1/n^2,{n,1,Infinity}]", "N[Pi^2/6]")]),
+    f("NSum", "NSum[f, {n, a, b}] is a sum in decimals", 2, usize::MAX).attrs(HOLD_ALL).binds(second).search(crate::numbers::sum, claims::never).examples(&[("NSum[1/n^2,{n,1,Infinity}]", "N[Pi^2/6]")]),
     f("SumConvergence", "SumConvergence[f, n] says whether the sum of f over n to Infinity converges", 2, 2).binds(second).nearly().search(|cx, a| plain(cx, "SumConvergence", a), claims::never).examples(&[("SumConvergence[1/n^2,n]", "True")]),
     f("FindSequenceFunction", "FindSequenceFunction[{a1, a2, ...}, n] guesses a formula for a sequence from its first terms", 2, 2).search(|cx, a| plain(cx, "FindSequenceFunction", a), claims::never).examples(&[("FindSequenceFunction[{1,4,9,16,25,36,49},n]", "n^2")]),
     f("FindLinearRecurrence", "FindLinearRecurrence[{a1, a2, ...}] guesses the numbers c with a(n) = c1 a(n-1) + c2 a(n-2) + ...", 1, 1).search(|cx, a| plain(cx, "FindLinearRecurrence", a), claims::never).examples(&[("FindLinearRecurrence[{1,1,2,3,5,8,13,21}]", "{1,1}")]),

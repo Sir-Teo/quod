@@ -140,7 +140,4 @@ pub const FUNCTIONS: &[Function] = &[
             _ => return cx.refuse(Kind::Unsupported, "HypergeometricPFQ is there for at most two numbers above and one below"),
         }, &v)))
     }).examples(&[("HypergeometricPFQ[{},{},x]", "E^x"), ("HypergeometricPFQ[{1,1},{2},1/2]==Hypergeometric2F1[1,1,2,1/2]", "True")]),
-    f("MatrixFunction", "MatrixFunction[f, m] is f of a square matrix that has a full set of eigenvectors: f is taken of the eigenvalues", 2).run(Basis::Exact, |cx, a| lists(cx, &[a[1].clone(), a[0].clone()], "MatrixFunction", "Simplify[Apply[Function[{l,v},Transpose[v].DiagonalMatrix[Map[#2,l]].Inverse[Transpose[v]]],Eigensystem[#1]]]"))
-        .examples(&[("MatrixFunction[Sqrt,{{5,4},{4,5}}]", "{{2,1},{1,2}}")]),
-    f("MatrixLog", "MatrixLog[m] is the matrix whose MatrixExp is m, for a matrix with a full set of eigenvectors", 1).run(Basis::Exact, |cx, a| lists(cx, a, "MatrixLog", "MatrixFunction[Log,#1]")).examples(&[("MatrixLog[{{1,0},{0,E^2}}]", "{{0,0},{0,2}}")]),
 ];

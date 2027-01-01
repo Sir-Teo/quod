@@ -23,14 +23,19 @@ fn numbers(k: &mut Kernel, e: &Expr, out: &mut Vec<f64>) -> Result<(), String> {
 }
 #[test]
 fn as_mpmath_has_it() {
-    compare(include_str!("packages.tsv"));
+    compare(include_str!("packages.tsv"), false);
 }
 #[test]
 fn as_sympy_has_it() {
-    compare(include_str!("fields.tsv"));
+    compare(include_str!("fields.tsv"), false);
 }
-fn compare(table: &'static str) {
-    std::thread::Builder::new().stack_size(1 << 28).spawn(|| {
+/// Differential equations, functions of matrices, integrals, limits, sums, minima and numerics: scripts/depth-cases.py.
+#[test]
+fn as_scipy_has_it() {
+    compare(include_str!("depth.tsv"), true);
+}
+fn compare(table: &'static str, exact: bool) {
+    std::thread::Builder::new().stack_size(1 << 28).spawn(move || {
         let mut bad = vec![];
         let started = std::time::Instant::now();
         for l in table.lines().filter(|l| !l.starts_with('#')) {
@@ -40,6 +45,10 @@ fn compare(table: &'static str) {
             let r = ask(&mut k, q);
             let said = r.show();
             let (mut x, mut y) = (vec![], vec![]);
+            // An integral has a formula here, not the decimals of a quadrature
+            if exact && q.contains("Integrate[") && !q.contains("NIntegrate") && r.value().is_ok_and(|v| v.flags() & quod_expr::flag::INEXACT != 0) {
+                bad.push(format!("{q} is given as {said} only"));
+            }
             let seen = r.value().map_err(|r| r.text.clone()).cloned().and_then(|v| numbers(&mut k, &v, &mut x));
             let w = ask(&mut k, want).value().unwrap().clone();
             numbers(&mut k, &w, &mut y).unwrap();

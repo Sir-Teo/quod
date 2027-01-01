@@ -195,6 +195,14 @@ fn bounds(cons: &[Expr], xs: &[Expr]) -> Option<Vec<(f64, f64)>> {
 }
 /// NMinimize: with bounds for every variable the lowest value of all, otherwise the best of several searches.
 fn overall(cx: &mut Cx, a: &[Expr], up: bool) -> F {
+    if let [f, v, domain] = a {
+        let d = cx.value(domain)?;
+        if !d.is_sym("Integers") && !d.is_sym("Reals") { return cx.refuse(Kind::Unsupported, format!("{} is no range of numbers that is known here", d.text(40).0)); }
+        if d.is_sym("Reals") { return overall(cx, &[f.clone(), v.clone()], up); }
+        let whole = list(v).into_iter().map(|x| Expr::fn2(sym::ELEMENT, x, d.clone()));
+        let f = match f.args_if(sym::LIST) { Some(p) => p.to_vec(), None => vec![f.clone()] };
+        return overall(cx, &[Expr::list(f.into_iter().chain(whole).collect()), v.clone()], up);
+    }
     let f = cx.value(&a[0])?;
     let (f, cons) = match f.args_if(sym::LIST) {
         Some([f, c @ ..]) => (f.clone(), c.iter().flat_map(|c| c.args_if(sym::AND).map_or(vec![c.clone()], |v| v.to_vec())).collect()),
@@ -217,8 +225,16 @@ fn overall(cx: &mut Cx, a: &[Expr], up: bool) -> F {
         }
         (v, r.x, basis(cx, &r.status))
     } else if !cons.is_empty() {
-        let cons = plainly(&Expr::list(cons), &xs).0;
-        crate::constrained::least(cx, &g, cons.args(), &names, None)?
+        let plain = plainly(&Expr::list(cons.clone()), &xs).0;
+        match crate::constrained::least(cx, &g, plain.args(), &names, None) {
+            // Whole numbers without an end, which the exact search may bound by itself
+            Err(Stop::Refuse(r)) if r.kind == Kind::Unsupported && cons.iter().any(|c| c.any(&mut |t| t.is_sym("Integers"))) => {
+                let (of, all) = (if up { "Maximize" } else { "Minimize" }, Expr::list(std::iter::once(a[0].clone().args_if(sym::LIST).map_or(a[0].clone(), |v| v[0].clone())).chain(cons).collect()));
+                let e = Expr::call(of, vec![all, Expr::list(xs.clone())]);
+                match cx.quietly(&e, 100_000_000)? { Some(v) if v.args_if(sym::LIST).is_some_and(|v| v.len() == 2 && v[1].is_list()) => return Ok(Found::Again(Expr::fn1(sym::N, v))), _ => return Err(Stop::Refuse(r)) }
+            }
+            r => r?,
+        }
     } else {
         let (mut best, mut why): (Option<(f64, Vec<f64>)>, _) = (None, None);
         for s in [0.1, 1.0, -1.3, 4.7, -6.1] {
@@ -363,6 +379,7 @@ fn interpolation(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(Expr::call("InterpolatingFunction", vec![range, Expr::list([kind, vec![Expr::list(xs), Expr::list(ys)]].concat())])))
 }
 fn interpolated(cx: &mut Cx, head: &Expr, a: &[Expr]) -> R {
+    if let (Some([_, d]), [_, _]) = (head.args_of("InterpolatingFunction"), a) { return crate::flows::sheet(cx, d, a); }
     let (Some([_, d, more @ ..]), [x]) = (head.args_of("InterpolatingFunction"), a) else { return Ok(Out::Same) };
     // Which derivative
     let n = more.first().and_then(Expr::as_i64).unwrap_or(0).clamp(0, 50) as usize;
@@ -464,6 +481,7 @@ fn interpolated(cx: &mut Cx, head: &Expr, a: &[Expr]) -> R {
 // ---------- differential equations ----------
 /// NDSolve[{equations, starting values}, y, {x, a, b}].
 fn differential(cx: &mut Cx, a: &[Expr]) -> F {
+    if a.len() > 3 { return crate::flows::partial(cx, a); }
     let Some([x, lo, hi]) = a[2].args_if(sym::LIST) else { return cx.refuse(Kind::Input, "NDSolve needs a range such as {x, 0, 10}") };
     let x = cx.value(x)?;
     unknown(cx, &x)?;
@@ -480,6 +498,7 @@ fn differential(cx: &mut Cx, a: &[Expr]) -> F {
     // The argument is held, so that y'[x] == y[x] is still an equation and not a false statement.
     let raw = cx.value(&Expr::call("Assuming", vec![Expr::list(vec![]), a[0].clone()]))?;
     let eqs: Vec<Expr> = raw.args_if(sym::LIST).or(raw.args_if(sym::AND)).map_or(vec![raw.clone()], |v| v.to_vec());
+    if crate::flows::special(&eqs, &ys, &x) { return crate::flows::general(cx, &eqs, &asked, &ys, &x, lo, hi); }
     // y, y', y'' at some place: the number of the function, the order and the place.
     let at = |t: &Expr| -> Option<(usize, usize, Expr)> {
         let [p] = t.args() else { return None };
@@ -606,8 +625,17 @@ fn asked_of(cx: &mut Cx, eqs: &Expr, x: &Expr) -> Result<Vec<Expr>, Stop> {
 /// NDSolveValue[equations, e, {x, a, b}]: what e is with the solution put in.
 fn solution_value(cx: &mut Cx, a: &[Expr]) -> R {
     let Some([x, ..]) = a[2].args_if(sym::LIST) else { return cx.refuse(Kind::Input, "NDSolveValue needs a range such as {x, 0, 10}") };
-    let ys = Expr::list(asked_of(cx, &a[0], x)?);
-    let s = cx.value(&Expr::call("NDSolve", vec![a[0].clone(), ys, a[2].clone()]))?;
+    let ys = match &a[3..] {
+        [] => Expr::list(asked_of(cx, &a[0], x)?),
+        // Of a place and a time: the function whose derivatives are in the equation
+        _ => {
+            let (mut u, r) = (None, [x.clone(), a[3].at(0).unwrap_or(x.clone())]);
+            a[0].visit(&mut |t| { if t.len() == 2 && u.is_none() && r.iter().all(|v| t.args().contains(v)) && t.head().as_sym().is_some_and(|s| !cx.is_built_in(s)) { u = Some(t.head().clone()); } true });
+            let Some(u) = u else { return cx.refuse(Kind::Input, format!("There is no function of {} and {} in the equation", r[0], r[1])) };
+            Expr::list(vec![u])
+        }
+    };
+    let s = cx.value(&Expr::call("NDSolve", [vec![a[0].clone(), ys], a[2..].to_vec()].concat()))?;
     match s.args_if(sym::LIST) {
         Some([rules]) => Ok(Out::Eval(Expr::call("ReplaceAll", vec![a[1].clone(), rules.clone()]))),
         _ => Ok(Out::Same),
@@ -643,15 +671,15 @@ pub const FUNCTIONS: &[Function] = &[
     f("FindMaximum", "FindMaximum[f, {x, x0}] looks for a high point near x0", 2, 2).attrs(HOLD_ALL).binds(near).search(|cx, a| lowest(cx, a, true, false), claims::never).examples(&[("Round[FindMaximum[5-(x-1)^2,{x,0}][[1]]]", "5")]),
     f("FindArgMin", "where FindMinimum finds a low point", 2, 2).attrs(HOLD_ALL).binds(near).search(|cx, a| lowest(cx, a, false, true), claims::never).examples(&[("FindArgMin[(x-2)^2,{x,1}]", "{2.}")]),
     f("FindArgMax", "where FindMaximum finds a high point", 2, 2).attrs(HOLD_ALL).binds(near).search(|cx, a| lowest(cx, a, true, true), claims::never).examples(&[("FindArgMax[-(x-2)^2,{x,1}]", "{2.}")]),
-    f("NMinimize", "NMinimize[f, x] looks for the least value; NMinimize[{f, 0<x<3}, x] finds it between bounds, and NMinimize[{f, x+y>=1, ...}, {x, y}] under conditions", 2, 2).attrs(HOLD_ALL).binds(near).search(|cx, a| overall(cx, a, false), claims::never).examples(&[("Round[NMinimize[{x^2-2x,0<=x<=3},x][[1]]]", "-1"), ("NMinimize[{x+2y,x>=0,y>=0,x+y>=3},{x,y}]", "{3.,{x->3.,y->0.}}")]),
-    f("NMaximize", "NMaximize[f, x] looks for the greatest value; NMaximize[{f, 0<x<3}, x] finds it between bounds", 2, 2).attrs(HOLD_ALL).binds(near).search(|cx, a| overall(cx, a, true), claims::never).examples(&[("NMaximize[{x(1-x),0<=x<=1},x]", "{0.25,{x->0.5}}")]),
+    f("NMinimize", "NMinimize[f, x] looks for the least value; NMinimize[{f, 0<x<3}, x] finds it between bounds, and NMinimize[{f, x+y>=1, ...}, {x, y}] under conditions", 2, 3).attrs(HOLD_ALL).binds(near).search(|cx, a| overall(cx, a, false), claims::never).examples(&[("Round[NMinimize[{x^2-2x,0<=x<=3},x][[1]]]", "-1"), ("NMinimize[{x+2y,x>=0,y>=0,x+y>=3},{x,y}]", "{3.,{x->3.,y->0.}}")]),
+    f("NMaximize", "NMaximize[f, x] looks for the greatest value; NMaximize[{f, 0<x<3}, x] finds it between bounds", 2, 3).attrs(HOLD_ALL).binds(near).search(|cx, a| overall(cx, a, true), claims::never).examples(&[("NMaximize[{x(1-x),0<=x<=1},x]", "{0.25,{x->0.5}}")]),
     f("LinearProgramming", "LinearProgramming[c, m, b] is the x with x >= 0 and m.x >= b for which c.x is least", 3, 3).search(linear, claims::never).examples(&[("LinearProgramming[{1,1},{{1,2}},{3}]", "{0,3/2}")]),
     f("Fit", "Fit[data, {1, x, x^2}, x] combines the functions so that they come nearest to the data", 3, 3).search(fit, claims::never).examples(&[("Round[Fit[{{0,1},{1,3},{2,5}},{1,x},x]/.x->10]", "21")]),
     f("FindFit", "FindFit[data, model, {a, b}, x] looks for the values of a and b with which the model comes nearest to the data", 4, 4).search(find_fit, claims::never).examples(&[("Round[a/.FindFit[{{0,1},{1,3},{2,5}},a x+b,{a,b},x]]", "2")]),
     f("Interpolation", "Interpolation[{{x1, y1}, {x2, y2}, ...}] is a function that goes through the points; with Method -> \"Spline\" one without kinks", 1, 3).run(Basis::Exact, interpolation).examples(&[("Interpolation[{1,4,9,16,25}][5/2]", "25/4")]),
     f("InterpolatingFunction", "what Interpolation and NDSolve give: it can be called with a number", 0, usize::MAX).on_head(interpolated).examples(&[("Interpolation[{1,4,9,16}][5/2]", "25/4")]),
-    f("NDSolve", "NDSolve[{y'[x] == y[x], y[0] == 1}, y, {x, 0, 2}] follows a differential equation in small steps", 3, 3).attrs(HOLD_ALL).binds(crate::calculus::bound).search(differential, claims::never).examples(&[("Round[1000 (y[1]/.NDSolve[{y'[x]==y[x],y[0]==1},y,{x,0,2}][[1]])]", "2718")]),
-    f("NDSolveValue", "NDSolveValue[{y'[x] == y[x], y[0] == 1}, y, {x, 0, 2}] is the function itself; y[2] in the place of y gives a number", 3, 3).attrs(HOLD_ALL).binds(crate::calculus::bound).run(Basis::Machine, solution_value).examples(&[("Round[1000 NDSolveValue[{y'[x]==y[x],y[0]==1},y[1],{x,0,2}]]", "2718")]),
+    f("NDSolve", "NDSolve[{y'[x] == y[x], y[0] == 1}, y, {x, 0, 2}] follows a differential equation in small steps", 3, 4).attrs(HOLD_ALL).binds(crate::calculus::bound).search(differential, claims::never).examples(&[("Round[1000 (y[1]/.NDSolve[{y'[x]==y[x],y[0]==1},y,{x,0,2}][[1]])]", "2718")]),
+    f("NDSolveValue", "NDSolveValue[{y'[x] == y[x], y[0] == 1}, y, {x, 0, 2}] is the function itself; y[2] in the place of y gives a number", 3, 4).attrs(HOLD_ALL).binds(crate::calculus::bound).run(Basis::Machine, solution_value).examples(&[("Round[1000 NDSolveValue[{y'[x]==y[x],y[0]==1},y[1],{x,0,2}]]", "2718")]),
     f("ParametricNDSolveValue", "ParametricNDSolveValue[{y'[x] == a y[x], y[0] == 1}, y[1], {x, 0, 2}, {a}] is a function of a, which is worked out for each number", 4, 4).attrs(HOLD_ALL).run(Basis::Exact, |cx, a| with_letters(cx, "ParametricNDSolveValue", a)).examples(&[("Round[1000 ParametricNDSolveValue[{y'[x]==a y[x],y[0]==1},y[1],{x,0,2},{a}][1]]", "2718")]),
     f("ParametricNDSolve", "ParametricNDSolve[{y'[x] == a y[x], y[0] == 1}, y, {x, 0, 2}, {a}] gives a rule with a function of a", 4, 4).attrs(HOLD_ALL).run(Basis::Exact, |cx, a| with_letters(cx, "ParametricNDSolve", a)).examples(&[("Round[1000 (y/.ParametricNDSolve[{y'[x]==a y[x],y[0]==1},y,{x,0,2},{a}])[1][1]]", "2718")]),
 ];

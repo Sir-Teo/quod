@@ -1,5 +1,5 @@
-//! The discrete Fourier transform by `quod-numeric`, and what the kernel's own functions on matrices leave open: the
-//! exponential by eigenvalues, and perpendicular vectors with roots and names in them.
+//! The discrete Fourier transform by `quod-numeric`, and what the kernel's own functions on matrices leave open: Jordan's
+//! form, and perpendicular vectors with roots and names in them. Functions of matrices are in `spectral`.
 use crate::claims;
 use crate::decimals::{elements, R};
 use crate::old::search;
@@ -36,36 +36,6 @@ fn number(z: C64) -> Expr {
 }
 fn apply(name: &str, a: &[&Expr]) -> Expr {
     Expr::call(name, a.iter().map(|x| (*x).clone()).collect())
-}
-/// E^m for an exact matrix with more than two rows whose eigenvalues are known and all different. The kernel has the others.
-fn exponential(cx: &mut Cx, a: &[Expr]) -> F {
-    let m = &a[0];
-    let Some(v) = rows(cx, m, "MatrixExp")? else { return Ok(Found::Nothing) };
-    let n = v.len();
-    if n != v[0].len() {
-        return cx.refuse(Kind::Input, "MatrixExp needs a matrix with as many rows as columns");
-    }
-    let one = cx.value(&Expr::call("IdentityMatrix", vec![Expr::from(n as i64)]))?;
-    let times = |c: Expr, m: &Expr| Expr::fn2(sym::TIMES, c, m.clone());
-    // Lagrange's formula in the eigenvalues, by Sylvester.
-    let e = cx.value(&apply("Eigenvalues", &[m]))?;
-    let Some(l) = elements(&e).filter(|l| l.len() == n) else { return Ok(Found::Nothing) };
-    let minus = |a: &Expr, b: Expr| Expr::fn2(sym::PLUS, a.clone(), Expr::fn2(sym::TIMES, Expr::from(-1), b));
-    let mut terms = vec![];
-    for (i, x) in l.iter().enumerate() {
-        let mut t = vec![one.clone()];
-        let mut c = vec![Expr::fn1(sym::EXP, x.clone())];
-        for (_, y) in l.iter().enumerate().filter(|(j, _)| *j != i) {
-            let d = Expr::fn2(sym::EQUAL, x.clone(), y.clone());
-            if cx.decide(&d) != Some(false) {
-                return cx.refuse(Kind::Unsupported, "The exact MatrixExp needs eigenvalues that are all different here. MatrixExp[N[m]] works for every matrix of numbers");
-            }
-            t.push(minus(m, times(y.clone(), &one)));
-            c.push(Expr::fn2(sym::POWER, minus(x, y.clone()), Expr::from(-1)));
-        }
-        terms.push(times(Expr::of(sym::TIMES, c), &if n == 1 { one.clone() } else { Expr::call("Dot", t) }));
-    }
-    Ok(Found::Again(Expr::call("Simplify", vec![Expr::of(sym::PLUS, terms)])))
 }
 /// {p, j} with m = p.j.p^-1, and j with 1 beside the diagonal where a matrix has too few eigenvectors. For each eigenvalue
 /// the longest chains v, N v, N^2 v, ... with N = m - x I come first.
@@ -253,7 +223,6 @@ const fn f(name: &'static str, usage: &'static str, lo: usize, hi: usize) -> Fun
 }
 pub const FUNCTIONS: &[Function] = &[
     f("CharacteristicPolynomial", "CharacteristicPolynomial[m, x] is Det[m - x I]", 2, 2).search(characteristic, claims::never).examples(&[("Expand[CharacteristicPolynomial[{{1,2},{3,4}},x]]", "x^2-5 x-2")]),
-    f("MatrixExp", "MatrixExp[m] is the sum of the powers m^k/k!", 1, 1).search(exponential, claims::never).examples(&[("MatrixExp[{{0,1,0},{0,1,0},{0,0,2}}]", "{{1,E-1,0},{0,E,0},{0,0,E^2}}")]),
     f("JordanDecomposition", "JordanDecomposition[m] is {p, j} with m = p.j.Inverse[p]; j has the eigenvalues on its diagonal, and a 1 beside them where eigenvectors are missing", 1, 1).search(jordan, claims::never)
         .examples(&[("JordanDecomposition[{{2,1},{0,2}}]", "{{{1,0},{0,1}},{{2,1},{0,2}}}"), ("JordanDecomposition[{{5,4,2,1},{0,1,-1,-1},{-1,-1,3,0},{1,1,-1,2}}][[2]]", "{{4,1,0,0},{0,4,0,0},{0,0,2,0},{0,0,0,1}}")]),
     f("Orthogonalize", "the vectors with length 1 and at right angles to each other, one after the other", 1, 1).run(Basis::Exact, orthogonal).examples(&[("Orthogonalize[{{1,1},{0,1}}]", "{{1/Sqrt[2],1/Sqrt[2]},{-1/Sqrt[2],1/Sqrt[2]}}")]),

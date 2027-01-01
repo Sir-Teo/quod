@@ -213,6 +213,23 @@ enum Want {
     Value,
     Point,
 }
+/// The part that was asked for of `{value, {x -> ...}}`, where the greatest value was looked for as the least one of `-f`.
+fn turned(cx: &mut Cx, r: Found, up: bool, want: Want, a: &[Expr]) -> F {
+    let Found::Weak(v, b) = r else { return Ok(r) };
+    let [m, p] = v.args() else { return Ok(Found::Nothing) };
+    let m = if up { cx.value(&Expr::call("Expand", vec![Expr::fn2(sym::TIMES, (-1).into(), m.clone())]))? } else { m.clone() };
+    Ok(Found::Weak(match want {
+        Want::Both => Expr::list(vec![m, p.clone()]),
+        Want::Value => m,
+        Want::Point => {
+            let p: Vec<Expr> = p.args().iter().filter_map(|r| r.args_if(sym::RULE)).map(|r| r[1].clone()).collect();
+            if p.iter().any(|p| p.is(sym::INDETERMINATE)) {
+                return cx.refuse(Kind::Undefined, "No number reaches this value");
+            }
+            if a[1].is_list() { Expr::list(p) } else { p[0].clone() }
+        }
+    }, b))
+}
 fn optimum(cx: &mut Cx, a: &[Expr], up: bool, want: Want) -> F {
     let v = variables(cx, &a[1])?;
     let (e, needs) = about(cx, &a[0], &v)?;
@@ -224,8 +241,32 @@ fn optimum(cx: &mut Cx, a: &[Expr], up: bool, want: Want) -> F {
         Some([]) => return cx.refuse(Kind::Input, "There is nothing to optimize"),
         None => (e.clone(), vec![]),
     };
+    // Whole numbers: said by the third argument or by a condition
+    let on = |e: &Expr| (e.head_name() == Some("Element") && e.len() == 2 && e.args()[1].is(sym::INTEGERS)).then(|| match e.args()[0].head_name() { Some("Alternatives" | "List") => e.args()[0].args().to_vec(), _ => vec![e.args()[0].clone()] });
+    let (ints, cons): (Vec<Expr>, Vec<Expr>) = cons.iter().flat_map(crate::within::parts).partition(|c| on(c).is_some());
+    let ints: Vec<Expr> = match domain(cx, a.get(2))? {
+        Domain::Integers => v.clone(),
+        Domain::Reals => ints.iter().filter_map(on).flatten().collect(),
+        Domain::Complexes => return cx.refuse(Kind::Unsupported, "A least value needs numbers that can be compared, so real or whole ones"),
+    };
+    let way = |e: &Expr| if up { Expr::fn2(sym::TIMES, (-1).into(), e.clone()) } else { e.clone() };
+    if !ints.is_empty() {
+        let every = v.iter().all(|x| ints.contains(x));
+        let r = crate::within::whole(cx, &way(&f), &cons, &v, every, &ints)?;
+        return turned(cx, r, up, want, a);
+    }
+    let whole_cons = cons.clone();
     let cons = all([cons, needs].concat());
     let r = within(cx, || if up { quod_reals::minimize::maximize(&f, &cons, &v) } else { quod_reals::minimize::minimize(&f, &cons, &v) })?;
+    if r.status == Status::Refused {
+        let mut g = crate::within::least(cx, &way(&f), &whole_cons, &v)?;
+        if matches!(g, Found::Nothing) && whole_cons.is_empty() {
+            g = crate::within::bowl(cx, &way(&f), &v)?;
+        }
+        if !matches!(g, Found::Nothing) {
+            return turned(cx, g, up, want, a);
+        }
+    }
     let no = |s: &str| r.extra.iter().any(|(n, v)| n == s && v.is(sym::FALSE));
     if no("attained") || no("feasible") || no("bounded") {
         cx.note(sentence(&r.reason));
@@ -248,12 +289,12 @@ const fn f(name: &'static str, usage: &'static str, lo: usize, hi: usize) -> Fun
     Function::new(name, usage).args(lo, hi)
 }
 pub const FUNCTIONS: &[Function] = &[
-    f("Minimize", "Minimize[f, x] is the least value of f and where it is; Minimize[{f, conditions}, {x, y}] with conditions", 2, 2).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, false, Want::Both), claims::never).examples(&[("Minimize[x^2-2x,x]", "{-1,{x->1}}"), ("Minimize[{x+y,x^2+y^2<=1},{x,y}][[1]]", "-Sqrt[2]")]),
-    f("Maximize", "Maximize[f, x] is the greatest value of f and where it is; Maximize[{f, conditions}, {x, y}] with conditions", 2, 2).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, true, Want::Both), claims::never).examples(&[("Maximize[{x y,x+y==10},{x,y}]", "{25,{x->5,y->5}}")]),
-    f("MinValue", "the least value of a function, as in MinValue[f, x]", 2, 2).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, false, Want::Value), claims::never).examples(&[("MinValue[x^2-2x,x]", "-1")]),
-    f("MaxValue", "the greatest value of a function, as in MaxValue[f, x]", 2, 2).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, true, Want::Value), claims::never).examples(&[("MaxValue[4-x^2,x]", "4")]),
-    f("ArgMin", "where a function has its least value, as in ArgMin[f, x]", 2, 2).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, false, Want::Point), claims::never).examples(&[("ArgMin[x^2-2x,x]", "1")]),
-    f("ArgMax", "where a function has its greatest value, as in ArgMax[f, x]", 2, 2).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, true, Want::Point), claims::never).examples(&[("ArgMax[4-(x-3)^2,x]", "3")]),
+    f("Minimize", "Minimize[f, x] is the least value of f and where it is; Minimize[{f, conditions}, {x, y}] with conditions; as third argument Reals or Integers", 2, 3).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, false, Want::Both), claims::never).examples(&[("Minimize[x^2-2x,x]", "{-1,{x->1}}"), ("Minimize[{x+y,x^2+y^2<=1},{x,y}][[1]]", "-Sqrt[2]")]),
+    f("Maximize", "Maximize[f, x] is the greatest value of f and where it is; Maximize[{f, conditions}, {x, y}] with conditions; as third argument Reals or Integers", 2, 3).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, true, Want::Both), claims::never).examples(&[("Maximize[{x y,x+y==10},{x,y}]", "{25,{x->5,y->5}}")]),
+    f("MinValue", "the least value of a function, as in MinValue[f, x]", 2, 3).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, false, Want::Value), claims::never).examples(&[("MinValue[x^2-2x,x]", "-1")]),
+    f("MaxValue", "the greatest value of a function, as in MaxValue[f, x]", 2, 3).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, true, Want::Value), claims::never).examples(&[("MaxValue[4-x^2,x]", "4")]),
+    f("ArgMin", "where a function has its least value, as in ArgMin[f, x]", 2, 3).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, false, Want::Point), claims::never).examples(&[("ArgMin[x^2-2x,x]", "1")]),
+    f("ArgMax", "where a function has its greatest value, as in ArgMax[f, x]", 2, 3).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(|cx, a| optimum(cx, a, true, Want::Point), claims::never).examples(&[("ArgMax[4-(x-3)^2,x]", "3")]),
     f("Resolve", "Resolve[statement] gives a condition without ForAll and Exists that says the same about real numbers", 1, 2).binds(quantified).search(resolve, claims::never).examples(&[("Resolve[ForAll[x,x^2+1>0]]", "True")]),
     f("FindInstance", "FindInstance[conditions, {x, y}] gives numbers that satisfy them; as third argument Reals or Integers", 2, 3).attrs(HOLD_FIRST).binds(crate::calculus::unknowns).search(instance, claims::never).examples(&[("FindInstance[x^2==4&&x>0,x]", "{{x->2}}")]),
     f("ForAll", "ForAll[x, p] says that p holds for every x", 2, 3).attrs(HOLD_ALL).examples(&[("Resolve[ForAll[x,x^2>=0]]", "True")]),

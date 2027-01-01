@@ -501,6 +501,12 @@ impl<'k> Cx<'k> {
             v
         }))
     }
+    /// The value of `e` only to look at it: a number that is held against another one, or a hint for the next step. The answer
+    /// does not rest on it, so neither its conditions nor its weight go into that of the answer. `None`: there is none
+    /// within `units` of work.
+    pub fn glance(&mut self, e: &Expr, units: u64) -> R<Option<Expr>> {
+        Ok(self.trial(units, |cx| cx.value(e))?.0.map(|r| r.0))
+    }
     /// A program for formulas in `vars`, with every numeric function of the table. The error is the first part that
     /// cannot be compiled.
     pub fn compile(&self, es: &[Expr], vars: &[Expr]) -> Result<quod_code::Program, Expr> {
