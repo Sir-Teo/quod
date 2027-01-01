@@ -1,0 +1,22 @@
+# Faults that other tools found in whole numbers, equations, groups and counting: input, Quod's answer, its grade, the right answer, evidence
+how many partitions of 10 into 3 parts	1, worked as 3 parts / 10 parts = 0.3 and rounded up	exact	8	PARI #partitions(10,,[3,3]) and a count in Python; the same for every 'how many partitions/compositions of N into K parts'; 'number of partitions of 10 into exactly 3 parts' is right
+how many compositions of 10 into 3 parts	1, as above	exact	36	PARI binomial(9,2) and a count in Python
+how many ways to put 5 distinct balls into 3 identical boxes	21, read as 5 identical things for 3 people	checked	41	PARI, sum of Stirling numbers: 1 + 15 + 25; the word 'identical' of the boxes is taken for the things
+how many ways to put 8 identical balls into 4 identical boxes	165, read as 4 boxes that can be told apart	checked	15	PARI #partitions(8,,[0,4]); the second 'identical' is dropped without a word
+solve Abs[x] < 3	solve <= 0 or solve > 0 and -3/solve < x < 3/solve: the word solve is taken as an unknown	certified	-3 < x < 3	by hand, Z3 and Quod's own Reduce[Abs[x] < 3, x]; the same for solve Sqrt[x - 2] >= -3
+N[Solve[x^3-x-1==0,x,Reals],30]	{{x -> 1.324717957244746}}	checked	1.32471795724474602596090885448	PARI polrootsreal; about 16 digits for 20, 30 or 40 that were asked, with no word that they are missing; any polynomial without a closed form
+N[Root[#^3-2&,1]]	Root[#^3 - 2 & , 1.]	none	1.25992104989487	PARI and mpmath; the number of the root is made a decimal and the root is not worked out
+MinimalPolynomial[Sqrt[2]][x]	(x^2 - 2)[x]	checked	x^2 - 2	SymPy minimal_polynomial; the answer is a formula applied to x, which means nothing
+describe Q8	the number format Q8.8, from -128 to 127.99609375	checked	the quaternion group: 8 elements, centre of 2, 5 classes, 6 subgroups	GAP; the other groups of the same wording (D4, S5, A4) are read as groups
+is 243 a power of 3	177.147 kW, read as a current of 243 A in 3 ohm	checked	Yes, 3^5	plain arithmetic; the same for every 'is N a power of B' that has the word 'a'
+is 27 a cube	edges, surface and volume of a cube of side 27	checked	Yes, 3^3	plain arithmetic; 'is 27 a perfect cube' is right
+is 49 a square	perimeter 196 and area 2401 of a square of side 49	checked	Yes, 7^2	plain arithmetic; 'is 144 a square number' is right
+what number is divisible by 2, 3, 5 and 7	{}, read as: which of 3, 5, 7 are divisible by 2	exact	210 (and its multiples)	plain arithmetic
+number of prime factors of 360	{{2, 3}, {3, 2}, {5, 1}}	proved	6	PARI bigomega(360)
+number of distinct prime factors of 360	{{2, 3}, {3, 2}, {5, 1}}	proved	3	PARI omega(360)
+how many 7s are in the numbers from 1 to 100	1, read as: how often is 7 an entry of the list	checked	20	a count in Python of the digit 7; Quod counts digits itself for 'how many 2 digit numbers contain the digit 7'
+# Stored answers of our own tests that are wrong in the last digits; the trust gate compares to 1e-9 and cannot see it: question, stored, file, right, evidence
+N[Sin[10^22], 20]	-0.852200849767138017772705892	tests/trust/exam-numbers.tsv	-0.852200849767188801772705894	PARI, mpmath, SymPy and Quod; digits after the 12th
+N[Tan[11], 20]	-225.950846454195142025795487800	tests/trust/exam-numbers.tsv	-225.950846454195142025795483203	PARI, mpmath, SymPy and Quod
+Solve[x + Log[x] == 2, x, Reals]	1.55714559899761141896953229786	tests/trust/exam-equations.tsv	1.55714559899761141685867200000	PARI solve and lambertw(e^2)
+solve e^x = 3x	0.619061286735945112152326994500	tests/trust/exam-equations.tsv	0.619061286735945112152326994021	PARI solve and mpmath; the other root is right
