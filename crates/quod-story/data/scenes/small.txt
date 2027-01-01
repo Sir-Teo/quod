@@ -242,3 +242,64 @@ ask how_long does {B:who} need|take (for it) => t[B]
 read Ben runs 100 m in 14 seconds. Al is 2 seconds faster. How long does Al need? => 12 seconds
 twin Ben runs 100 m in 14 seconds. Al is 2 seconds slower. How long does Al need? => 16 seconds
 
+scene drips and leaks
+about drips leaks loses drip drop flows tap
+name r = how much in a minute
+say {_:thing} drips|leaks|loses {x:vol} a|per|every|each {u:unit} => r = x / u
+ask how_much (water) does it lose|drip|leak in {t:time} => r * t
+ask how_much (water) does it lose|drip|leak {T:each} => r * T
+ask how_many {U:unit} (of water) does it lose|drip|leak in {t:time} => r * t as U
+ask how_many {U:unit} (of water) does it lose|drip|leak {T:each} => r * T as U
+read A tap drips 3 ml a minute. How many litres does it lose in a day? => 4.32 litres
+twin A tap drips 5 ml a minute. How many litres does it lose in a day? => 7.2 litres
+
+scene so much paint for a wall
+about paint litre coats coat cans can wallpaper seed
+name s = the area : area
+name k = how much one of it covers
+name c = how many coats
+say a|the {_:kind} is {x:len} wide|long|high and {y:len} high|wide|long => s = x * y
+say a|the {_:kind} is|measures {x:len} by {y:len} => s = x * y
+say a|the {_:kind} is|measures|has {x:area} => s = x
+say one|a litre (of (paint|varnish)) is enough for|covers|does {x:area} => k = x; mark litre
+say a|one|each can|bucket|tin|pot|roll|bag (of (paint|varnish|wallpaper|seed)) is enough for|covers {x:area} => k = x; mark can
+ask how_many litres (are|is) needed (for it|the_wall) => marked litre; s / k * litre
+ask how_much paint is needed (for it|the_wall) => marked litre; s / k * litre
+ask how_many litres (are|is) needed for {n:n} coats => marked litre; n * s / k * litre
+ask how_many cans|buckets|tins|pots|rolls|bags (are|is) needed (for it|the_wall) => marked can; up(s / k) as whole
+ask how_many cans|buckets|tins|pots|rolls|bags (are|is) needed for {n:n} coats => marked can; up(n * s / k) as whole
+read A wall is 4 m wide and 2.5 m high. One litre of paint is enough for 8 square metres. How many litres are needed? => 1.25 litres
+twin A wall is 4 m wide and 3 m high. One litre of paint is enough for 8 square metres. How many litres are needed? => 1.5 litres
+read A can of paint covers 12 square metres. A wall is 5 m by 3 m. How many cans are needed for two coats? => 3
+
+scene on some days a week
+about week weeks days day
+name t = how long on one day
+name d = on how many days a week
+set do = trains|train|practises|practise|works|work|runs|run|plays|play|reads|read|swims|swim|walks|walk|exercises|studies|learns
+say {_:who} @do (for) {x:time} on {n:n} days a|every|each|per week => t = x; d = n; test n <= 7
+say {_:who} @do on {n:n} days a|every|each|per week for {x:time} => t = x; d = n; test n <= 7
+ask how_many {U:unit} does {_:who} (train|practise|work|run|play|read|swim|walk|exercise|study) in (a|one) week => t * d as U
+ask how_many {U:unit} does {_:who} (train|practise|work|run|play|read|swim|walk|exercise|study) a|per|every|each week => t * d as U
+ask how_long does {_:who} (train|practise|work|run|play|read|swim|walk|exercise|study) in {n:n} weeks => t * d * n
+ask how_long does {_:who} (train|practise|work|run|play|read|swim|walk|exercise|study) in (a|one) week => t * d
+read A runner trains 45 minutes on 4 days a week. How many hours does he train in a week? => 3 hours
+twin A runner trains 45 minutes on 2 days a week. How many hours does he train in a week? => 1.5 hours
+
+scene one of them is not like the others
+about except last first other others each every
+name n = how many there are
+name a = how many each has
+name b = how many the other one has
+name k = how many are different
+set odd = [ the last|first (one|{_:kind}) ]
+say {_:thing} has {x:n} {P:kind} => role outer P; n = x
+say there are {x:n} {P:kind} (in {_:thing}) => role outer P; n = x
+say every|each {P:kind} has {x:n} {K:kind} (,) except|but_not <odd> , which|that has {y:n} => role outer P; role good K; a = x; b = y; k = 1; known n
+say every|each {P:kind} has {x:n} {K:kind} (,) (but|only|and) <odd> has|have (only) {y:n} => role outer P; role good K; a = x; b = y; k = 1; known n
+say the first|last {m:n} ({_:kind}) have {x:n} {K:kind} (each) (,) (and) the others|rest|other_ones (have) {y:n} (each) => role good K; known n; a = y; b = x; k = m; test m < n
+ask how_many {K:kind} (are|is) (there|does_it_have) (in_all|altogether) => role good K; (n - k) * a + k * b as K
+ask how_many {K:kind} does {_:thing} have (in_all|altogether) => role good K; (n - k) * a + k * b as K
+read A street has 20 houses. Every house has 6 windows except the last, which has 10. How many windows are there? => 124 windows
+twin A street has 20 houses. Every house has 6 windows except the last, which has 8. How many windows are there? => 122 windows
+read A train has 9 carriages. The first 2 have 40 seats, the others 60. How many seats are there? => 500 seats

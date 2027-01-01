@@ -15,10 +15,14 @@ say {A:thing} @cast a shadow of {y:len} => s[A] = y
 say the shadow of {A:thing} is {y:len} (long) => s[A] = y
 say {A:thing} is {x:len} (@high) and (casts|has) (his|her|its|a) shadow (is|of) {y:len} (long) => h[A] = x; s[A] = y
 say {A:thing} is {x:len} (@high) and (casts|has) a {y:len} (long) shadow => h[A] = x; s[A] = y
+say {A:thing} @cast a shadow of {y:len} (,) while|and|when|, a|the {B:kind} of {x:len} @cast one (of) {z:len} => differ A B; s[A] = y; h[B] = x; s[B] = z
+say {A:thing} @cast a {y:len} (long) shadow (,) while|and|when|, a|the {x:len} (high|tall|long) {B:kind} @cast one (of) {z:len} => differ A B; s[A] = y; h[B] = x; s[B] = z
 ask how_high|how_tall|how_long is it|{A:thing} => test count(h) = 1; test count(s) = 2; assume Both stand upright in the same sunlight.; s[A] * only(h) / (sum(s) - s[A])
 read A flagpole casts an 8 m shadow. A 1.5 m boy casts a 2 m shadow. How tall is the flagpole? => 6 metres
 twin A flagpole casts a 12 m shadow. A 1.5 m boy casts a 2 m shadow. How tall is the flagpole? => 9 metres
 read A man is 1.80 m and his shadow 2.4 m. A tower has a shadow of 40 m. How high is it? => 30 metres
+read A tree casts a shadow of 12 m while a stick of 1.5 m casts one of 2 m. How tall is the tree? => 9 metres
+twin A tree casts a shadow of 16 m while a stick of 1.5 m casts one of 2 m. How tall is the tree? => 12 metres
 refuse A flagpole casts an 8 m shadow. How tall is the flagpole? => nothing to compare it with
 
 scene a map or a model

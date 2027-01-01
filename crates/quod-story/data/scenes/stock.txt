@@ -1,4 +1,6 @@
 scene some go and some come
+settles number with this person or thing
+settles that are "born"
 settles the boxes has was not said
 about has have had there are is was were starts start contains holds of from sells sold
 unread
@@ -8,7 +10,7 @@ name w = how many went
 name z = how many came
 name b = how many boxes there are
 name s = how many are in each
-set lose = [ ~stick|glue|hand|lose|eat|sell|return|spend|drink|donate|discard|smoke / ~give|throw|send|post|cut|pour|take away|off|out / ~use|eat|drink up / ~hand|pour|give out / ~take off|out / ~hand in|back / ~give|send|bring back ]
+set lose = [ ~delete|stick|glue|hand|lose|eat|sell|return|spend|drink|donate|discard|smoke / ~give|throw|send|post|cut|pour|take away|off|out / ~use|eat|drink up / ~hand|pour|give out / ~take off|out / ~hand in|back / ~give|send|bring back ]
 set win = [ ~buy|get|win|find|receive|collect|catch|hire|borrow|bake|make|earn|pick / ~pick up / ~put|add|pour|take in / ~get back / ~plant ]
 set leave = [ ~leave|die|break|burst|go|crash|depart / ~leave early|home / ~go home|away / ~get off|out / ~give up / ~drop out / ~retire|quit / ~fall over / ~fly|run|swim|drive|roll|walk|hop|sail|jump away|off / ~leak|flow|run|drip|spill out / ~move out|away / ~fail|melt / ~drive|walk|run|fly out ]
 set come = [ ~arrive|join / ~get on|in / ~come|fly|drive|walk|run in|back|along / ~move in / ~flow|run|drip in / are born / ~sit down ]
@@ -89,6 +91,12 @@ say {A:thing} of|with {a:n} {K:kind} ~cut|sack|dismiss {p:part} (of them) => new
 say {A:thing} of|with {a:n} {K:kind} ~lay|let {p:part} (of them) off|go => new v; role holder A; self A; role good K; v = a; w = p * a; v := v - p * v
 say {A:thing} of|with {a:n} {K:kind} ~let go {p:part} (of them) => new v; role holder A; self A; role good K; v = a; w = p * a; v := v - p * v
 say <when> (then|also) ~sell|eat|give|use all but|except {x:n} (of them) => known v; by last; w := or(w, 0 * x) + v - x; v := x; mark went_too
+say {_:thing} of|with {a:st} stops|starts => new v; v = a
+say <when> {x:am} [ get on|in / ~board ] (,) (and) <when> {y:am} [ get off|out ] => known v; v := v + x - y; mark bus_too
+say <when> {A:thing} (also) ~take|get|buy|make {k:times} as many (new|more|{_:kind}) (ones) => known w; by A; test w = old(w); v := v + k * w
+say <when> (then|also) ~take|get|buy|make {k:times} as many (new|more|{_:kind}) (ones) => known w; by last; test w = old(w); v := v + k * w
+say <when> (then|also) ~give {p:part} of the ones|{_:kind} <who> had at first|the_beginning to {_:who} => known v; by last; v := v - p * old(v)
+say <when> (then|also) ~give {p:part} of the ones|{_:kind} <who> had at first|the_beginning (away) => known v; by last; v := v - p * old(v)
 ask how_many|how_much|what ( {F:kind} / {U:unit} ) are|is|were|was|remain|remains|stay|stayed|stays <left> <where> => all F; moved v; v as F
 ask how_many|how_much ( {F:kind} / {U:unit} ) are|is|were|was still <where> => all F; moved v; v as F
 ask how_many|how_much ( {F:kind} / {U:unit} ) @does {A:thing} (still) have|has|keep|own|hold|contain|carry <left> <where> => all F; without went; self A; moved v; v as F
@@ -110,6 +118,11 @@ twin A baker bakes 40 rolls and sells all but 9. How many did he sell? => 31
 read Lea has 3 boxes with 8 pencils each and 5 loose ones. How many pencils does she have? => 29
 read Lea has 3 boxes with 8 pencils each. She takes 2 out of each box. How many are in the boxes? => 18
 read A company with 80 workers cuts 15% and then hires 7. How many work there? => 75
+read Nora has 14 marbles. She finds 9 more and gives half of the ones she had at first to Ben. How many does she have now? => 16
+read Pia has 24 photos. She deletes 6 and takes twice as many new ones. How many photos does she have now? => 30
+twin Pia has 24 photos. She deletes 6 and takes three times as many new ones. How many photos does she have now? => 36
+read A bus with 32 people stops. 7 get off and 11 get on. At the next stop 5 get off. How many are on the bus? => 31
+read An aquarium has 25 fish. 4 fish die and 6 are born. How many fish are in the aquarium? => 27
 refuse A shop has 20 kites. It sells 8 kites and orders 15 more. How many kites does it have? => whether they came
 read There were 45 guests at the party. 12 left early and 20 more left at midnight. How many guests stayed? => 13
 twin There were 45 guests at the party. 12 left early and 10 more left at midnight. How many guests stayed? => 23

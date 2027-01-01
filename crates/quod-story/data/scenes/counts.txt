@@ -218,7 +218,7 @@ read In a race Anna is 3rd and there are 12 runners. How many are behind her? =>
 twin In a race Anna is 4th and there are 12 runners. How many are behind her? => 8
 
 scene who has more of them
-about who
+about who more
 name n = how many * has
 q: {x:n} ({K:kind}) => role good K; x
 q: {k:n} {_:kind} of|with {m:n} {K:kind} (each) => role good K; k * m

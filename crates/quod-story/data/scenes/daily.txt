@@ -225,3 +225,14 @@ say {_:who} @do (for) {x:time} a|every|each day (,) (but|and) on {_:day} {y:time
 ask how_long does {_:who} practise|read|run|train|work|play|sleep|walk|swim in a|one week => 6 * t + k * t
 ask how_long does {_:who} practise|read|run|train|work|play|sleep|walk|swim a|per|every|each week => 6 * t + k * t
 read Zoe practises 25 minutes a day, on Sunday twice as long. How long does she practise in a week? => 3 hours 20 minutes
+
+scene a part of it goes every hour
+about leaves decays goes evaporates body disappears
+name p = the part that goes in that time
+name u = the time
+say of a|the {_:thing} {q:part} leaves|goes|decays|disappears (from) (the body|blood) {T:each} => p = q; u = T
+say {q:part} of a|the {_:thing} leaves|goes|decays|disappears|evaporates (from) (the body|blood) {T:each} => p = q; u = T
+ask how_much of {m:mass} is|are (still) left|there after {t:time} => m * pow(1 - p, t / u)
+ask how_much of {m:vol} is|are (still) left|there after {t:time} => m * pow(1 - p, t / u)
+read Of a medicine 25% leaves the body every hour. How much of 80 mg is left after 2 hours? => 45 mg
+twin Of a medicine 50% leaves the body every hour. How much of 80 mg is left after 3 hours? => 10 mg

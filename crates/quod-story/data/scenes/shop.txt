@@ -191,3 +191,16 @@ say a|the {_:kind} of {x:n} {K:kind} costs {m:money?} => role good K; p = m / x
 say a|one single {K:kind} costs {m:money?} => role good K; q = m
 ask how_much do|does i|we|you|one save (per|for_each|for_every|on_each ({K:kind}) ) with|in|by|buying (the|a) {_:kind} => role good K; test q > p; q - p
 read A box of 12 pencils costs 6 euros. A single pencil costs 0.60 euros. How much do I save per pencil with the box? => 0.10 euros
+
+scene change from a note
+about note notes change coin bill banknote
+name p = what it costs
+name g = what is given
+set he = [ he|she|i|we|they / {_:who} ]
+say {_:who} pays|pay {m:money?} with a|one {n:money?} (note|bill|banknote|coin) => p = m; g = n
+say {_:who} pays|pay {m:money?} with {k:n} {n:money?} notes|bills|banknotes|coins => p = m; g = k * n
+say {_:who} ~buy {_:kind} for {m:money?} and pays|pay with a|one {n:money?} (note|bill|banknote|coin) => p = m; g = n
+ask how_much change does|do <he> get (back) => test g > p; g - p
+ask how_much (money|change) does|do <he> get back => test g > p; g - p
+read Mia pays 13.60 euros with a 20 euro note. How much change does she get? => 6.40 euros
+twin Mia pays 13.60 euros with a 50 euro note. How much change does she get? => 36.40 euros
