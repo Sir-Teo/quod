@@ -152,12 +152,47 @@ pub fn butterworth(cx: &mut Cx, a: &[Expr]) -> R {
     let mut all: Vec<Expr> = (1..=n / 2).map(square).collect();
     if n % 2 == 1 { all.push(Expr::call("Plus", vec![s.clone(), whole(1)])) }
     cx.note(say!("An analogue low pass of order {n}: the gain falls to 1/Sqrt[2], by 3 dB, at {w} rad/s, and nowhere goes up before. For a filter of sampled values, name the sampling rate as well", n, w = a[1].to_string()));
+    let unit = if a[1].is_int(1) { "" } else { ", where s is counted in multiples of the frequency" };
+    cx.note(say!("Multiplied out and rounded, the denominator is {p}{u}", p = handbook(n), u = unit));
     Ok(Out::Eval(Expr::call("Power", vec![Expr::call("Times", all), whole(-1)])))
+}
+/// The polynomial as the tables of filters print it, such as s^2 + 1.414 s + 1.
+fn handbook(n: i64) -> String {
+    let c = expanded(n);
+    (0..=n as usize).rev().map(|k| {
+        let (x, p) = (format!("{:.3}", c[k]), match k { 0 => String::new(), 1 => "s".into(), _ => format!("s^{k}") });
+        match (x.as_str(), k) { ("1.000", 0) => "1".into(), ("1.000", _) => p, (_, 0) => x, _ => format!("{} {p}", x.trim_end_matches('0').trim_end_matches('.')) }
+    }).collect::<Vec<_>>().join(" + ")
+}
+/// Its numbers, from the power 0 on.
+fn expanded(n: i64) -> Vec<f64> {
+    let mut c = vec![1.0];
+    let mut times = |f: &[f64]| {
+        let mut out = vec![0.0; c.len() + f.len() - 1];
+        for (i, x) in c.iter().enumerate() { for (j, y) in f.iter().enumerate() { out[i + j] += x * y } }
+        c = out;
+    };
+    for k in 1..=n / 2 { times(&[1.0, 2.0 * ((2 * k - 1) as f64 * std::f64::consts::PI / (2 * n) as f64).sin(), 1.0]) }
+    if n % 2 == 1 { times(&[1.0, 1.0]) }
+    c
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The numbers have a formula of their own: each is the one before times cos((k - 1) g)/sin(k g), with g = pi/(2 n).
+    #[test]
+    fn the_numbers_of_the_tables() {
+        for n in 1..=12 {
+            let (c, g) = (expanded(n), std::f64::consts::PI / (2 * n) as f64);
+            let mut x = 1.0;
+            for (k, y) in c.iter().enumerate() {
+                if k > 0 { x *= ((k - 1) as f64 * g).cos() / (k as f64 * g).sin() }
+                assert!((x - y).abs() < 1e-11 * x, "{n} {k}: {x} {y}");
+            }
+        }
+        assert_eq!(handbook(4), "s^4 + 2.613 s^3 + 3.414 s^2 + 2.613 s + 1");
+    }
     /// A double integrator with the weights 1, 0 and 1 has the gains 1 and the root of 2; x' = x + u has 1 + the root of 2.
     #[test]
     fn known_gains() {

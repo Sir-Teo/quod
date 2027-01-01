@@ -44,6 +44,7 @@ rlc resonance with R = 10 ohm, L = 1 mH and C = 1 uF	SeriesResonance[Quantity[10
 is a wheatstone bridge with 100, 200, 150 and 300 ohm balanced	BridgeBalance[Quantity[100, "ohm"], Quantity[200, "ohm"], Quantity[150, "ohm"], Quantity[300, "ohm"]]	
 is a wheatstone bridge with 100 ohm, 200 ohm, 150 ohm and 300 ohm balanced	BridgeBalance[Quantity[100, "ohm"], Quantity[200, "ohm"], Quantity[150, "ohm"], Quantity[300, "ohm"]]	
 equivalent resistance of 10 ohm in series with two 20 ohm in parallel	MixedResistance[Circuit[{{"I1", {"0", "in"}, Quantity[1, "A"]}, {"R1", {"in", "a"}, Quantity[10, "ohm"]}, {"R2", {"a", "0"}, Quantity[20, "ohm"]}, {"R3", {"a", "0"}, Quantity[20, "ohm"]}}]]	
+2 ohm in series with 6 ohm parallel to 3 ohm, total	MixedResistance[Circuit[{{"I1", {"0", "in"}, Quantity[1, "A"]}, {"R1", {"in", "a"}, Quantity[2, "ohm"]}, {"R2", {"a", "0"}, Quantity[6, "ohm"]}, {"R3", {"a", "0"}, Quantity[3, "ohm"]}}]]	
 cutoff frequency of an RC low pass with R=1k and C=100nF	FilterCorner[Quantity[1, "kohm"], Quantity[100, "nF"]]	As a decimal
 resonance frequency of L=10mH and C=100nF	ResonanceOf[Quantity[10, "mH"], Quantity[100, "nF"]]	As a decimal
 delta to wye 12 ohm, 6 ohm and 18 ohm	DeltaToStar[Quantity[12, "ohm"], Quantity[6, "ohm"], Quantity[18, "ohm"]]	
