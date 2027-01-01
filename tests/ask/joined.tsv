@@ -249,7 +249,7 @@ a(n) = a(n-1) + a(n-2); a(0) = 0; a(1) = 1	has	Fibonacci[n]
 a(0) = 0; a(1) = 1; a(n) = a(n-1) + a(n-2)	has	Fibonacci[n]
 a(n) = 2a(n-1); a(0) = 3	has	3*2^n
 f(n) = f(n-1) + 2; f(1) = 1	has	2*n - 1
-n = 3; a = [1 2 3]; a(n) = a(n-1) + 5; a	has	{1, 2, 7}
+n = 3; a = [1 2 3]; a(n) = a(n-1) + 5; a	has	1   2   7
 solve [[1,2],[3,4]] x=[5,6]	has	x1 = -4, x2 = 9/2
 solve [[1,2],[3,4]]x=[5,6]	has	x1 = -4, x2 = 9/2
 solve [[1,2],[3,4]]*x = [5,6]	has	x1 = -4, x2 = 9/2
