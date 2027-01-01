@@ -758,3 +758,25 @@ pub fn eclipses_at(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(NEVER);
     done(Expr::list(out))
 }
+
+// ---------- the time of the stars ----------
+
+/// To a second: the clocks of the world are kept within that of the turning Earth.
+fn stars(cx: &mut Cx, s: Spot, ut: f64) -> R {
+    let h = (crate::time::sidereal(ut).to_degrees() + s.lon).rem_euclid(360.0) / 15.0;
+    let t = (h * 3600.0).round() as i64 % 86400;
+    let m = (h * 60.0).round() as i64 % 1440;
+    cx.note(say!("A star with this right ascension stands at its highest now. Good to about a second: to the minute it is {h} h {m} min", h = m / 60, m = m % 60));
+    done(Expr::call("TimeObject", vec![Expr::ints(vec![t / 3600, t / 60 % 60, t % 60])]))
+}
+pub fn star_time(cx: &mut Cx, a: &[Expr]) -> R {
+    let s = place(cx, &a[0])?.spot;
+    let t = moment(cx, &a[1])?;
+    stars(cx, s, t)
+}
+pub fn star_time_then(cx: &mut Cx, a: &[Expr]) -> R {
+    let d = a_day(cx, &[a[0].clone(), a[2].clone()], 200_000)?;
+    let s = numbers(&a[1]).iter().fold(0, |s, x| s * 60 + x);
+    let t = d.clock.moment(cx, d.day, s)?;
+    stars(cx, d.place.spot, t)
+}

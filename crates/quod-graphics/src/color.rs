@@ -37,6 +37,29 @@ pub fn diverging(t: f64, dark: bool) -> Rgb {
 pub fn tinted(t: f64, scale: &[Rgb]) -> Rgb {
     if let [one] = scale { *one } else { along(scale, t) }
 }
+/// Scales of colours that have a name. The names say what they look like; the shades are Quod's own.
+const SCALES: &[(&str, &[u32])] = &[
+    ("Rainbow", &[0x3b3fc4, 0x2f86e0, 0x22b5ae, 0x4fbf4a, 0xb9c832, 0xf2b01e, 0xee6c26, 0xd42a2a]),
+    ("DarkRainbow", &[0x3a4a8c, 0x3f7fa3, 0x4b8f62, 0x8a9a3e, 0xb98a35, 0xa8542f, 0x8f2f35]),
+    ("SunsetColors", &[0x1c1033, 0x4b1d6b, 0x9b2a62, 0xdb5a35, 0xf59b2c, 0xfbd96b, 0xfffbe6]),
+    ("TemperatureMap", &[0x2f55c8, 0x6fa3ea, 0xc4dcf3, 0xf4e6c4, 0xf2a35e, 0xd9402f]),
+    ("ThermometerColors", &[0x2a2c8f, 0x4c83c9, 0xa9d0dd, 0xf0dca0, 0xe2804c, 0xa3202a]),
+    ("BlueGreenYellow", &[0x2b2a72, 0x2a6b8e, 0x2f9c86, 0x7fc266, 0xf0e54a]),
+    ("GreenBrownTerrain", &[0x1d4d2b, 0x5c8a3a, 0xb9b266, 0xa27845, 0x7a5436, 0xf4f1ea]),
+    ("LakeColors", &[0x31295e, 0x37609e, 0x6aa6bf, 0xb7dcd2, 0xf6f4e0]),
+    ("DeepSeaColors", &[0x1b0b33, 0x262a7a, 0x2c66b8, 0x5fb0dc, 0xd6f2f6]),
+    ("SolarColors", &[0x4a0d0c, 0x9c2110, 0xdb5a12, 0xf5a21c, 0xfdf08a]),
+    ("AvocadoColors", &[0x0d1f10, 0x24592a, 0x5f9636, 0xb4c94a, 0xfaf3a0]),
+    ("CherryTones", &[0x33070f, 0x8c1a2c, 0xcf4a52, 0xeea39c, 0xfdf0ec]),
+    ("GrayTones", &[0x000000, 0xffffff]),
+];
+/// The scale with this name.
+pub fn named(n: &str) -> Option<Vec<Rgb>> {
+    SCALES.iter().find(|s| s.0 == n).map(|s| s.1.iter().map(|h| hex(*h)).collect())
+}
+pub fn names() -> String {
+    SCALES.iter().map(|s| format!("\"{}\"", s.0)).collect::<Vec<_>>().join(", ")
+}
 /// Is white the ink to write on it? The relative luminance of WCAG 2, against the middle between black and white.
 pub fn is_dark(c: Rgb) -> bool {
     let l = c.map(|v| { let v = v as f64 / 255.0; if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) } });

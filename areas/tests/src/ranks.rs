@@ -374,3 +374,73 @@ fn pick(v: &[f64], n: usize, s: f64, f: &mut dyn FnMut(f64)) {
     pick(&v[1..], n - 1, s + v[0], f);
     pick(&v[1..], n, s, f);
 }
+/// P(D < d) for n values, exactly: G. Marsaglia, W. Tsang, J. Wang (2003), after J. Durbin.
+fn kolmogorov_below(n: usize, d: f64) -> f64 {
+    let k = (n as f64 * d) as usize + 1;
+    let (m, h) = (2 * k - 1, k as f64 - n as f64 * d);
+    let mut a = vec![0.0; m * m];
+    for i in 0..m { for j in 0..m { if i + 1 >= j { a[i * m + j] = 1.0 } } }
+    for i in 0..m {
+        a[i * m] -= h.powi(i as i32 + 1);
+        a[(m - 1) * m + i] -= h.powi((m - i) as i32);
+    }
+    if 2.0 * h > 1.0 { a[(m - 1) * m] += (2.0 * h - 1.0).powi(m as i32) }
+    for i in 0..m { for j in 0..m { if i + 1 > j { for g in 1..=(i + 1 - j) { a[i * m + j] /= g as f64 } } } }
+    let times = |a: &[f64], b: &[f64]| { let mut c = vec![0.0; m * m]; for i in 0..m { for k in 0..m { let x = a[i * m + k]; if x != 0.0 { for j in 0..m { c[i * m + j] += x * b[k * m + j] } } } } c };
+    // The power, with the size kept apart
+    let (mut q, mut e, mut b, mut f, mut left) = (None::<Vec<f64>>, 0i32, a, 0i32, n);
+    while left > 0 {
+        if left % 2 == 1 { q = Some(match q { Some(q) => times(&q, &b), None => b.clone() }); e += f; }
+        b = times(&b, &b);
+        f *= 2;
+        if b[(k - 1) * m + k - 1] > 1e140 { b.iter_mut().for_each(|x| *x *= 1e-140); f += 140 }
+        if let Some(q) = q.as_mut().filter(|q| q[(k - 1) * m + k - 1] > 1e140) { q.iter_mut().for_each(|x| *x *= 1e-140); e += 140 }
+        left /= 2;
+    }
+    let mut s = q.map_or(1.0, |q| q[(k - 1) * m + k - 1]);
+    for i in 1..=n { s = s * i as f64 / n as f64; if s < 1e-140 { s *= 1e140; e -= 140 } }
+    s * 10f64.powi(e)
+}
+/// Do the values come from this distribution?
+pub fn kolmogorov_one(cx: &mut Cx, a: &[Expr]) -> R {
+    let mut v = data(&a[0]);
+    v.sort_by(f64::total_cmp);
+    let (n, d) = (v.len(), &a[1]);
+    cx.spend(2000 * n as u64)?;
+    if v.windows(2).any(|w| w[0] == w[1]) { cx.note("Some values are equal, which a distribution with a density never gives. p is only near then") }
+    if ["PoissonDistribution", "BinomialDistribution", "GeometricDistribution", "BernoulliDistribution", "DiscreteUniformDistribution", "NegativeBinomialDistribution", "HypergeometricDistribution"].iter().any(|h| d.head_name() == Some(h)) { return cx.refuse(No::Unsupported, "This test is for distributions with a density. For counts take the chi-square test") }
+    let mut gap = 0f64;
+    for (k, x) in v.iter().enumerate() {
+        let e = cx.value(&Expr::call("N", vec![Expr::call("DistributionMeasure", vec![s("CDF"), d.clone(), Expr::real(*x)])]))?;
+        let Some(f) = num(&e) else { return cx.refuse(No::Input, "The distribution needs numbers as its parameters, such as NormalDistribution[6, 1]") };
+        gap = gap.max(f - k as f64 / n as f64).max((k as f64 + 1.0) / n as f64 - f);
+    }
+    let p = if n as f64 * gap < 60.0 && n <= 5000 {
+        let m = 2 * (n as f64 * gap) as u64 + 1;
+        cx.spend(30 * m * m * m)?;
+        (1.0 - kolmogorov_below(n, gap)).clamp(0.0, 1.0)
+    } else {
+        near(cx, "curve of Kolmogorov");
+        let l = gap * (n as f64).sqrt();
+        (2.0 * (1..200).map(|k| (-1f64).powi(k + 1) * (-2.0 * (k as f64 * l).powi(2)).exp()).sum::<f64>()).clamp(0.0, 1.0)
+    };
+    cx.supposes("independent", vec![])?;
+    cx.note("The parameters have to be settled before the values are seen. If they were worked out of the same values, p comes out too large");
+    let t = figure(gap);
+    let level = alpha(&a[3]);
+    let all = Result::new("KolmogorovSmirnovTest", "test of Kolmogorov and Smirnov for one group").called("Statistic", "largest distance D", real(gap)).row("P", real(p)).called("N", "how many values", real(n as f64))
+        .done(cx, a, p, level, "the values come from this distribution", format!("The values do not fit this distribution: D = {t}"), format!("The values fit this distribution as far as chance easily explains: D = {t}"))?;
+    match (a[2].as_str().unwrap_or(""), all) { ("" | "TestResult", r) => Ok(r), (_, quod_area::Out::Done(r)) => value(cx, &[r, a[2].clone()]), (_, r) => Ok(r) }
+}
+#[cfg(test)]
+mod tests {
+    /// n = 1: P(D < d) = 2 d - 1, and n = 2 by hand: 2 (2 d - 1/2)^2 for d up to 1/2, 1 - 2 (1 - d)^2 beyond.
+    #[test]
+    fn small_cases_by_hand() {
+        for k in 1..50 {
+            let d = 0.5 + k as f64 / 100.0;
+            assert!((super::kolmogorov_below(1, d) - (2.0 * d - 1.0)).abs() < 1e-12);
+            assert!((super::kolmogorov_below(2, d) - (1.0 - 2.0 * (1.0 - d) * (1.0 - d))).abs() < 1e-12, "{d}");
+        }
+    }
+}

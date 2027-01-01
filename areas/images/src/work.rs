@@ -3,7 +3,7 @@
 //! All of it calculates with the numbers as they are kept, the curve of sRGB included, as most programs for pictures do.
 use crate::{pic, shape::{asked, done}};
 use quod_area::{draw::{num, Picture}, pixels::Pixels, say, Cx, No, Out, R};
-use quod_expr::Expr;
+use quod_expr::{Data, Expr};
 
 pub fn colour(c: [u8; 3]) -> Expr {
     Expr::call("RGBColor", vec![Expr::str(format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]))])
@@ -37,6 +37,12 @@ fn each(cx: &mut Cx, e: &Expr, f: impl Fn(&[u8], &mut Vec<u8>)) -> R {
 }
 /// The same through a table, for whatever treats every number alone.
 fn curve(cx: &mut Cx, e: &Expr, f: impl Fn(f64) -> f64) -> R {
+    if let Some(v) = Pixels::fine(e) {
+        let p = pic(cx, e)?;
+        let _room = asked(cx, p.wide, p.high, 8 * p.channels)?;
+        let out = v.iter().enumerate().map(|(k, x)| if k % p.channels == 3 { *x } else { f(*x).clamp(0.0, 1.0) }).collect();
+        return Ok(Out::Done(Pixels::from_shares(p.wide, p.high, p.channels, out)));
+    }
     let t: Vec<u8> = (0..256).map(|x| byte(255.0 * f(x as f64 / 255.0))).collect();
     each(cx, e, |c, out| out.extend(c.iter().map(|x| t[*x as usize])))
 }
@@ -83,6 +89,12 @@ pub fn stretch(cx: &mut Cx, a: &[Expr]) -> R {
     let p = pic(cx, &a[0])?;
     let c = p.channels.min(3);
     cx.spend(p.data.len() as u64)?;
+    if let Some(v) = Pixels::fine(&a[0]) {
+        let (lo, hi) = v.chunks_exact(p.channels).flat_map(|d| &d[..c]).fold((1.0f64, 0.0f64), |(lo, hi), x| (lo.min(*x), hi.max(*x)));
+        if lo >= hi || (lo, hi) == (0.0, 1.0) { cx.note("This picture uses the whole range from black to white already, or it has one colour only: nothing changes"); return Ok(Out::Done(a[0].clone())) }
+        cx.note(say!("The numbers from {lo} to {hi} now go from 0 to 1", lo, hi));
+        return curve(cx, &a[0], |x| (x - lo) / (hi - lo));
+    }
     let (lo, hi) = p.data.chunks_exact(p.channels).flat_map(|d| &d[..c]).fold((255u8, 0u8), |(lo, hi), x| (lo.min(*x), hi.max(*x)));
     if lo >= hi || (lo, hi) == (0, 255) { cx.note("This picture uses the whole range from black to white already, or it has one colour only: nothing changes"); return done(p) }
     cx.note(say!("The numbers from {lo} to {hi} now go from 0 to 255", lo = lo as i64, hi = hi as i64));
@@ -121,8 +133,19 @@ fn both(cx: &mut Cx, a: &[Expr], f: impl Fn(f64, f64) -> f64) -> R {
     let (p, q) = (pic(cx, &a[0])?, pic(cx, &a[1])?);
     if (p.wide, p.high) != (q.wide, q.high) { return cx.refuse(No::Input, say!("The two pictures need the same size. These have {a} by {b} and {c} by {d} points", a = p.wide, b = p.high, c = q.wide, d = q.high)) }
     let (p, q) = if p.channels == q.channels { (p, q) } else if p.channels.max(q.channels) == 4 { (p.solid(), q.solid()) } else { (p.coloured(), q.coloured()) };
-    let _room = asked(cx, p.wide, p.high, p.channels)?;
+    let _room = asked(cx, p.wide, p.high, 9 * p.channels)?;
     let c = p.channels;
+    if Pixels::fine(&a[0]).is_some() || Pixels::fine(&a[1]).is_some() {
+        // In bytes, but not rounded to them
+        let wide = |e: &Expr| -> Vec<f64> {
+            let v: Vec<f64> = match Pixels::fine(e) { Some(v) => v.iter().map(|x| x * 255.0).collect(), None => Pixels::of(e).map_or(vec![], |p| p.data.iter().map(|x| *x as f64).collect()) };
+            let of = v.len() / (p.wide * p.high);
+            if of == c { return v }
+            v.chunks_exact(of).flat_map(|d| { let mut o = if of == 1 { vec![d[0]; 3] } else { d.to_vec() }; o.resize(c, 255.0); o }).collect()
+        };
+        let out = wide(&a[0]).iter().zip(wide(&a[1])).enumerate().map(|(k, (x, y))| (if c == 4 && k % 4 == 3 { x.max(y) } else { f(*x, y) } / 255.0).clamp(0.0, 1.0)).collect();
+        return Ok(Out::Done(Pixels::from_shares(p.wide, p.high, c, out)));
+    }
     let out = p.data.iter().zip(q.data.iter()).enumerate().map(|(k, (x, y))| if c == 4 && k % 4 == 3 { *x.max(y) } else { byte(f(*x as f64, *y as f64)) }).collect();
     done(Pixels::new(p.wide, p.high, c, out))
 }
@@ -166,6 +189,10 @@ pub fn binarize(cx: &mut Cx, a: &[Expr]) -> R {
             t as f64
         }
     };
+    if let (Some(v), Some(t)) = (Pixels::fine(&a[0]), num(&a[1])) {
+        let out = v.chunks_exact(p.channels).map(|c| if (if c.len() == 1 { c[0] } else { 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] }) > t { 255 } else { 0 }).collect();
+        return done(Pixels::new(p.wide, p.high, 1, out));
+    }
     done(Pixels::new(p.wide, p.high, 1, l.iter().map(|x| if *x as f64 > t { 255 } else { 0 }).collect()))
 }
 pub fn posterize(cx: &mut Cx, a: &[Expr]) -> R {
@@ -467,7 +494,7 @@ pub fn edges(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- shapes on a ground ----------
 struct Shape { size: usize, sum: [f64; 2], lo: [usize; 2], hi: [usize; 2] }
 /// Numbers the shapes from the top on, 0 for the ground, which is the side of the threshold that most of the edge has.
-fn shapes(cx: &mut Cx, e: &Expr) -> R<(Vec<i64>, Vec<Shape>, usize, usize)> {
+fn shapes(cx: &mut Cx, e: &Expr, white: bool) -> R<(Vec<i64>, Vec<Shape>, usize, usize)> {
     let p = pic(cx, e)?;
     let _room = asked(cx, p.wide, p.high, 32)?;
     let (w, h, l) = (p.wide, p.high, light(&p));
@@ -476,6 +503,11 @@ fn shapes(cx: &mut Cx, e: &Expr) -> R<(Vec<i64>, Vec<Shape>, usize, usize)> {
     let rim: Vec<i64> = (0..w).flat_map(|x| [x, (h - 1) * w + x]).chain((0..h).flat_map(|y| [y * w, y * w + w - 1])).map(|k| mark[k]).collect();
     let bright = 2 * rim.iter().sum::<i64>() > rim.len() as i64;
     let one = l.iter().all(|x| *x == l[0]);
+    // In a picture of black and white alone the white points are the ones that were chosen
+    let two = white && l.iter().all(|x| *x == 0 || *x == 255);
+    let (bright, one) = (bright && !two, one && !(two && l[0] == 255));
+    if two && one { return Ok((vec![0; w * h], vec![], w, h)) }
+    if two { mark = l.iter().map(|x| (*x == 255) as i64).collect() }
     mark.iter_mut().for_each(|m| *m = if one || (*m == 1) == bright { 0 } else { -1 });
     let mut all: Vec<Shape> = vec![];
     let mut open = vec![];
@@ -495,19 +527,19 @@ fn shapes(cx: &mut Cx, e: &Expr) -> R<(Vec<i64>, Vec<Shape>, usize, usize)> {
         }
         all.push(s);
     }
-    if one { cx.note("This picture has one colour only") } else { cx.note(say!("The ground is what is {side} than {t} of 255, as most of the edge of the picture is. Points that touch, also at a corner, belong together", side = if bright { "brighter" } else { "darker" }, t = t as i64)) }
+    if one { cx.note("This picture has one colour only") } else if two { cx.note("The white points are the shapes and black is the ground. Points that touch, also at a corner, belong together") } else { cx.note(say!("The ground is what is {side} than {t} of 255, as most of the edge of the picture is. Points that touch, also at a corner, belong together", side = if bright { "brighter" } else { "darker" }, t = t as i64)) }
     Ok((mark, all, w, h))
 }
 pub fn components(cx: &mut Cx, a: &[Expr]) -> R {
-    let (m, _, w, h) = shapes(cx, &a[0])?;
-    Ok(Out::Done(Expr::call("NumericArray", vec![Expr::ints(m), Expr::str("I64"), Expr::ints(vec![h as i64, w as i64])])))
+    let (m, _, w, h) = shapes(cx, &a[0], true)?;
+    Ok(Out::Done(Expr::packed(vec![h, w], Data::I64(m))))
 }
 fn at_least(cx: &Cx, e: &Expr) -> R<usize> {
     match e.as_i64() { Some(n) if n > 0 => Ok(n as usize), _ => cx.refuse(No::Input, "The smallest shape that counts has at least 1 point") }
 }
 pub fn count(cx: &mut Cx, a: &[Expr]) -> R {
     let least = at_least(cx, &a[1])?;
-    let (_, v, ..) = shapes(cx, &a[0])?;
+    let (_, v, ..) = shapes(cx, &a[0], false)?;
     let small = v.iter().filter(|s| s.size < 10).count();
     if least == 1 && small > 0 { cx.note(say!("{n} of them have fewer than 10 points and may be specks. ImageObjectCount[picture, 10] leaves them out", n = small)) }
     cx.note("This counts patches that are apart from each other. It does not know what they show, and things that touch count as one");
@@ -515,7 +547,7 @@ pub fn count(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn objects(cx: &mut Cx, a: &[Expr]) -> R {
     let least = at_least(cx, &a[1])?;
-    let (_, v, ..) = shapes(cx, &a[0])?;
+    let (_, v, ..) = shapes(cx, &a[0], false)?;
     let v: Vec<Shape> = v.into_iter().filter(|s| s.size >= least).collect();
     if v.is_empty() { return cx.refuse(No::Undefined, "There is no shape on the ground of this picture") }
     let col = |n: &str, f: &dyn Fn(&Shape) -> Expr| Expr::call("Rule", vec![Expr::str(n), Expr::list(v.iter().map(f).collect())]);

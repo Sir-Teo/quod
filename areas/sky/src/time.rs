@@ -53,7 +53,7 @@ pub fn civil(ut: f64, step: i64) -> [i64; 6] {
 #[derive(Clone, Copy)]
 pub struct Spot { pub lat: f64, pub lon: f64 }
 /// How far the Earth has turned against the stars, with nutation: the expression of the IAU (1982).
-fn sidereal(ut: f64) -> f64 {
+pub fn sidereal(ut: f64) -> f64 {
     let (d, t) = (ut - 2_451_545.0, centuries(ut));
     let mean = 280.460_618_37 + 360.985_647_366_29 * d + 0.000_387_933 * t * t;
     let (p, e) = turn(even(ut));

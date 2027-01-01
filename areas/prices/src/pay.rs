@@ -275,7 +275,7 @@ pub fn is_percent(e: &Expr) -> bool {
 fn share(e: &Expr) -> Option<Rat> {
     match e.args_of("Quantity") { Some([v, u]) if u.as_str() == Some("%") => Some(&v.as_rat()? * &Rat::frac(1, 100)), _ => None }
 }
-fn part(cx: &Cx, e: &Expr) -> R<Rat> {
+pub fn part(cx: &Cx, e: &Expr) -> R<Rat> {
     match share(e) { Some(r) => Ok(r), None => cx.refuse(No::Input, "This needs a percentage, such as Quantity[18, \"%\"]") }
 }
 fn percent(r: &Rat) -> Expr {

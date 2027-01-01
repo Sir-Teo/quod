@@ -84,7 +84,7 @@ impl Result {
 /// `TestValue[r, "P"]`
 pub fn value(cx: &mut Cx, a: &[Expr]) -> R {
     let [_, r] = a[0].args() else { return Ok(Out::Same) };
-    let k = a[1].as_str().unwrap_or("");
+    let k = match a[1].as_str().unwrap_or("") { "TestStatistic" => "Statistic", "PValue" => "P", k => k };
     let have = || r.args().iter().filter_map(|r| r.args().first()?.as_str()).filter(|k| *k != "Names").collect::<Vec<_>>().join(", ");
     match quod_area::forms::said(r, k).filter(|_| k != "Names") {
         Some(v) => { if v.any(&mut |t| t.as_real().is_some()) { cx.rests_on(quod_area::Basis::Machine); } Ok(Out::Done(v.clone())) }

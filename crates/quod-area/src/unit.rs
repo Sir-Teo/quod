@@ -476,6 +476,30 @@ pub fn plain(e: &Expr) -> Expr {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// To the base units of the SI and back gives the same fraction, for every unit without pi, and each measure has the same
+    /// number of smaller ones in both systems but for the fluid ounces.
+    #[test]
+    fn to_the_si_and_back() {
+        let start = Rat::frac(355, 113);
+        let mut seen = 0;
+        for (ss, ns, ..) in UNITS {
+            for n in ss.split(' ').chain(ns.split(' ')).filter(|n| !n.is_empty()) {
+                let Some(u) = unit(n) else { continue };
+                let there = &(&start * &u.factor) + &u.zero;
+                assert!(&(&there - &u.zero) / &u.factor == start, "{n}");
+                seen += 1;
+            }
+        }
+        assert!(seen > 250, "{seen}");
+        let size = |n: &str| unit(n).unwrap_or_else(|| panic!("no unit {n}")).factor;
+        for uk in ["", "uk"] {
+            for (big, small, n) in [("gallon", "pint", 8), ("gallon", "quart", 4), ("quart", "pint", 2), ("pint", "fluidounce", if uk.is_empty() { 16 } else { 20 })] {
+                assert!(&size(&format!("{uk}{big}")) / &size(&format!("{uk}{small}")) == Rat::from(n), "{uk} {big} {small}");
+            }
+        }
+        // 4.54609 litres, as the Weights and Measures Act 1985 says, and 231 cubic inches
+        assert!(size("ukgallon") == Rat::frac(454609, 100000000) && size("gallon") == &(&(&size("inch") * &size("inch")) * &size("inch")) * &Rat::from(231));
+    }
     /// Every symbol and every name with each of its prefixes, written out, is what the lookup finds.
     #[test]
     fn found_without_the_whole_list() {

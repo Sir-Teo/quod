@@ -39,6 +39,10 @@ chance of drawing two kings	CardChance[CardsOf["king", 4], {2, 2}, 0, False]	All
 odds of drawing the ace of spades from a deck	CardChance[CardsOf["ace of spades", 1], {1, Infinity}, 0, False]	All outcomes ; As a decimal ; Tried 1,000 times
 chance of drawing a red card	CardChance[CardsOf["red card", 26], {1, Infinity}, 0, False]	All outcomes ; Tried 1,000 times
 chance of drawing a jack or a 10	CardChance[CardsOf["jack or ten", 8], {1, Infinity}, 0, False]	All outcomes ; As a decimal ; Tried 1,000 times
+probability of two aces in a row without replacement	CardsInOrder[{"ace", "ace"}, False]	As a decimal
+two aces in a row without replacement	CardsInOrder[{"ace", "ace"}, False]	As a decimal
+probability of drawing a red card then a black card without replacement	CardsInOrder[{"red card", "black card"}, False]	As a decimal
+probability of drawing a king then a queen with replacement	CardsInOrderBack[{"king", "queen"}]	As a decimal
 probability that the second card is an ace	CardAtPlace[2, CardsOf["ace", 4]]	As a decimal
 chance of drawing 5 cards of the same suit	SameSuit[5]	As a decimal
 probability of drawing 2 kings with replacement	CardChanceBack[CardsOf["king", 4], {2, 2}, 0]	As a decimal ; Tried 1,000 times
@@ -50,7 +54,8 @@ chance of a pair in poker	PokerChance["one pair"]	All hands ; As a decimal
 how many full house hands are there	PokerCount["full house"]	All hands
 number of hands in poker	PokerDeals[5]	All hands
 how many different 7 card hands are there	PokerDeals[7]	
-5 red and 3 blue marbles, draw 2, probability both red	BagChance[{"red" -> 5, "blue" -> 3}, 2, {"red" -> "all"}, False]	All outcomes ; As a decimal ; Tried 1,000 times
+5 red and 3 blue marbles, draw 2, probability both red	BagChance[{"red" -> 5, "blue" -> 3}, 2, {"red" -> {2, 2}}, False]	All outcomes ; As a decimal ; Tried 1,000 times
+3 red and 5 blue balls, draw 2 without putting back, probability both red	BagChance[{"red" -> 3, "blue" -> 5}, 2, {"red" -> {2, 2}}, False]	All outcomes ; As a decimal ; Tried 1,000 times
 bag with 5 red and 3 blue marbles, draw 2, chance of different colours	BagChance[{"red" -> 5, "blue" -> 3}, 2, "different", False]	As a decimal ; Tried 1,000 times
 an urn contains 4 white and 6 black balls, draw 3, probability of exactly 2 white	BagChance[{"white" -> 4, "black" -> 6}, 3, {"white" -> {2, 2}}, False]	All outcomes ; Tried 1,000 times
 5 red and 3 blue marbles, probability of drawing a red marble	BagPick[{"red" -> 5, "blue" -> 3}, {"red" -> {1, Infinity}}]	Tried 1,000 times
@@ -58,7 +63,8 @@ chance of drawing 2 red from a bag with 5 red and 3 blue marbles	BagPick[{"red" 
 3 red 5 blue marbles draw one of each color without replacement	BagPick[{"red" -> 3, "blue" -> 5}, "different"]	As a decimal ; Tried 1,000 times
 bag with 5 red and 3 blue marbles, draw 2, chance first is red	BagAtPlace[{"red" -> 5, "blue" -> 3}, 1, "red", 2]	
 5 red and 3 blue marbles, probability that the second one is blue	BagAtPlace[{"red" -> 5, "blue" -> 3}, 2, "blue", 0]	
-bag with 5 red and 3 blue marbles, draw 2 with replacement, probability both red	BagChanceBack[{"red" -> 5, "blue" -> 3}, 2, {"red" -> "all"}]	Tried 1,000 times
+bag with 5 red and 3 blue marbles, draw 2 with replacement, probability both red	BagChanceBack[{"red" -> 5, "blue" -> 3}, 2, {"red" -> {2, 2}}]	Tried 1,000 times
+drawer with 6 black and 8 white socks, how many must i take to be sure of a pair	SureDraws[{"black" -> 6, "white" -> 8}, {"same", 2}]	
 birthday paradox with 23 people	SharedBirthday[23, 365]	For other numbers of people ; Tried 1,000 times
 chance that two people share a birthday in a class of 30	SharedBirthday[30, 365]	For other numbers of people ; Tried 1,000 times
 how many people for a 50% chance of a shared birthday	PeopleForBirthday[1/2, 365]	
@@ -108,6 +114,7 @@ poisson mean 3 exactly 5	PoissonChance[3, {5, 5}]
 poisson with mean 3, probability of 5	PoissonChance[3, {5, 5}]	
 chance of at least 1 goals if the average is 2.5	PoissonChance[5/2, {1, Infinity}]	
 normal distribution with mean 5 and sd 2	NormalFacts[5, 2]	In a picture ; Ten random values
+average number waiting in an M/M/1 queue with 3 arrivals and 5 services per hour	PeopleWaiting[3, 5, 1]	
 mean and standard deviation of 3, 5, 10	MeanAndDeviation[{3, 5, 10}]	
 mean and variance of 3, 5, 10	MeanAndVariance[{3, 5, 10}]	
 mean and median of 1, 1, 4	MeanAndMedian[{1, 1, 4}]	

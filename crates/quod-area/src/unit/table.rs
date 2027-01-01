@@ -25,7 +25,7 @@ pub const UNITS: &[(&str, &str, &str, &str, &str)] = &[
     ("u Da", "dalton", "0.00000000000000000000000000166053906892", "kg", ""),
     // Time
     ("s sec", "second secs", "1", "s", SI), ("min", "minute mins", "60", "s", ""), ("h hr", "hour hrs", "3600", "s", ""), ("d", "day", "86400", "s", ""), ("wk", "week", "604800", "s", ""),
-    ("yr", "year yrs", "31557600", "s", ""), ("", "fortnight", "1209600", "s", ""),
+    ("yr", "year yrs", "31557600", "s", ""), ("", "fortnight", "1209600", "s", ""), ("", "month", "2629800", "s", ""),
     // The other base units, light and angles
     ("A", "ampere amp", "1", "A", SI), ("K", "kelvin", "1", "K", "m µ μ u n"), ("mol", "mole", "1", "mol", SI), ("cd", "candela", "1", "cd", SI),
     ("lm", "lumen", "1", "cd rad2", ""), ("lx", "lux", "1", "cd rad2 m-2", "k m"), ("", "footcandle", "1000000/92903.04", "cd rad2 m-2", ""),
@@ -37,7 +37,7 @@ pub const UNITS: &[(&str, &str, &str, &str, &str)] = &[
     ("L l", "liter litre", "1/1000", "m3", SI), ("cc", "", "1/1000000", "m3", ""), ("gal", "gallon", "3785411784/1000000000000", "m3", ""), ("qt", "quart", "946352946/1000000000000", "m3", ""),
     ("pt", "pint", "473176473/1000000000000", "m3", ""), ("cup", "cup", "2365882365/10000000000000", "m3", ""), ("floz", "fluidounce", "295735295625/10000000000000000", "m3", ""),
     ("tbsp", "tablespoon", "1478676478125/100000000000000000", "m3", ""), ("tsp", "teaspoon", "492892159375/100000000000000000", "m3", ""), ("bbl", "", "158987294928/1000000000000", "m3", ""),
-    ("", "ukgallon", "454609/100000000", "m3", ""), ("", "ukquart", "454609/400000000", "m3", ""), ("", "ukpint", "454609/800000000", "m3", ""), ("", "ukfluidounce", "454609/16000000000", "m3", ""),
+    ("", "ukgallon ukgal imperialgallon", "454609/100000000", "m3", ""), ("", "ukquart ukqt imperialquart", "454609/400000000", "m3", ""), ("", "ukpint ukpt imperialpint", "454609/800000000", "m3", ""), ("", "ukfluidounce ukfloz imperialfluidounce", "454609/16000000000", "m3", ""),
     ("", "metriccup", "1/4000", "m3", ""),
     // Speed and frequency
     ("mph", "", "44704/100000", "m s-1", ""), ("kph kmh", "", "5/18", "m s-1", ""), ("kn", "knot", "463/900", "m s-1", ""), ("Hz", "hertz", "1", "s-1", SI), ("Bq", "becquerel", "1", "s-1", SI),

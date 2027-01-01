@@ -1,6 +1,7 @@
 //! Pictures made of points: `Image[NumericArray[numbers, "U8", {rows, columns, 3}]]`, rows from above, each number from 0 to
 //! 255. Without a third size every point has one number, a grey; three are red, green and blue; with a fourth, how solid the
-//! point is. Whoever makes or takes such a picture uses this form; drawing one and writing it as PNG are here once for all.
+//! point is. A picture made from numbers between 0 and 1 that no byte can hold, such as 1/4, keeps them: its type is "F64".
+//! `Pixels` rounds them to bytes, `fine` has them as they are. Whoever makes or takes such a picture uses this form; drawing one and writing it as PNG are here once for all.
 use crate::{draw::Picture, flate, say, Cx, No, Out, R};
 use quod_expr::{Data, Expr};
 use std::borrow::Cow;
@@ -32,9 +33,24 @@ impl<'a> Pixels<'a> {
             Data::U8(v) => Cow::Borrowed(v),
             // As it is typed
             Data::I64(v) => v.iter().map(|x| u8::try_from(*x).ok()).collect::<Option<Vec<u8>>>()?.into(),
+            Data::F64(v) if t.as_str() == Some("F64") && v.iter().all(|x| (0.0..=1.0).contains(x)) => v.iter().map(|x| (x * 255.0).round() as u8).collect::<Vec<u8>>().into(),
             _ => return None,
         };
-        (t.as_str() == Some("U8") && wide.checked_mul(high)?.checked_mul(channels)? == data.len()).then_some(Pixels { wide, high, channels, data })
+        (matches!(t.as_str(), Some("U8" | "F64")) && wide.checked_mul(high)?.checked_mul(channels)? == data.len()).then_some(Pixels { wide, high, channels, data })
+    }
+    /// The numbers from 0 to 1 of a picture that keeps more than bytes.
+    pub fn fine(e: &'a Expr) -> Option<&'a [f64]> {
+        Pixels::of(e)?;
+        match e.args()[0].args()[0].as_packed()?.data() { Data::F64(v) => Some(v), _ => None }
+    }
+    /// A picture of numbers from 0 to 1. Those that bytes can hold are kept as bytes.
+    pub fn from_shares(wide: usize, high: usize, channels: usize, v: Vec<f64>) -> Expr {
+        debug_assert_eq!(wide * high * channels, v.len());
+        if v.iter().all(|x| (x * 255.0 - (x * 255.0).round()).abs() < 1e-9) { return Pixels::new(wide, high, channels, v.iter().map(|x| (x * 255.0).round() as u8).collect()).expr() }
+        let mut size = vec![high as i64, wide as i64];
+        if channels > 1 { size.push(channels as i64) }
+        let v = v.into_iter().map(|x| x.clamp(0.0, 1.0)).collect();
+        Expr::call("Image", vec![Expr::call("NumericArray", vec![Expr::packed(vec![wide * high * channels], Data::F64(v)), Expr::str("F64"), Expr::ints(size)])])
     }
     pub fn expr(self) -> Expr {
         let mut size = vec![self.high as i64, self.wide as i64];
@@ -133,10 +149,17 @@ pub fn base64(b: &[u8]) -> String {
     out
 }
 /// `Image[data]`: rows of numbers, from 0 to 255 or from 0 to 1, or of points with three or four such numbers; an array of them.
+/// `Image[data, "Byte"]` and `Image[data, "Real"]` say which of the two.
 pub fn make(cx: &mut Cx, a: &[Expr]) -> R {
     const WANT: &str = "A picture is made of equal rows of numbers from 0 to 255 or from 0 to 1, or of points with three such numbers, red, green and blue";
-    let e = Expr::call("Image", a.to_vec());
-    if a[0].args_of("NumericArray").and_then(|n| n.first()?.as_packed()).is_some_and(|p| matches!(p.data(), Data::U8(_))) && is(&e) { return Ok(Out::Same) }
+    let kind = match a.get(1) {
+        None => None,
+        Some(e) if e.is_sym("Automatic") => None,
+        Some(e) => match e.as_str() { Some("Byte") => Some(1.0), Some("Real" | "Real32" | "Real64" | "Bit") => Some(255.0), _ => return cx.refuse(No::Input, "The numbers of a picture are \"Byte\", from 0 to 255, or \"Real\", from 0 to 1, or \"Bit\", 0 and 1") },
+    };
+    let e = Expr::call("Image", a[..1].to_vec());
+    let bytes = a[0].args_of("NumericArray").and_then(|n| n.first()?.as_packed()).is_some_and(|p| matches!(p.data(), Data::U8(_)));
+    if bytes && kind.is_none_or(|k| k == 1.0) && is(&e) { return Ok(if a.len() == 1 { Out::Same } else { Out::Done(e) }) }
     if Pixels::of(&a[0]).is_some() { return Ok(Out::Done(a[0].clone())) }
     let e = if a[0].is_list() { cx.value(&Expr::call("NumericArray", vec![a[0].clone()]))? } else { a[0].clone() };
     let Some([v, _, s]) = e.args_of("NumericArray") else { return cx.refuse(No::Input, WANT) };
@@ -144,7 +167,7 @@ pub fn make(cx: &mut Cx, a: &[Expr]) -> R {
     let (high, wide, channels) = match size[..] { [h, w] => (h, w, 1), [h, w, c @ (1 | 3 | 4)] => (h, w, c), _ => return cx.refuse(No::Input, WANT) };
     if v.is_empty() || v.len() > MOST { return cx.refuse(No::Input, WANT) }
     cx.spend(30 * v.len() as u64)?;
-    let _room = cx.room(9 * v.len() as u64)?;
+    let _room = cx.room(17 * v.len() as u64)?;
     let v: Vec<f64> = match v.as_packed().map(|p| p.data()) {
         Some(Data::F64(v)) => v.clone(),
         Some(Data::F32(v)) => v.iter().map(|x| *x as f64).collect(),
@@ -153,8 +176,8 @@ pub fn make(cx: &mut Cx, a: &[Expr]) -> R {
         _ => return cx.refuse(No::Input, WANT),
     };
     let top = v.iter().copied().fold(0.0, f64::max);
-    if !v.iter().all(|x| (0.0..=255.0).contains(x)) || top > 1.0 && v.iter().any(|x| x.fract() != 0.0) { return cx.refuse(No::Input, WANT) }
-    let by = if top > 1.0 { 1.0 } else { 255.0 };
-    cx.note(if top > 1.0 { say!("The numbers go from 0, black, to 255, white") } else { say!("The numbers go from 0, black, to 1, white") });
-    Ok(Out::Done(Pixels::new(wide, high, channels, v.iter().map(|x| (x * by).round() as u8).collect()).expr()))
+    let by = kind.unwrap_or(if top > 1.0 { 1.0 } else { 255.0 });
+    if !v.iter().all(|x| (0.0..=255.0 / by).contains(x)) || by == 1.0 && v.iter().any(|x| x.fract() != 0.0) { return cx.refuse(No::Input, WANT) }
+    if kind.is_none() { cx.note(if top > 1.0 { say!("The numbers go from 0, black, to 255, white") } else { say!("The numbers go from 0, black, to 1, white") }) }
+    Ok(Out::Done(if by == 1.0 { Pixels::new(wide, high, channels, v.iter().map(|x| *x as u8).collect()).expr() } else { Pixels::from_shares(wide, high, channels, v) }))
 }

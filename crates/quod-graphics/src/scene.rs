@@ -112,10 +112,25 @@ pub enum Item {
     /// Position range, value range, series, label.
     Bars { bars: Vec<([f64; 4], usize, String)>, horizontal: bool, rows: Vec<usize>, tell: bool },
     /// Anchor -1 (text ends here), 0 (centred), 1 (text starts here).
-    Text { at: P2, text: String, anchor: i8, paint: Paint },
+    Text { at: P2, text: String, anchor: i8, paint: Paint, look: Look },
     Arrow { style: Style, path: Vec<P2> },
     /// A circle cut into parts, clockwise from the top, with a hole of so much of its radius.
     Pie { parts: Vec<Part>, hole: f64 },
+}
+/// How a text stands: so many pixels away from its place, to the right and down, and how large it is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Look {
+    pub shift: P2,
+    /// Pixels; 0 means 14.
+    pub size: f64,
+    /// Units of the vertical axis, for words that grow with the picture; 0 means that `size` counts.
+    pub tall: f64,
+}
+impl Look {
+    /// The size on a picture where one unit of the vertical axis has so many pixels.
+    pub fn px(&self, unit: f64) -> f64 {
+        if self.tall > 0.0 { self.tall * unit } else if self.size > 0.0 { self.size } else { 14.0 }
+    }
 }
 #[derive(Clone, Debug)]
 pub struct Part {
@@ -321,11 +336,14 @@ impl Scene2 {
             Item::Rule { vertical, at } => format!("{{\"k\":\"rule\",\"v\":{vertical},\"at\":{}}}", full(*at)),
             Item::Raster { nx, ny, rect, v, lo, hi, diverging, levels, tint, cells } => format!(
                 "{{\"k\":\"raster\",\"nx\":{nx},\"ny\":{ny},\"rect\":{},\"lo\":{},\"hi\":{},\"div\":{diverging},\"levels\":{}{}{},\"f32\":\"{}\"}}",
-                list(rect, |x| full(*x)), full(*lo), full(*hi), list(levels, |x| full(*x)), if tint.is_empty() { String::new() } else { format!(",\"tint\":{}", list(tint, |c| format!("\"{}\"", crate::color::css(*c)))) }, if *cells { ",\"cells\":1" } else { "" }, floats(v.iter().copied())
+                list(rect, |x| full(*x)), full(*lo), full(*hi), list(levels, |x| full(*x)), if tint.is_empty() { String::new() } else { format!(",\"tint\":{}", list(&if tint.len() == 1 { [tint[0]; 2].to_vec() } else { tint.clone() }, |c| format!("\"{}\"", crate::color::css(*c)))) }, if *cells { ",\"cells\":1" } else { "" }, floats(v.iter().copied())
             ),
             Item::Arrows { pts, cell } => format!("{{\"k\":\"arrows\",\"cell\":{},\"p\":{}}}", full(*cell), list(pts, |p| list(p, |x| full((x * 1e6).round() / 1e6)))),
             Item::Bars { bars, horizontal, rows, tell } => format!("{{\"k\":\"bars\",\"h\":{horizontal},\"b\":{}{}{}}}", list(bars, |(b, s, l)| format!("[{},{},{},{},{s},{}]", full(b[0]), full(b[1]), full(b[2]), full(b[3]), esc(l))), of(rows), if *tell { ",\"tell\":1" } else { "" }),
-            Item::Text { at, text, anchor, paint: p } => format!("{{\"k\":\"text\",\"at\":{},\"t\":{},\"anchor\":{anchor},\"c\":{}}}", flat(&[*at]), esc(text), paint(*p)),
+            Item::Text { at, text, anchor, paint: p, look } => {
+                let more: String = [("dx", look.shift[0]), ("dy", look.shift[1]), ("s", look.size), ("tall", look.tall)].iter().filter(|v| v.1 != 0.0).map(|(n, v)| format!(",\"{n}\":{}", full((v * 1e6).round() / 1e6))).collect();
+                format!("{{\"k\":\"text\",\"at\":{},\"t\":{},\"anchor\":{anchor},\"c\":{}{more}}}", flat(&[*at]), esc(text), paint(*p))
+            }
             Item::Arrow { style: s, path } => format!("{{\"k\":\"arrow\",{},\"p\":{}}}", style(s), flat(path)),
             Item::Pie { parts, hole } => format!("{{\"k\":\"pie\",\"hole\":{},\"p\":{}}}", full(*hole), list(parts, |p| format!("[{},{},{},{}]", full(p.share), p.series, esc(&p.name), esc(&p.text)))),
         };

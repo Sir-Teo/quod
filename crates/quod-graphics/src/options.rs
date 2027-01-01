@@ -18,7 +18,7 @@ pub(crate) struct Mark {
     pub size: Option<f64>,
 }
 impl Mark {
-    fn over(self, o: Mark) -> Mark {
+    pub fn over(self, o: Mark) -> Mark {
         Mark { paint: o.paint.or(self.paint), width: o.width.or(self.width), dash: o.dash.or(self.dash), alpha: o.alpha.or(self.alpha), size: o.size.or(self.size) }
     }
     pub fn put(self, s: &mut Style) {
@@ -70,6 +70,24 @@ pub(crate) struct Opts {
     /// The styles are one for each curve, also where there is only one.
     pub each: bool,
     pub tint: Vec<Rgb>,
+    /// The function that colours a curve or a surface, and whether it gets numbers from 0 to 1.
+    pub paint: Option<Expr>,
+    pub raw: bool,
+    /// The names of all options that were given.
+    pub given: Vec<String>,
+    pub curve_names: Vec<String>,
+    /// Numbers at the contour lines.
+    pub tell_levels: bool,
+    pub region: Option<Expr>,
+    pub order: Option<usize>,
+    pub many: Option<(usize, usize)>,
+    pub polar: bool,
+    pub backwards: bool,
+    pub lines: Option<bool>,
+    pub box_over: Option<[(f64, f64); 2]>,
+    pub rate: Option<f64>,
+    /// Names of the bars in a group, where those of the groups are given too.
+    pub bar_names: Vec<String>,
     pub shading: Option<bool>,
     pub rules: Vec<(f64, Paint)>,
     pub ratio: Option<[f64; 3]>,
@@ -82,8 +100,10 @@ pub(crate) struct Opts {
 /// Every flat picture takes these.
 const FLAT: &[&str] = &["PlotLabel", "AxesLabel", "FrameLabel", "PlotRange", "AspectRatio", "ImageSize", "Axes", "AxesOrigin", "AxesStyle", "Frame", "FrameStyle", "FrameTicks", "Ticks", "GridLines", "GridLinesStyle", "Background", "LabelStyle", "BaseStyle", "Epilog", "Prolog", "PlotTheme"];
 const CURVES: &[&str] = &["PlotStyle", "PlotLegends", "ScalingFunctions"];
-const LISTS: &[&str] = &["Joined", "Filling", "FillingStyle", "PlotMarkers", "Mesh", "DataRange"];
+const LISTS: &[&str] = &["Joined", "Filling", "FillingStyle", "PlotMarkers", "Mesh", "DataRange", "PlotLabels", "InterpolationOrder", "ColorFunction", "ColorFunctionScaling"];
 const CHART: &[&str] = &["ChartStyle", "ChartLegends", "ChartLabels", "ChartLabel"];
+/// Pictures without axes take these only.
+const BARE: &[&str] = &["PlotLabel", "ImageSize", "Background"];
 const SOLID: &[&str] = &["PlotLabel", "AxesLabel", "PlotLegends", "PlotRange", "PlotStyle", "PlotPoints", "BoxRatios", "Axes", "Mesh", "ImageSize"];
 /// These say how hard another plotter should try. Here the answer is the same whatever they say, and a note says so.
 const EFFORT: &[&str] = &["PerformanceGoal", "MaxRecursion", "PlotPoints", "DisplayFunction"];
@@ -91,31 +111,49 @@ const EFFORT: &[&str] = &["PerformanceGoal", "MaxRecursion", "PlotPoints", "Disp
 const LATER: &[&str] = &[
     "AxesEdge", "BarSpacing", "Boxed", "BoxStyle", "BoundaryStyle", "ClippingStyle", "ColorFunctionScaling", "ColorOutput", "ColorRules", "ContourLabels", "ContourLines", "ContentSelectable", "CoordinatesToolOptions", "DateTicksFormat", "Exclusions",
     "ExclusionsStyle", "FormatType", "FrameTicksStyle", "ImageMargins", "ImagePadding", "InterpolationOrder", "IntervalMarkers", "IntervalMarkersStyle", "LabelingFunction", "LabelingSize", "Lighting", "MeshFunctions", "MeshShading", "MeshStyle", "Method", "PlotLayout", "PlotRangeClipping",
-    "PlotRangePadding", "PlotRegion", "PreserveImageOptions", "RegionFunction", "RotateLabel", "SectorOrigin", "SectorSpacing", "SphericalRegion", "StreamPoints", "StreamScale", "StreamStyle", "TargetUnits", "TextureCoordinateFunction", "TicksStyle", "VectorColorFunction", "VectorPoints", "VectorScale", "VectorScaling",
+    "PlotRangePadding", "PlotRegion", "PreserveImageOptions", "RegionFunction", "RotateLabel", "SectorOrigin", "SectorSpacing", "SphericalRegion", "PolarAxes", "PolarGridLines", "GaugeLabels", "SampleRate", "PlotLabels", "StreamPoints", "StreamScale", "StreamStyle", "TargetUnits", "TextureCoordinateFunction", "TicksStyle", "VectorColorFunction", "VectorPoints", "VectorScale", "VectorScaling",
     "VectorStyle", "ViewAngle", "ViewCenter", "ViewPoint", "ViewVertical", "WorkingPrecision", "ColorFunction", "Epilog", "Filling", "FillingStyle", "Joined", "Mesh", "PlotMarkers", "Contours", "ContourShading", "ContourStyle", "BarOrigin", "ChartLayout", "PlotStyle", "PlotLegends", "BoxRatios",
 ];
 /// The options that this kind of picture uses.
 pub fn known(h: &str) -> Vec<&'static str> {
     let more: &[&[&str]] = match h {
-        _ if h.contains("3D") => return [SOLID, match h { "ContourPlot3D" | "Plot3D" => &[], "RevolutionPlot3D" => &["RevolutionAxis", "Capped"], _ => &[] }].concat(),
-        "Plot" | "LogPlot" | "LogLogPlot" | "LogLinearPlot" => &[CURVES, &["Filling", "FillingStyle", "Joined"]],
-        "ParametricPlot" | "PolarPlot" => &[&["PlotStyle", "PlotLegends"]],
-        "ContourPlot" => &[&["Contours", "ContourStyle", "ContourShading", "ColorFunction", "PlotLegends"]],
-        "DensityPlot" => &[&["ColorFunction", "PlotLegends"]],
-        "ArrayPlot" | "MatrixPlot" => &[&["ColorFunction", "ColorRules", "PlotLegends"]],
+        "Graphics3D" => return vec!["PlotLabel", "AxesLabel", "PlotRange", "PlotPoints", "BoxRatios", "Axes", "Boxed", "ImageSize"].into_iter().filter(|o| SOLID.contains(o)).collect(),
+        _ if h.contains("3D") => return [SOLID, match h { "Plot3D" => &["ColorFunction", "ColorFunctionScaling", "RegionFunction"], "ListPlot3D" => &["ColorFunction", "ColorFunctionScaling", "DataRange"], "RevolutionPlot3D" => &["RevolutionAxis", "Capped"], _ => &[] }].concat(),
+        "Plot" | "LogPlot" | "LogLogPlot" | "LogLinearPlot" => &[CURVES, &["Filling", "FillingStyle", "Joined", "PlotLabels", "ColorFunction", "ColorFunctionScaling", "Exclusions"]],
+        "ParametricPlot" => &[&["PlotStyle", "PlotLegends", "PlotLabels", "ColorFunction", "ColorFunctionScaling"]],
+        "PolarPlot" => &[&["PlotStyle", "PlotLegends", "PlotLabels", "PolarAxes"]],
+        "ContourPlot" => &[&["Contours", "ContourStyle", "ContourShading", "ContourLabels", "ColorFunction", "PlotLegends", "RegionFunction"]],
+        "ListContourPlot" => &[&["Contours", "ContourStyle", "ContourShading", "ContourLabels", "ColorFunction", "PlotLegends", "DataRange"]],
+        "DensityPlot" => &[&["ColorFunction", "PlotLegends", "RegionFunction"]],
+        "ListDensityPlot" => &[&["ColorFunction", "PlotLegends", "DataRange"]],
+        "ArrayPlot" | "MatrixPlot" => &[&["ColorFunction", "ColorRules", "PlotLegends", "Mesh"]],
+        "VectorPlot" => &[&["VectorPoints"]],
+        "StreamPlot" => &[&["StreamPoints"]],
+        "NumberLinePlot" | "TimelinePlot" => &[&["PlotStyle"], if h == "NumberLinePlot" { &["PlotLegends"] } else { &[] }],
+        "SmoothHistogram" => &[&["PlotStyle", "PlotLegends", "PlotLabels", "Filling", "FillingStyle"]],
+        "StackedListPlot" => &[&["PlotStyle", "PlotLegends", "PlotLabels"]],
+        "Spectrogram" => &[&["ColorFunction", "PlotLegends", "SampleRate"]],
+        "PairedBarChart" => &[CHART],
+        "RadialAxisPlot" => return [BARE, &["PlotRange", "PlotStyle", "PlotLegends", "ChartLabels", "ChartLegends"]].concat(),
+        "SectorChart" | "SankeyDiagram" => return [BARE, &["ChartStyle"], if h == "SectorChart" { &["ChartLabels"][..] } else { &[] }].concat(),
+        "WordCloud" | "AngularGauge" => return BARE.to_vec(),
         "RegionPlot" => &[&["PlotStyle", "PlotLegends"]],
         "ListPlot" | "ListLinePlot" | "DateListPlot" | "ListLogPlot" | "ListLogLogPlot" | "ListLogLinearPlot" => &[CURVES, LISTS],
         "DiscretePlot" => &[CURVES, &["Joined", "Filling", "FillingStyle"]],
         "BarChart" => &[CHART, &["BarOrigin", "ChartLayout", "LabelingFunction"]],
         "PieChart" | "RingChart" => &[CHART],
-        "BubbleChart" => &[&["ChartStyle", "ChartLegends"]],
-        "Histogram" => &[&["ChartStyle"]],
+        "BubbleChart" => &[&["ChartStyle", "ChartLegends", "ChartLabels"]],
+        "Histogram" => &[&["ChartStyle", "ChartLegends", "ChartLayout", "LabelingFunction", "BarOrigin"]],
         "BoxWhiskerChart" => &[&["ChartStyle", "ChartLabels"]],
         _ => &[],
     };
     let mut v = [&[FLAT][..], more].concat().concat();
+    // These have no two axes of which a part could be shown, and the other says with its own part where the days begin
+    if h == "PairedBarChart" || h == "TimelinePlot" { v.retain(|n| *n != "PlotRange") }
+    if h == "DateListPlot" { v.retain(|n| *n != "DataRange") }
     if h == "PieChart" || h == "RingChart" {
         v.retain(|n| matches!(*n, "PlotLabel" | "ImageSize" | "Background" | "LabelStyle" | "BaseStyle" | "ChartStyle" | "ChartLegends" | "ChartLabels" | "ChartLabel"));
+        v.push("SectorOrigin");
     }
     v
 }
@@ -282,18 +320,40 @@ fn ticks(key: &str, v: &Expr) -> Result<Option<Vec<(f64, String)>>, String> {
         None => Ok((constant(t)?, t.as_int().map(|_| crate::ticks::number(constant(t).unwrap_or(0.0), 9)).unwrap_or_else(|| word(t)))),
     }).collect::<Result<Vec<_>, _>>().map(Some)
 }
-/// A scale of colours from a function of 0 to 1, or from a few names whose colours follow from what they say.
+/// A scale of colours for a picture whose colours are numbers from 0 to 1.
 fn scale(v: &Expr) -> Result<Vec<Rgb>, String> {
-    let how = "ColorFunction can be GrayLevel, Hue, \"GrayTones\", or a function that gives colours, such as (Blend[{White, Red}, #] &)";
-    let f = |c: &dyn Fn(f64) -> Expr| (0..=32).map(|k| fixed(&c(k as f64 / 32.0))).collect::<Option<Vec<_>>>().ok_or_else(|| format!("{how}. This one gives no colours: {v}"));
     if v.is_sym("Automatic") { return Ok(vec![]) }
-    match (v.as_str(), v.as_sym().map(|s| s.name()), v.args_of("Function")) {
-        (Some("GrayTones"), ..) | (_, Some("GrayLevel"), _) => f(&|t| Expr::call("GrayLevel", vec![Expr::real(t)])),
-        (_, Some("Hue"), _) => f(&|t| Expr::call("Hue", vec![Expr::real(t)])),
-        (_, _, Some([b])) => f(&|t| b.rebuild_with(&|x| x.args_of("Slot").filter(|n| n.is_empty() || n[0].is_int(1)).map(|_| Expr::real(t)), &mut |x| x)),
-        (_, _, Some([x, b])) => { let x = list(x).and_then(|l| l.first()).unwrap_or(x).clone(); f(&|t| b.subst_raw(&x, &Expr::real(t))) }
-        _ => Err(format!("{how}, not {v}")),
+    match painted(v, &|t| t)? { (Some(k), _) if k > 0 => Err("Here ColorFunction gets one number, the height from 0 to 1, so it is a function of #1 only".into()), (_, s) => Ok(s) }
+}
+/// The colours of a function or of a scale with a name, at 33 places, and which of its arguments the function looks at. `at` says
+/// what the function gets at each place from 0 to 1.
+pub(crate) fn painted(v: &Expr, at: &dyn Fn(f64) -> f64) -> Result<(Option<usize>, Vec<Rgb>), String> {
+    let how = || format!("ColorFunction can be GrayLevel, Hue, one of the names {}, or a function that gives colours, such as (Blend[{{White, Red}}, #] &)", crate::color::names());
+    if let Some([n]) = v.args_of("ColorData") { return painted(n, at) }
+    if let Some(s) = v.as_str().and_then(crate::color::named) { return Ok((None, (0..=32).map(|k| tinted(at(k as f64 / 32.0), &s)).collect())) }
+    let f = |c: &dyn Fn(f64) -> Expr| (0..=32).map(|k| fixed(&c(at(k as f64 / 32.0)))).collect::<Option<Vec<_>>>().ok_or_else(|| format!("{}. This one gives no colours: {v}", how()));
+    // The one argument that counts
+    let one = |used: Vec<usize>| match used[..] { [] => Ok(None), [k] => Ok(Some(k)), _ => Err(format!("ColorFunction can look at one direction only, and {v} looks at several")) };
+    if let Some(a) = v.args_of("Function") {
+        return match a {
+            [b] => {
+                let mut used = vec![];
+                b.any(&mut |x| { if let Some(n) = x.args_of("Slot") { let k = n.first().and_then(Expr::as_i64).unwrap_or(1).max(1) as usize - 1; if !used.contains(&k) { used.push(k) } } false });
+                Ok((one(used)?, f(&|t| b.rebuild_with(&|x| x.args_of("Slot").map(|_| Expr::real(t)), &mut |x| x))?))
+            }
+            [x, b] => {
+                let x: Vec<Expr> = list(x).map_or_else(|| vec![x.clone()], <[Expr]>::to_vec);
+                let used = (0..x.len()).filter(|k| b.any(&mut |y| *y == x[*k])).collect();
+                Ok((one(used)?, f(&|t| x.iter().fold(b.clone(), |b, x| b.subst_raw(x, &Expr::real(t))))?))
+            }
+            _ => Err(how()),
+        };
     }
+    Ok((None, match v.as_sym().map(|s| s.name()) {
+        Some("GrayLevel") => f(&|t| Expr::call("GrayLevel", vec![Expr::real(t)])),
+        Some("Hue") => f(&|t| Expr::call("Hue", vec![Expr::real(t)])),
+        _ => Err(format!("{}, not {v}", how())),
+    }?))
 }
 /// The names of a legend, however they are wrapped up.
 fn legend(key: &str, v: &Expr) -> Result<Vec<String>, String> {
@@ -304,6 +364,10 @@ fn legend(key: &str, v: &Expr) -> Result<Vec<String>, String> {
         _ if v.is_sym("Automatic") || v.is_sym("None") || v.is_sym("True") || v.is_sym("False") || v.as_str() == Some("Expressions") => Ok(vec![]),
         _ => Ok(items(v).iter().map(word).collect()),
     }
+}
+/// Pictures in which the height is a colour.
+pub(crate) fn coloured(h: &str) -> bool {
+    matches!(h, "ContourPlot" | "ListContourPlot" | "DensityPlot" | "ListDensityPlot" | "ArrayPlot" | "MatrixPlot" | "Spectrogram")
 }
 /// Reads the rules after the picture itself. `h` is what is drawn.
 pub(crate) fn options(h: &str, rules: &[Expr]) -> Result<Opts, String> {
@@ -320,6 +384,7 @@ pub(crate) fn options(h: &str, rules: &[Expr]) -> Result<Opts, String> {
         if key.is_empty() { return Err(format!("There is no plot option called {k}")) }
         if seen.contains(&key) { continue }
         seen.push(key);
+        o.given.push(key.into());
         if EFFORT.contains(&key) && !own.contains(&key) { effort.push(key); continue }
         if !own.contains(&key) { return Err(refused(h, key)) }
         let auto = v.is_sym("Automatic") || v.is_sym("None") || v.is_sym("All") || v.is_sym("Full");
@@ -343,7 +408,16 @@ pub(crate) fn options(h: &str, rules: &[Expr]) -> Result<Opts, String> {
             "PlotLegends" | "ChartLegends" => { o.names = legend(key, v)?; o.legend = Some(!(v.is_sym("None") || v.is_sym("False"))) }
             "ChartLabels" => if !auto {
                 let v = if let Some([n, at]) = v.args_of("Placed") { if !(at.is_sym("Below") || at.is_sym("Axis")) { return Err(format!("The names of the parts stand at the axis, so ChartLabels cannot place them at {at}")) } n } else { v };
-                o.chart_labels = items(v).iter().map(word).collect()
+                let some = |e: &Expr| if e.is_sym("None") || e.is_sym("Automatic") { vec![] } else { items(e).iter().map(|n| if n.is_sym("None") { String::new() } else { word(n) }).collect::<Vec<_>>() };
+                match list(v) {
+                    // The names of the groups, and those of the bars in each
+                    Some([a, b]) if list(a).is_some() || list(b).is_some() => {
+                        if h != "BarChart" { return Err(format!("{h} has one row of names: ChartLabels -> {{\"a\", \"b\"}}")) }
+                        (o.chart_labels, o.bar_names) = (some(a), some(b))
+                    }
+                    Some(l) if l.iter().any(Expr::is_list) => return Err("ChartLabels is one list of names, or a pair: {names of the groups, names of the bars in each}".into()),
+                    _ => o.chart_labels = some(v),
+                }
             },
             "PlotRange" => {
                 if auto { continue }
@@ -352,12 +426,13 @@ pub(crate) fn options(h: &str, rules: &[Expr]) -> Result<Opts, String> {
                 let set = |e: &Expr| -> Result<Option<(f64, f64)>, String> { if let Some(r) = days(e) { return Ok(Some(r)) } if e.is_sym("Automatic") || e.is_sym("All") || e.is_sym("Full") { Ok(None) } else { pair(e).unwrap_or_else(|| constant(e).map(|m| (-m, m))).map(Some) } };
                 match pair(v) {
                     _ if days(v).is_some() => o.x = days(v),
-                    Some(r) => if three { o.z = Some(r?) } else { o.y = Some(r?) },
+                    // One pair is about the height, which is a colour in these, and about the only axis of a line
+                    Some(r) => if h == "NumberLinePlot" { o.x = Some(r?) } else if three || coloured(h) { o.z = Some(r?) } else { o.y = Some(r?) },
                     None => match list(v) {
                         Some([a, b]) => { o.x = set(a)?; o.y = set(b)? }
                         Some([a, b, c]) if three => { o.x = set(a)?; o.y = set(b)?; o.z = set(c)? }
                         Some(_) => return Err("PlotRange is a pair {a, b} for the height, or {{a, b}, {c, d}} for both directions".into()),
-                        _ => { let m = constant(v)?; if three { o.z = Some((-m, m)) } else { o.y = Some((-m, m)) } }
+                        _ => { let m = constant(v)?; if h == "NumberLinePlot" { o.x = Some((-m, m)) } else if three || coloured(h) { o.z = Some((-m, m)) } else { o.y = Some((-m, m)) } }
                     },
                 }
                 if let Some(r) = [o.x, o.y, o.z].into_iter().flatten().find(|r| !(r.0 < r.1)) { return Err(format!("PlotRange goes from a smaller number to a larger one, not from {} to {}", r.0, r.1)) }
@@ -392,8 +467,34 @@ pub(crate) fn options(h: &str, rules: &[Expr]) -> Result<Opts, String> {
                 _ => return Err("PlotMarkers can be Automatic, None or {Automatic, 10}. Every marker is a round dot".into()),
             },
             "Mesh" if three => match v.as_sym().map(|s| s.name()) { Some("None" | "False") => o.mesh = Some(0), Some("Automatic" | "True") => {} _ => o.mesh = Some(constant(v)?.clamp(0.0, 100.0) as usize) },
+            "Mesh" if h == "ArrayPlot" || h == "MatrixPlot" => o.lines = Some(match v.as_sym().map(|s| s.name()) { Some("All" | "Full" | "True") => true, Some("None" | "False" | "Automatic") => false, _ => return Err("Mesh can be All, for a line around every square, or None".into()) }),
             "Mesh" => match v.as_sym().map(|s| s.name()) { Some("All" | "Full" | "True") => o.dots = Some(true), Some("None" | "False") => o.dots = Some(false), Some("Automatic") => {} _ => return Err("Mesh can be All or None: a dot at every value, or none".into()) },
-            "DataRange" => if !auto { o.over = Some(pair(v).ok_or("DataRange is a pair such as {0, 10}")??) },
+            "DataRange" => if !auto {
+                match list(v) {
+                    Some([a, b]) if (list(a).is_some() || list(b).is_some()) && (three || h == "ListContourPlot" || h == "ListDensityPlot") => o.box_over = Some([pair(a).ok_or("DataRange is {{a, b}, {c, d}}")??, pair(b).ok_or("DataRange is {{a, b}, {c, d}}")??]),
+                    _ if three || h == "ListContourPlot" || h == "ListDensityPlot" => { let r = pair(v).ok_or("DataRange is {{a, b}, {c, d}}")??; o.box_over = Some([r, r]) }
+                    _ => o.over = Some(pair(v).ok_or("DataRange is a pair such as {0, 10}")??),
+                }
+                if let Some(r) = o.box_over.iter().flatten().find(|r| !(r.0 < r.1)) { return Err(format!("DataRange goes from a smaller number to a larger one, not from {} to {}", r.0, r.1)) }
+            },
+            "PlotLabels" => o.curve_names = if v.is_sym("None") || v.is_sym("Automatic") { vec![] } else { match v.args_of("Placed") { Some(_) => return Err("PlotLabels puts each name where there is room, so it takes the names only: {\"one\", \"two\"}".into()), None if v.as_str() == Some("Expressions") => vec!["\u{1}".into()], None => items(v).iter().map(|n| if n.is_sym("None") { String::new() } else { word(n) }).collect() } },
+            "ColorFunctionScaling" => o.raw = match list(v) { Some(l) => l.iter().map(|x| yes(key, x)).collect::<Result<Vec<_>, _>>()?.contains(&false), None => !yes(key, v)? },
+            "Exclusions" => match v.as_sym().map(|s| s.name()) { Some("None") => o.notes.push("Where the function has no value the line stays broken, whatever Exclusions says.".into()), Some("Automatic") => {} _ => return Err("Exclusions can be Automatic or None. Every break of the function is found without being told".into()) },
+            "ContourLabels" => o.tell_levels = match v.as_sym().map(|s| s.name()) { Some("All" | "True" | "Automatic") => true, Some("None" | "False") => false, _ => return Err("ContourLabels is True, All or None".into()) },
+            "RegionFunction" => if !auto && !v.is_sym("True") { if v.args_of("Function").is_none() { return Err(format!("RegionFunction is a condition as a function: Function[{{x, y, z}}, x^2 + y^2 < 2], not {v}")) } o.region = Some(v.clone()) },
+            "InterpolationOrder" => if !auto { o.order = Some(v.as_i64().filter(|n| (0..=9).contains(n)).ok_or("InterpolationOrder is a whole number from 0 to 9: 0 for steps, 1 for straight lines, 2 or 3 for smooth ones")? as usize) },
+            "VectorPoints" | "StreamPoints" => if !auto {
+                let n = |e: &Expr| e.as_i64().filter(|n| (2..=80).contains(n)).map(|n| n as usize).ok_or_else(|| format!("{key} is a number from 2 to 80, a pair of them, Coarse or Fine, not {v}"));
+                o.many = Some(match (v.as_sym().map(|s| s.name()).or(v.as_str()), list(v)) { (Some("Coarse"), _) => (9, 6), (Some("Fine"), _) => (30, 19), (_, Some([a, b])) => (n(a)?, n(b)?), _ => (n(v)?, n(v)?) })
+            },
+            "PolarAxes" => o.polar = yes(key, v)?,
+            "SectorOrigin" => if !auto {
+                let how = "The first part begins at the top, so SectorOrigin can be {Pi/2, \"Clockwise\"} or {Pi/2, \"Counterclockwise\"}";
+                let (at, way) = match list(v) { Some([a, w]) => (a, w.as_str()), None if v.as_str().is_some() => (&Expr::sym("Automatic"), v.as_str()), _ => (v, Some("Clockwise")) };
+                if !at.is_sym("Automatic") && (constant(at)? - std::f64::consts::FRAC_PI_2).abs() > 1e-9 { return Err(how.into()) }
+                o.backwards = match way { Some("Clockwise") => { o.notes.push("The parts go clockwise from the top.".into()); false } Some("Counterclockwise") => true, _ => return Err(how.into()) }
+            },
+            "SampleRate" => if !auto { o.rate = Some(constant(v)?); if !o.rate.is_some_and(|r| r > 0.0 && r.is_finite()) { return Err("SampleRate is how many values there are in a second".into()) } },
             "Contours" => if !auto { o.levels = Some(match list(v) { Some(l) => Levels::At(l.iter().map(constant).collect::<Result<_, _>>()?), None => { let n = constant(v)?; if !(1.0..=60.0).contains(&n) { return Err("Contours takes a number from 1 to 60, or a list of levels".into()) } Levels::Count(n as usize) } }) },
             "ContourShading" => o.shading = Some(yes(key, v)?),
             "Axes" => { axes_said = true; o.axes = Some(match list(v) { Some([a, b]) if !three => [yes(key, a)?, yes(key, b)?], _ => [yes(key, v)?; 2] }) }
@@ -454,10 +555,10 @@ pub(crate) fn options(h: &str, rules: &[Expr]) -> Result<Opts, String> {
                 }
             }
             "PlotStyle" | "ChartStyle" | "ContourStyle" => o.styles = styles(key, v)?,
-            "ColorFunction" => o.tint = scale(v)?,
+            "ColorFunction" => if matches!(h, "ContourPlot" | "ListContourPlot" | "DensityPlot" | "ListDensityPlot" | "ArrayPlot" | "MatrixPlot" | "Spectrogram") { o.tint = scale(v)? } else if !v.is_sym("Automatic") && !v.is_sym("None") { painted(v, &|t| t)?; o.paint = Some(v.clone()) },
             "ColorRules" => o.rules = list(v).unwrap_or(std::slice::from_ref(v)).iter().map(|r| match r.args_of("Rule") { Some([a, c]) => Ok((constant(a)?, colour(c).ok_or_else(|| format!("{c} is no colour"))?)), _ => Err("ColorRules look like {0 -> White, 1 -> Red}".to_string()) }).collect::<Result<_, _>>()?,
             "BarOrigin" => o.horizontal = match v.as_sym().map(|s| s.name()) { Some("Left") => true, Some("Bottom" | "Automatic") => false, _ => return Err("BarOrigin can be Bottom or Left".into()) },
-            "ChartLayout" => o.stack = Some(match v.as_str() { Some("Grouped") => Stack::Beside, Some("Stacked") => Stack::Above, Some("Percentile") => Stack::Share, _ if auto => Stack::Beside, _ => return Err(format!("ChartLayout can be \"Grouped\", \"Stacked\" or \"Percentile\", not {v}")) }),
+            "ChartLayout" => o.stack = Some(match v.as_str() { Some("Grouped") => Stack::Beside, Some("Stacked") => Stack::Above, Some("Percentile") => Stack::Share, Some("Overlapped") if h == "Histogram" => Stack::Beside, _ if auto => Stack::Beside, _ => return Err(format!("ChartLayout can be \"Grouped\", \"Stacked\" or \"Percentile\", not {v}")) }),
             "LabelingFunction" => o.tell = match v.as_sym().map(|s| s.name()) { Some("Above" | "Automatic") => true, Some("None") => false, _ => return Err("LabelingFunction can be Above, for the value at the end of each bar, or None".into()) },
             "ImageSize" => {
                 let one = |e: &Expr| measure(e, [100.0, 180.0, 360.0, 576.0], 1.0).ok().filter(|w| (20.0..=4000.0).contains(w)).ok_or_else(|| format!("ImageSize is a width in pixels, a pair {{400, 300}}, or Small, Medium or Large, not {v}"));
@@ -491,6 +592,11 @@ pub(crate) fn dressed(h: &str, s: &mut Scene, o: &mut Opts) -> Result<(), String
     if let Some(l) = o.labels.first() { if o.labels.len() == 1 { f.y.label = l.clone() } else { f.x.label = l.clone(); f.y.label = o.labels[1].clone() } }
     // Without axes there may still be a frame with its numbers
     if o.axes == Some([false; 2]) && !o.dress.frame.contains(&true) { f.axes = false } else if o.axes.is_some_and(|a| a[0] || a[1]) || o.dress.frame.contains(&true) { f.axes = true }
+    // Two wishes of which one leaves nothing for the other
+    let had = std::mem::take(&mut o.given);
+    let given = |k: &str| had.iter().any(|g| g == k);
+    if given("AxesOrigin") && o.dress.frame.contains(&true) { s.notes.push("Inside a frame there are no axes, so AxesOrigin changes nothing.".into()) }
+    if given("ColorFunction") && o.shading == Some(false) { s.notes.push("Without the colours between the lines ColorFunction has nothing to colour.".into()) }
     let [x, y] = std::mem::take(&mut o.ticks);
     let [gx, gy] = std::mem::take(&mut o.grid);
     // For names on an axis a list of ticks takes their place
@@ -499,6 +605,8 @@ pub(crate) fn dressed(h: &str, s: &mut Scene, o: &mut Opts) -> Result<(), String
         if g.is_some() { a.grid = g }
     }
     let count = f.items.iter().flat_map(series).max().map_or(0, |k| k + 1);
+    let moved = given("AxesOrigin");
+    let filled = given("FillingStyle") && !h.starts_with("Smooth") && o.fill.is_none();
     let mut given = std::mem::take(&mut o.styles);
     // PlotStyle -> {Red, Thick} is one style for one curve, and a style for each of several
     let bars = h == "BubbleChart" || f.items.iter().any(|i| matches!(i, Item::Bars { .. } | Item::Pie { .. }));
@@ -517,6 +625,10 @@ pub(crate) fn dressed(h: &str, s: &mut Scene, o: &mut Opts) -> Result<(), String
             }
         }
     }
+    // Separate points stand on stems, and those are what is between them and the axis
+    if filled { s.notes.push("FillingStyle needs a Filling, such as Filling -> Axis.".into()) }
+    let stems = o.fill.is_some() && !f.items.iter().any(|i| matches!(i, Item::Area { .. }));
+    if let (Some(m), true) = (o.fill_style, stems) { for i in &mut f.items { if let Item::Lines { style, .. } = i { m.put(style) } } }
     if let Some(m) = o.fill_style { for i in &mut f.items { if let Item::Area { style, .. } = i {
         // LightRed is as light as it is meant to be; the colours of the palette would hide what is below them
         if let (Some(Paint::Rgb(_)), None) = (m.paint, m.alpha) { style.alpha = 1.0 }
@@ -530,7 +642,11 @@ pub(crate) fn dressed(h: &str, s: &mut Scene, o: &mut Opts) -> Result<(), String
     all.append(&mut f.items);
     all.append(&mut o.after);
     f.items = all;
-    f.dress = std::mem::take(&mut o.dress);
+    let own = std::mem::replace(&mut f.dress, std::mem::take(&mut o.dress));
+    f.dress.scale &= own.scale;
+    f.dress.aspect = f.dress.aspect.or(own.aspect);
+    if own.cross == [None; 2] && had.iter().any(|g| g == "Axes") && o.axes.is_some_and(|a| a[0] || a[1]) { s.notes.push("Axes would run through the squares of this picture, so it has none.".into()) }
+    if !moved { for (k, c) in own.cross.iter().enumerate() { if c.is_none() { f.dress.cross[k] = None } } }
     Ok(())
 }
 /// The series that a part of a picture belongs to.

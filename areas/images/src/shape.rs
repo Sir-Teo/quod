@@ -2,7 +2,7 @@
 //! turning by a right angle, mirroring, putting pictures together. Resizing and turning by other angles are here too.
 use crate::{pic, read, work::colour};
 use quod_area::{draw::num, pixels::{Pixels, MOST}, say, Cx, No, Out, R};
-use quod_expr::Expr;
+use quod_expr::{Data, Expr};
 
 pub fn done(p: Pixels) -> R {
     Ok(Out::Done(p.expr()))
@@ -82,9 +82,22 @@ pub fn channels(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(Expr::from(pic(cx, &a[0])?.channels as i64)))
 }
 /// Rows of numbers from 0 to 1 as fractions, or the bytes as they are.
+pub const NUMBERS: &[&str] = &["Real", "Real64", "Real32", "Byte", "Bit"];
 pub fn data(cx: &mut Cx, a: &[Expr]) -> R {
-    pic(cx, &a[0])?;
-    Ok(Out::Done(a[0].args()[0].clone()))
+    let p = pic(cx, &a[0])?;
+    let mut size = vec![p.high, p.wide];
+    if p.channels > 1 { size.push(p.channels) }
+    let _room = asked(cx, p.wide, p.high, 8 * p.channels)?;
+    let kind = a[1].as_str().unwrap_or("");
+    if kind == "Byte" {
+        if Pixels::fine(&a[0]).is_some() { cx.note("The numbers of this picture lie between bytes and are rounded to the nearest one") }
+        let e = Pixels::new(p.wide, p.high, p.channels, p.data.into_owned()).expr();
+        return Ok(Out::Done(e.args()[0].clone()));
+    }
+    let v: Vec<f64> = match Pixels::fine(&a[0]) { Some(v) => v.to_vec(), None => p.data.iter().map(|x| *x as f64 / 255.0).collect() };
+    if kind != "Bit" { return Ok(Out::Done(Expr::packed(size, Data::F64(v)))) }
+    if v.iter().any(|x| *x != 0.0 && *x != 1.0) { return cx.refuse(No::Input, "\"Bit\" is for pictures with only 0 and 1, black and white. Binarize[picture] makes such a one") }
+    Ok(Out::Done(Expr::packed(size, Data::I64(v.iter().map(|x| *x as i64).collect()))))
 }
 /// Counted from the left and from the top, beginning with 1.
 fn inside(cx: &Cx, p: &Pixels, e: &Expr) -> R<(usize, usize)> {

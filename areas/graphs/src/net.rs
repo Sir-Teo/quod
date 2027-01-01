@@ -1,5 +1,6 @@
 //! The value `Graph`: its forms, how it is typed, and what can be read off it.
 use quod_area::{say, unit, Basis, Cx, No, Out, Say, Stored, R};
+use crate::options;
 use quod_expr::{Expr, Leaf};
 use quod_num::Rat;
 
@@ -10,25 +11,33 @@ pub struct Net {
     /// A length for each edge, or none at all, and the unit of all of them.
     pub w: Vec<Rat>,
     pub unit: String,
+    /// How much each edge lets through, or nothing if that is what its number says.
+    pub cap: Vec<Rat>,
     pub arrows: bool,
+    /// How it is to be drawn: `VertexLabels -> "Name"` and its like, which picture.rs reads.
+    pub look: Vec<Expr>,
 }
 impl Leaf for Net {
     fn to_expr(&self) -> Expr {
         let e = (0..self.e.len()).map(|k| self.edge(k)).collect();
-        Expr::call("Graph", vec![Expr::list(self.v.clone()), Expr::list(e)])
+        let cap = (!self.cap.is_empty()).then(|| rule("EdgeCapacity", Expr::list(self.cap.iter().cloned().map(Expr::rat).collect())));
+        Expr::call("Graph", [Expr::list(self.v.clone()), Expr::list(e)].into_iter().chain(cap).chain(self.look.iter().cloned()).collect())
     }
 }
 impl Stored for Net {
     fn from_expr(e: &Expr) -> Option<Net> {
-        match e.args() { [v, e] if v.is_list() && e.is_list() => Net::of(v.args(), e.args()).ok(), _ => None }
+        match e.args() { [v, e, more @ ..] if v.is_list() && e.is_list() => options::dressed(v.args(), e.args(), more).ok(), _ => None }
     }
 }
+pub fn rule(name: &str, v: Expr) -> Expr {
+    Expr::call("Rule", vec![Expr::sym(name), v])
+}
 /// Two vertices with a sign between them: `a -> b` goes one way, `a <-> b` both. The names are those of Mathematica.
-fn sign(e: &Expr) -> Option<(&Expr, &Expr, bool)> {
+pub fn sign(e: &Expr) -> Option<(&Expr, &Expr, bool)> {
     match (e.head_name()?, e.args()) { ("Rule" | "DirectedEdge", [a, b]) => Some((a, b, true)), ("TwoWayRule" | "UndirectedEdge", [a, b]) => Some((a, b, false)), _ => None }
 }
 /// An edge as it is written: `{a, b}`, `a -> b`, `{a, b, 5}` or `{a -> b, 5}`: start, end, length, and whether it has an arrow.
-fn parts(e: &Expr) -> Option<(&Expr, &Expr, Option<&Expr>, bool)> {
+pub fn parts(e: &Expr) -> Option<(&Expr, &Expr, Option<&Expr>, bool)> {
     if let Some((a, b, arrow)) = sign(e) {
         return Some((a, b, None, arrow));
     }
@@ -84,17 +93,17 @@ impl Net {
             return Err(say!("The edge from {a} to {b} has two different lengths. For two ways between the same places put a point on one of them", a = v[t[0].0], b = v[t[0].1]));
         }
         let w = if unit.is_some() { list.iter().map(|t| t.2.clone()).collect() } else { vec![] };
-        Ok(Net { e: list.iter().map(|t| (t.0, t.1)).collect(), w, unit: unit.unwrap_or("").into(), arrows, v })
+        Ok(Net { e: list.iter().map(|t| (t.0, t.1)).collect(), w, unit: unit.unwrap_or("").into(), cap: vec![], arrows, look: vec![], v })
     }
     /// The same vertices with these edges of the old ones.
     pub fn keep(&self, edges: &[usize]) -> Net {
-        Net { v: self.v.clone(), e: edges.iter().map(|k| self.e[*k]).collect(), w: if self.w.is_empty() { vec![] } else { edges.iter().map(|k| self.w[*k].clone()).collect() }, unit: self.unit.clone(), arrows: self.arrows }
+        Net { v: self.v.clone(), e: edges.iter().map(|k| self.e[*k]).collect(), w: if self.w.is_empty() { vec![] } else { edges.iter().map(|k| self.w[*k].clone()).collect() }, unit: self.unit.clone(), cap: if self.cap.is_empty() { vec![] } else { edges.iter().map(|k| self.cap[*k].clone()).collect() }, arrows: self.arrows, look: vec![] }
     }
     pub fn plain(v: Vec<Expr>, mut e: Vec<(usize, usize)>) -> Net {
         e.iter_mut().for_each(|p| *p = (p.0.min(p.1), p.0.max(p.1)));
         e.sort();
         e.dedup();
-        Net { v, e, w: vec![], unit: String::new(), arrows: false }
+        Net { v, e, w: vec![], unit: String::new(), cap: vec![], arrows: false, look: vec![] }
     }
     pub fn edge(&self, k: usize) -> Expr {
         let (a, b) = (self.v[self.e[k].0].clone(), self.v[self.e[k].1].clone());
@@ -111,6 +120,10 @@ impl Net {
     }
     pub fn long(&self, k: usize) -> Rat {
         self.w.get(k).cloned().unwrap_or(Rat::one())
+    }
+    /// How much an edge lets through: its capacity, or its number if it has no other.
+    pub fn lets(&self, k: usize) -> Rat {
+        self.cap.get(k).cloned().unwrap_or_else(|| self.long(k))
     }
     /// Where one can go from each vertex, and along which edge. `both`: also against the arrows.
     pub fn next(&self, both: bool) -> Vec<Vec<(usize, usize)>> {
@@ -203,13 +216,14 @@ pub fn find(cx: &Cx, g: &Net, v: &Expr) -> R<usize> {
 // ---------- making one ----------
 pub fn graph(cx: &mut Cx, a: &[Expr]) -> R {
     // Lists and arrows are edges, also wrong ones, about which there is something to say
-    let edges = |e: &Expr| e.args().iter().any(|p| p.is_list() || sign(p).is_some());
+    let edges = |e: &Expr| e.args().iter().any(|p| p.is_list() || sign(p).is_some() || options::dressed_edge(p));
     let (more, pairs) = if a[1].is_empty() && edges(&a[0]) { (&a[1], &a[0]) } else { (&a[0], &a[1]) };
     cx.spend(100 * (more.len() + pairs.len()) as u64)?;
-    if pairs.args().iter().any(|p| p.any(&mut |t| t.as_real().is_some())) {
+    let given: Vec<Expr> = options::NAMES.iter().zip(&a[2..]).filter(|(_, v)| !options::unset(v)).map(|(n, v)| rule(n, v.clone())).collect();
+    if pairs.args().iter().chain(given.iter().take_while(|r| r.args()[0].is_sym("EdgeWeight") || r.args()[0].is_sym("EdgeCapacity"))).any(|p| p.any(&mut |t| t.as_real().is_some())) {
         cx.rests_on(Basis::Machine);
     }
-    let g = match Net::of(more.args(), pairs.args()) { Ok(g) => g, Err(m) => return cx.refuse(No::Input, m) };
+    let g = match options::dressed(more.args(), pairs.args(), &given) { Ok(g) => g, Err(m) => return cx.refuse(No::Input, m) };
     if g.e.len() < pairs.len() {
         cx.note("An edge that is named twice counts once");
     }
@@ -218,7 +232,7 @@ pub fn graph(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn undirected(cx: &mut Cx, a: &[Expr]) -> R {
     let g = net(cx, a)?;
     let list: Vec<Expr> = (0..g.e.len()).map(|k| { let mut l = vec![g.v[g.e[k].0].clone(), g.v[g.e[k].1].clone()]; l.extend(g.w.get(k).map(|w| g.sized(w))); Expr::list(l) }).collect();
-    match Net::of(&g.v, &list) { Ok(g) => made(g), Err(m) => cx.refuse(No::Input, m) }
+    match Net::of(&g.v, &list) { Ok(h) => made(Net { look: g.look.clone(), ..h }), Err(m) => cx.refuse(No::Input, m) }
 }
 pub fn matrix(cx: &mut Cx, a: &[Expr]) -> R {
     let g = net(cx, a)?;
@@ -248,7 +262,7 @@ pub fn from_matrix(cx: &mut Cx, a: &[Expr]) -> R {
     if arrows {
         cx.note("The matrix is not the same on both sides of its diagonal, so the edges have arrows, from the row to the column");
     }
-    made(Net { v: (1..=n).map(whole).collect(), e, w: vec![], unit: String::new(), arrows })
+    made(Net { v: (1..=n).map(whole).collect(), e, w: vec![], unit: String::new(), cap: vec![], arrows, look: vec![] })
 }
 /// `CycleGraph` and its like: vertices 1 to n.
 pub fn numbered(cx: &Cx, n: usize, e: Vec<(usize, usize)>) -> R {
@@ -329,7 +343,7 @@ pub fn line_graph(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("Its vertices 1 to {m} are the edges {e}, in this order", m, e = g.edges(0..m)));
     numbered(cx, m, (0..m).flat_map(|i| (i + 1..m).map(move |j| (i, j))).filter(|&(i, j)| meet(i, j)).collect())
 }
-fn part(g: &Net, stay: &[bool]) -> Net {
+pub fn part(g: &Net, stay: &[bool]) -> Net {
     let place: Vec<usize> = stay.iter().scan(0, |n, s| { let k = *n; *n += *s as usize; Some(k) }).collect();
     let mut h = g.keep(&(0..g.e.len()).filter(|k| stay[g.e[*k].0] && stay[g.e[*k].1]).collect::<Vec<_>>());
     h.v = (0..g.v.len()).filter(|k| stay[*k]).map(|k| g.v[k].clone()).collect();
@@ -363,6 +377,41 @@ pub fn product(cx: &mut Cx, a: &[Expr]) -> R {
 }
 
 // ---------- reading it off ----------
+pub fn vertices(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    done(Expr::list(g.v.clone()))
+}
+pub fn vertex_count(cx: &mut Cx, a: &[Expr]) -> R {
+    done(whole(net(cx, a)?.v.len()))
+}
+pub fn edge_count(cx: &mut Cx, a: &[Expr]) -> R {
+    done(whole(net(cx, a)?.e.len()))
+}
+pub fn average(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    if g.v.is_empty() { return cx.refuse(No::Undefined, "A graph without vertices has no average degree") }
+    done(Expr::frac(2 * g.e.len() as i64, g.v.len() as i64))
+}
+pub fn density(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    let n = g.v.len() as i64;
+    if n < 2 { return cx.refuse(No::Undefined, "A graph needs two vertices or more to have a density: with fewer there is no pair that could be joined") }
+    done(Expr::frac(if g.arrows { 1 } else { 2 } * g.e.len() as i64, n * (n - 1)))
+}
+/// In which order a list without names is meant, where nobody can know it.
+pub fn in_order(cx: &mut Cx, g: &Net) {
+    if g.v.iter().enumerate().any(|(k, v)| *v != whole(k + 1)) && g.v.len() <= 40 {
+        cx.note(say!("In the order of the vertices {v}", v = Expr::list(g.v.clone())));
+    }
+}
+pub fn all_degrees(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    if g.arrows {
+        cx.note("Arrows count at both ends, where they begin and where they end");
+    }
+    in_order(cx, g);
+    done(Expr::list(degrees(g).into_iter().map(whole).collect()))
+}
 pub fn edge_list(cx: &mut Cx, a: &[Expr]) -> R {
     let g = net(cx, a)?;
     done(g.edges(0..g.e.len()))

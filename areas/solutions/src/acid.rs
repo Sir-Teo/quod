@@ -9,7 +9,7 @@ use crate::read::{formula, plain, said_solution};
 use crate::tool::*;
 use quod_area::draw::Picture;
 use quod_area::unit::quantity;
-use quod_area::{fold, say, Cx, No, R};
+use quod_area::{fold, say, Cx, No, Out, R};
 use quod_expr::{Expr, Source};
 use std::sync::Arc;
 
@@ -430,4 +430,47 @@ pub fn curve(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("Points where everything is used up: {said}", said = said.join("; ")));
     cx.note(ACTIVITY);
     done(numbered(p, [0.0, end * 1000.0], [0.0, 14.0]).say(say!("pH against the millilitres of {t} added to {s}", t = said_solution(&a[1]), s = said_solution(&a[0]))).done())
+}
+
+// ---------- a buffer with a given pKa ----------
+
+fn part(e: &Expr) -> Option<(f64, &str)> {
+    let Some([c, n]) = e.args_of("List") else { return None };
+    let u = quod_area::unit::of(c).filter(|u| quod_area::unit::unit("mol/L").is_some_and(|w| w.dim == u.dim))?;
+    let v = &c.args()[0].as_rat()? * &u.factor;
+    Some((v.to_f64(), n.as_str()?)).filter(|p| p.0 > 0.0)
+}
+pub fn is_part(e: &Expr) -> bool {
+    part(e).is_some()
+}
+/// `0.1 M acetic acid`, `50 mM acetate`, `0.2 mol/l of sodium acetate`
+pub fn read_part(t: &str) -> Option<Expr> {
+    let w: Vec<&str> = t.split_whitespace().collect();
+    let (n, unit, name) = match &w[..] { [n, u, rest @ ..] if (1..=4).contains(&rest.len()) => (n, u.to_lowercase(), rest.join(" ")), _ => return None };
+    let unit = match unit.as_str() { "m" | "mol/l" | "molar" => "mol/L", "mm" | "mmol/l" | "millimolar" => "mmol/L", _ => return None };
+    let name = name.trim_start_matches("of ").to_lowercase();
+    let plain = name.chars().all(|c| c.is_alphanumeric() || " +-".contains(c)) && !name.split(' ').any(|w| matches!(w, "and" | "with" | "buffer" | "pka"));
+    if !plain { return None }
+    Some(Expr::list(vec![quod_area::unit::quantity(quod_area::unit::exact(n)?, unit), Expr::str(name)])).filter(is_part)
+}
+/// Is it the acid of the pair (true) or its base? Nothing if the name does not say.
+fn acidic(n: &str) -> Option<bool> {
+    let has = |w: &[&str]| w.iter().any(|w| n.contains(w));
+    if n.ends_with("acid") || has(&["ammonium", "dihydrogen", "hydrochloride"]) || n.starts_with("nh4") || n == "ha" { return Some(true) }
+    (has(&["ammonia", "monohydrogen", "amine", "base"]) || n.ends_with("ate") || n.ends_with("ite") || n.ends_with("oxide") || n.starts_with("nh3") || n == "a-").then_some(false)
+}
+pub fn buffer(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some((x, n)), Some((y, m)), Some(k)) = (part(&a[0]), part(&a[1]), a[2].as_rat()) else { return cx.refuse(No::Input, "This needs two concentrations and the pKa of the acid") };
+    let (acid, base) = match (acidic(n), acidic(m)) {
+        (Some(true), Some(false) | None) | (None, Some(false)) => (x, y),
+        (Some(false), Some(true) | None) | (None, Some(true)) => (y, x),
+        _ => return cx.refuse(No::Input, "The names do not say which of the two is the acid. Write, for example, 0.1 M acetic acid and 0.2 M acetate"),
+    };
+    let r = base / acid;
+    if !(0.01..=100.0).contains(&r) || acid.min(base) < 1.0 {
+        return cx.refuse(No::Input, "The formula holds only for a real buffer: both parts at least 1 mmol/L, and neither more than 100 times the other");
+    }
+    cx.note("By the concentrations as they are given, without the small part that reacts with water and without activities: pH = pKa + log10(base/acid)");
+    let Some(v) = quod_num::Rat::from_f64(((k.to_f64() + r.log10()) * 100.0).round()) else { return cx.refuse(No::Undefined, "These values give no pH") };
+    Ok(Out::Done(Expr::rat(&v * &quod_num::Rat::frac(1, 100))))
 }

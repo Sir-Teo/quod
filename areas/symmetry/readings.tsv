@@ -50,6 +50,8 @@ wallpaper group with sixfold rotation and no reflections	WallpaperByClues[{6, "n
 wallpaper group of a honeycomb	WallpaperGroupOf["honeycomb"]	Picture ; Picture of this group ; What it has
 symmetry of a brick wall	WallpaperGroupOf["brick wall"]	Picture ; Picture of this group ; What it has
 list the 7 frieze groups	FriezeGroups[]	All of them drawn
+how many frieze groups	FriezeGroupCount[]	All of them drawn ; What each has
+how many frieze patterns are there	FriezeGroupCount[]	All of them drawn ; What each has
 describe the frieze group p2mg	FriezeFacts["p2mg"]	Picture
 draw the frieze group p11g	FriezePicture["p11g"]	What it has
 draw the 7 frieze patterns	FriezeGallery[]	

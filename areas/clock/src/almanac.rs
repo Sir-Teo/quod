@@ -192,7 +192,7 @@ pub fn told(cx: &mut Cx, f: &Feast) {
         Told::Britain => cx.note("In the United Kingdom"),
         Told::Also(t) => cx.note(t),
     }
-    if matches!(f.2, "c" | "d") {
+    if f.2.starts_with(['c', 'd', 'q']) {
         cx.rests_on(Basis::Machine);
     }
 }
@@ -213,7 +213,8 @@ pub fn holiday(cx: &mut Cx, a: &[Expr]) -> R {
     told(cx, f);
     match v[..] {
         [] if f.2 == "2-29" => cx.refuse(No::Undefined, say!("{y} is no leap year, so it has no 29 February", y)),
-        [] if matches!(f.2, "c" | "p" | "d") => cx.refuse(No::Unsupported, say!("There is no table for {f} in {y}", f = f.1, y)),
+        [] if f.2.starts_with(['c', 'p', 'd', 'q']) => cx.refuse(No::Unsupported, say!("There is no table for {f} in {y}", f = f.1, y)),
+        [] if f.2 == "s" => cx.refuse(No::Undefined, "The national calendar of India is in use since 22 March 1957"),
         [] => cx.refuse(No::Undefined, say!("{f} does not fall in {y}", f = f.1, y)),
         [n] => done(day(within(cx, n)?)),
         [n, ref rest @ ..] => {

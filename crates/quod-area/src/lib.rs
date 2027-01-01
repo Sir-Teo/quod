@@ -789,6 +789,9 @@ impl Entry {
         /// With `read` and cards, a kind is asked about every text that nobody else reads. What such a text has in any case,
         /// `"db|decibel"`: see [`signs`]. Without one of these signs, or a name from `names`, the kind is not asked.
         only: &'static str = id,
+        /// On a kind given by a test: the value that an argument written in another way stands for, `DateObject[{2027, 5, 4}]` for
+        /// `{2027, 5, 4}`. Functions in Rust are given that one; nothing if it is what it should be already.
+        make: fn(&Expr) -> Option<Expr> = Some,
         /// On a measure: no such quantity is below this many of its unit. Given and solved values are held against it.
         least: &'static str = id,
     }

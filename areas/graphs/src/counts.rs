@@ -181,3 +181,14 @@ pub fn colourings(cx: &mut Cx, a: &[Expr]) -> R {
     let p = cx.value(&Expr::call("Factor", vec![Expr::call("Plus", all)]))?;
     done(p)
 }
+/// The holes of a closed surface from Euler's number.
+pub fn genus(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(v), Some(e), Some(f)) = (a[0].as_i64(), a[1].as_i64(), a[2].as_i64()) else { return cx.refuse(No::Input, "Corners, edges and faces are whole numbers") };
+    if [v, e, f].iter().any(|x| !(1..1_000_000_000).contains(x)) { return cx.refuse(No::Input, "Corners, edges and faces are at least one each") }
+    let x = v - e + f;
+    if x > 2 { return cx.refuse(No::Input, say!("V - E + F = {x}, and one closed surface has at most 2. This is more than one piece, or something is counted wrong", x = x)) }
+    if x % 2 != 0 { return cx.refuse(No::Input, say!("V - E + F = {x} is odd, which a closed surface with two sides never has. With one side, as the projective plane, it would have {k} crosscaps", x = x, k = 2 - x)) }
+    cx.note(say!("Euler's characteristic is V - E + F = {v} - {e} + {f} = {x}, and 2 - 2 g = {x}", v = v, e = e, f = f, x = x));
+    cx.note("This holds for one closed surface that has an inside and an outside");
+    Ok(quod_area::Out::Done(Expr::from((2 - x) / 2)))
+}

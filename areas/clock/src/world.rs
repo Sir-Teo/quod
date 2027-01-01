@@ -11,7 +11,7 @@ fn done(e: Expr) -> R {
     Ok(Out::Done(e))
 }
 /// What a clock shows is a moment, except in the two nights in which clocks are changed.
-fn moment_of(cx: &mut Cx, p: &Place, local: i64) -> R<i64> {
+pub fn moment_of(cx: &mut Cx, p: &Place, local: i64) -> R<i64> {
     match p.moment(local) {
         Moment::Once(t) => Ok(t),
         Moment::Never(t) => cx.refuse(No::Undefined, say!("The clocks in {p} never show {t} on this day: they are put forward from {a} to {b}", p = p.name, t = said(local.rem_euclid(DAY)), a = said((t + p.kind(t - 1).ahead).rem_euclid(DAY)), b = said(p.local(t).rem_euclid(DAY)))),
@@ -36,6 +36,59 @@ pub fn convert(cx: &mut Cx, a: &[Expr]) -> R {
     zone_note(cx, &from, t);
     zone_note(cx, &to, t);
     done(moment(to.local(t)))
+}
+/// A moment with its time zone on the clocks of another place.
+pub fn convert_moment(cx: &mut Cx, a: &[Expr]) -> R {
+    let to = place(cx, &a[1])?;
+    let Some(t) = crate::format::universal(cx, &a[0])? else {
+        return cx.refuse(No::Input, "Say on which clocks this time is: DateObject[{2026, 12, 24, 15, 0, 0}, TimeZone -> \"Europe/Paris\"]");
+    };
+    let z = Expr::str(zone(&a[0]).unwrap_or(""));
+    let from = place(cx, &z)?;
+    zone_note(cx, &from, t);
+    zone_note(cx, &to, t);
+    done(moment(to.local(t)))
+}
+/// For a month and no day: the time there, if it is the same on all its days.
+pub fn convert_month(cx: &mut Cx, a: &[Expr]) -> R {
+    let (from, to, m) = (place(cx, &a[1])?, place(cx, &a[2])?, a[3].as_i64().filter(|m| (1..=12).contains(m)));
+    let Some(m) = m else { return cx.refuse(No::Input, "A month is a number from 1 to 12") };
+    // The next such month from today on, or that of the year that is named
+    let y = match &a[4] {
+        e if e.as_i64().is_some() => year(cx, e)?,
+        e => { let [y, now, _] = date(get(e).0); y + (m < now) as i64 }
+    };
+    sourced(cx, y)?;
+    cx.spend(100_000)?;
+    let mut all: Vec<(i64, i64, i64)> = vec![];
+    for n in number(y, m, 1)..number(y, m, 1) + days(y, m) {
+        let local = n * DAY + clock(&a[0]);
+        let t = match from.moment(local) { Moment::Once(t) | Moment::Twice(t, _) | Moment::Never(t) => t };
+        let there = to.local(t) - n * DAY;
+        if all.iter().all(|x| x.1 != there) {
+            all.push((n, there, t));
+        }
+    }
+    if let [_, (n, later, _), ..] = all[..] {
+        return cx.refuse(No::Input, say!("In {m} {y} it depends on the day, because clocks are changed: first it is {a}, and from {d} on {b}. Write the day", m = MONTHS[m as usize - 1], y, a = said(all[0].1.rem_euclid(DAY)), d = day(n), b = said(later.rem_euclid(DAY))));
+    }
+    let (_, there, t) = all[0];
+    zone_note(cx, &from, t);
+    zone_note(cx, &to, t);
+    cx.note(say!("On every day of {m} {y}", m = MONTHS[m as usize - 1], y));
+    match there.div_euclid(DAY) { 1 => cx.note("That is on the next day"), -1 => cx.note("That is on the day before"), _ => {} }
+    done(time(there))
+}
+pub fn summer_time(cx: &mut Cx, a: &[Expr]) -> R {
+    let (p, n) = (place(cx, &a[0])?, get(&a[1]).0);
+    sourced(cx, date(n)[0])?;
+    let t = noon(&p, n);
+    let on = p.kind(t).ahead > p.changes(date(n)[0]).iter().flat_map(|c| [c.1.ahead, c.2.ahead]).min().unwrap_or(i64::MAX);
+    zone_note(cx, &p, t);
+    if p.changes(date(n)[0]).is_empty() {
+        cx.note(say!("The clocks are not changed there in {y}", y = date(n)[0]));
+    }
+    done(Expr::bool(on))
 }
 pub fn local_time(cx: &mut Cx, a: &[Expr]) -> R {
     let p = place(cx, &a[0])?;

@@ -199,13 +199,14 @@ pub fn density(e: &Expr, v: &[Expr; 2], want: &Want, levels: Option<Levels>, ext
         steps = match l { Levels::Auto => linear(lo, hi, 10.0).into_iter().map(|t| t.at).collect(), Levels::Count(n) => (1..=n).map(|i| lo + (hi - lo) * i as f64 / (n + 1) as f64).collect(), Levels::At(v) => v };
         steps.retain(|l| *l > lo && *l < hi);
         if steps.len() > 60 { return Err("At most 60 contour levels can be drawn".into()) }
-        let mut paths = vec![];
         for &l in &steps {
             let c = zero_set(&Expr::call("Subtract", vec![e.clone(), Expr::real(l)]), v, ax, ay, 5, want.budget / 4, ext)?;
             proved &= c.proved && c.knots.iter().all(|k| small(k, &ax, &ay) && k.1 > 0);
-            paths.extend(c.paths);
+            // One item for each height, so that a line can carry its number
+            items.push(Item::Lines { style: Style { paint: Paint::Ink, width: 1.0, dash: Dash::Solid, alpha: 0.55 }, paths: c.paths });
         }
-        items.push(Item::Lines { style: Style { paint: Paint::Ink, width: 1.0, dash: Dash::Solid, alpha: 0.55 }, paths });
+        // A picture without any line still says that lines were asked for
+        if steps.is_empty() { items.push(Item::Lines { style: Style { paint: Paint::Ink, width: 1.0, dash: Dash::Solid, alpha: 0.55 }, paths: vec![] }) }
     }
     let diverging = lo < 0.0 && hi > 0.0 && lo.abs().max(hi) < 8.0 * lo.abs().min(hi);
     let raster = Item::Raster { nx, ny, rect: [ax.lo, ax.hi, ay.lo, ay.hi], v: val.iter().map(|x| *x as f32).collect(), lo, hi, diverging, levels: steps.clone(), tint: vec![], cells: false };
@@ -264,7 +265,7 @@ pub fn regions(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &Aid) -> Result<Sce
 }
 
 /// VectorPlot, or StreamPlot with `flow`.
-pub fn vectors(f: &[Expr; 2], v: &[Expr; 2], want: &Want, flow: bool, ext: &Aid) -> Result<Scene, String> {
+pub fn vectors(f: &[Expr; 2], v: &[Expr; 2], want: &Want, flow: bool, many: Option<(usize, usize)>, ext: &Aid) -> Result<Scene, String> {
     let (rx, ry) = (want.x.unwrap_or((-3.0, 3.0)), want.y.unwrap_or((-3.0, 3.0)));
     let (ax, ay) = axes(rx, ry, want)?;
     let (p, q) = (Prog::with(&f[0], v, ext)?, Prog::with(&f[1], v, ext)?);
@@ -279,12 +280,12 @@ pub fn vectors(f: &[Expr; 2], v: &[Expr; 2], want: &Want, flow: bool, ext: &Aid)
     let mut notes = p.notes.clone();
     let mut items = vec![];
     if !flow {
-        let nx = (want.w / 36.0).round().clamp(6.0, 40.0) as usize;
-        let cell = want.w / nx as f64;
-        let ny = (want.h / cell).round().max(4.0) as usize;
+        let nx = many.map_or((want.w / 36.0).round().clamp(6.0, 40.0) as usize, |m| m.0);
+        let ny = many.map_or((want.h / (want.w / nx as f64)).round().max(4.0) as usize, |m| m.1);
+        let (gx, cell) = (want.w / nx as f64, (want.w / nx as f64).min(want.h / ny as f64));
         let mut pts = vec![];
         for j in 0..ny { for i in 0..nx {
-            let (x, y) = (ax.inv((i as f64 + 0.5) * cell), ay.inv((j as f64 + 0.5) / ny as f64 * ay.px));
+            let (x, y) = (ax.inv((i as f64 + 0.5) * gx), ay.inv((j as f64 + 0.5) / ny as f64 * ay.px));
             if let Some((u, w, m)) = at(x, y) { pts.push(([x, y], u, w, m)) }
         } }
         let mut ms: Vec<f64> = pts.iter().map(|p| p.3).collect();
@@ -301,7 +302,7 @@ pub fn vectors(f: &[Expr; 2], v: &[Expr; 2], want: &Want, flow: bool, ext: &Aid)
         items.push(Item::Arrows { pts, cell });
         notes.push(format!("Darker and longer arrows are stronger; the strongest here is about {}.", number(top, 3)));
     } else {
-        let paths = streams(&mut |x, y| at(ax.inv(x), ay.inv(y)), want.w, want.h, 15.0);
+        let paths = streams(&mut |x, y| at(ax.inv(x), ay.inv(y)), want.w, want.h, many.map_or(15.0, |m| (want.w / m.0 as f64).clamp(6.0, 200.0)));
         if paths.is_empty() { return Err("There is nothing to draw: the field is zero or undefined throughout this window".into()) }
         let mut heads = vec![];
         for l in &paths {

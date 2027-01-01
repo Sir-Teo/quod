@@ -46,6 +46,14 @@ jones polynomial of the figure eight knot	JonesPolynomial["figure-eight knot"]	P
 is the trefoil tricolorable	TricolorableQ["trefoil"]	
 is the figure eight knot the same as its mirror image	MirrorKnotQ["figure-eight knot"]	Picture
 is the trefoil amphichiral	MirrorKnotQ["trefoil"]	Picture
+is the figure eight knot chiral	ChiralKnotQ["figure-eight knot"]	Jones polynomial ; Picture
+is the trefoil chiral	ChiralKnotQ["trefoil"]	Jones polynomial ; Picture
+is the knot 6_3 chiral	ChiralKnotQ["6_3 knot"]	Jones polynomial ; Picture
+is the cinquefoil knot chiral	ChiralKnotQ["cinquefoil"]	Jones polynomial ; Picture
+determinant of the trefoil knot	KnotDeterminant["trefoil"]	Alexander polynomial
+determinant of the figure eight knot	KnotDeterminant["figure-eight knot"]	Alexander polynomial
+unknotting number of the trefoil	UnknottingNumber["trefoil"]	
+genus of the trefoil knot	KnotGenus["trefoil"]	
 branch cut of the logarithm	BranchCuts["Log"]	
 zeros of the bessel function j0	BesselJZeros[0, 5]	
 spherical harmonic l=1 m=0	SphericalHarmonicY[1, 0, theta, phi]	

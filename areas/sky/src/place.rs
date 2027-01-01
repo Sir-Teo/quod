@@ -83,12 +83,15 @@ pub fn place(cx: &mut Cx, e: &Expr) -> R<Place> {
     if e.as_str() == Some(HERE) {
         return cx.refuse(No::Input, "Say where: this is another time in every town. Write, for example, sunrise in Berlin");
     }
+    // The meridian from which longitudes are counted goes through the one in London, and nobody means the town in Connecticut
+    let meridian = e.as_str().is_some_and(|t| t.trim().eq_ignore_ascii_case("greenwich"));
+    let e = &if meridian { text("Greenwich, United Kingdom") } else { e.clone() };
     let v = match cx.attempt(&Expr::call("CityPosition", vec![e.clone()]), 5_000_000)? {
         Ok(v) => v,
         Err(why) => { let why = why.text(&|e| e.as_str().map_or_else(|| e.to_string(), String::from)).trim_end_matches('.').to_string(); return cx.refuse(No::Input, say!("{why}. Latitude and longitude work for every place, as in sunrise at 52.5, 13.4", why)) }
     };
     let Some([said, _, lat, lon, zone]) = v.args_of("List") else { return cx.refuse(No::Input, say!("The town {e} is not known here", e)) };
-    Ok(Place { name: said.as_str().unwrap_or("").into(), zone: zone.as_str().map(String::from), spot: Spot { lat: deg(lat), lon: deg(lon) } })
+    Ok(Place { name: said.as_str().unwrap_or("").into(), zone: zone.as_str().map(String::from), spot: if meridian { Spot { lat: 51.4779, lon: 0.0 } } else { Spot { lat: deg(lat), lon: deg(lon) } } })
 }
 /// The place that stands for "nobody said where".
 pub const HERE: &str = "here";

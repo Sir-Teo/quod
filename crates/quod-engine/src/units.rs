@@ -475,12 +475,56 @@ pub struct Converted {
     /// How the units were read, for the user: informal spellings accepted, which calorie.
     pub notes: Vec<String>,
 }
+/// The two sizes of gallon, quart, pint and fluid ounce: the words, the name, a UK one in litres, a US one in litres.
+const TWO_SIZES: [(&[&str], &str, &str, &str); 4] = [
+    (&["gallon", "gallons", "gal"], "gallon", "4.54609", "3.785412"),
+    (&["quart", "quarts", "qt"], "quart", "1.1365225", "0.946353"),
+    (&["pint", "pints", "pt"], "pint", "0.56826125", "0.473176"),
+    (&["fluidounce", "fluidounces", "floz", "fl oz", "fl. oz.", "fluid ounce", "fluid ounces"], "fluid ounce", "0.0284130625", "0.0295735"),
+];
+/// A bare size in a text, as the place where it stands and its row; `None` if a word before it says whose size it is.
+fn bare_size(t: &str) -> Option<(usize, usize)> {
+    let low = t.to_ascii_lowercase();
+    let edge = |k: usize| k == 0 || k >= low.len() || !low.as_bytes()[k - 1].is_ascii_alphanumeric();
+    for (row, (words, ..)) in TWO_SIZES.iter().enumerate() {
+        for w in *words {
+            for (k, _) in low.match_indices(w) {
+                if edge(k) && !low[k + w.len()..].starts_with(|c: char| c.is_alphanumeric()) {
+                    let owner = low[..k].trim_end().rsplit(' ').next().unwrap_or("");
+                    return (!SIZES.iter().any(|(s, _)| s.eq_ignore_ascii_case(owner)) && !["metric", "liquid", "dry"].contains(&owner)).then_some((k, row));
+                }
+            }
+        }
+    }
+    None
+}
+fn is_uk(t: &str) -> bool {
+    let low = t.to_ascii_lowercase();
+    TWO_SIZES.iter().flat_map(|r| r.0).any(|w| SIZES.iter().filter(|s| s.1 == "uk").any(|(s, _)| low.contains(&format!("{} {w}", s.to_ascii_lowercase()))) || low.contains(&format!("uk{w}")))
+}
+/// "3 UK gallons in pints" stays in one system: where one side says UK, a bare pint on the other side is the UK one too.
+fn one_system(a: &str, b: &str, notes: &mut Vec<String>) -> [String; 2] {
+    let mut out = [a.to_string(), b.to_string()];
+    let cups = |t: &str| t.split(|c: char| !c.is_alphanumeric()).any(|w| w == "cup" || w == "cups");
+    if cups(a) && is_uk(b) || cups(b) && is_uk(a) {
+        note(notes, "A cup is taken as the US one of 236.588 millilitres. Britain has no cup by law, and recipes there often mean 250 millilitres");
+    }
+    for (k, other) in [(0, b), (1, a)] {
+        if let Some((at, row)) = bare_size(&out[k]).filter(|_| is_uk(other)) {
+            out[k].insert_str(at, "UK ");
+            let (_, n, uk, us) = TWO_SIZES[row];
+            note(notes, &format!("Both sides are taken in UK measures: a UK {n} is {uk} litres. A US {n} is {us} litres; write US {n} if that one is meant"));
+        }
+    }
+    out
+}
 /// Convert v from one unit to another. None when either side is not a unit at all;
 /// an error when the units measure different things, a spelling is ambiguous (mw, MM),
 /// or a temperature is below absolute zero.
 pub fn convert(v: &Rat, from: &str, to: &str) -> Option<Result<Converted, String>> {
     let mut notes = vec![];
-    let [from, to] = &capital(from.trim(), to.trim(), &mut notes);
+    let [from, to] = capital(from.trim(), to.trim(), &mut notes);
+    let [from, to] = &one_system(&from, &to, &mut notes);
     let small = |u: &str| table::SMALL.contains(&u.trim());
     if small(from) && to.trim() == "b" || small(to) && from.trim() == "b" {
         return Some(Err(table::SMALL_OR_BIT.into()));
@@ -580,6 +624,8 @@ pub fn calculate(src: &str) -> Option<Result<Calculated, String>> {
         Some((k, n)) => (&s[..k], Some(s[k + n..].trim())),
         None => short.map_or((s, None), |(a, b)| (a, Some(b))),
     };
+    let same = target.map(|t| one_system(lhs, t, &mut notes));
+    let (lhs, target) = same.as_ref().map_or((lhs, target), |[a, b]| (a.as_str(), Some(b.as_str())));
     // "15 km/l in l/100km" asks for another unit, which was not found: this "in" is no inch between two units
     let square = |b: &str| ["square", "sq", "cubic", "cu"].iter().any(|w| b.eq_ignore_ascii_case(w));
     if target.is_none() && lhs.match_indices(" in ").any(|(k, _)| lhs[..k].split_whitespace().last().is_some_and(|b| b.ends_with(char::is_alphabetic) && !square(b)) && lhs[k + 4..].trim_start().starts_with(char::is_alphabetic)) {

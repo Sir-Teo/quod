@@ -4,3 +4,5 @@ atomic number of iron, copper and gold	{AtomicNumber[Entity["ChemicalElement", "
 chemical element with the largest density	EntityMax["ChemicalElement", "Density"]	atomic mass ; atomic number ; boiling point ; density ; electronegativity ; melting point
 boiling point of iron	BoilingPoint[Entity["ChemicalElement", "iron"]]	
 electronegativity of fluorine	Electronegativity[Entity["ChemicalElement", "fluorine"]]	
+elements that are liquid at room temperature	ElementsInState["liquid", Quantity[25, "degC"]]	
+which elements are liquid at 30 °c	ElementsInState["liquid", Quantity[30, "degC"]]	

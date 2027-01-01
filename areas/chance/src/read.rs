@@ -322,7 +322,7 @@ pub fn drawn(t: &str) -> Option<Expr> {
         let (n, w) = match p.rsplit_once(' ') { Some((a, b)) => (a.trim_end_matches(" are").trim_end_matches(" is"), b), None => ("1", p) };
         // "Red" alone is a red one at least
         let n = if n == "1" && !p.contains(' ') { "a" } else { n };
-        let n = match n { "both" | "all" | "they are all" => s("all"), "neither" | "none" | "no" => between(0, Some(0)), _ => count(n)? };
+        let n = match n { "both" => between(2, Some(2)), "all" | "they are all" => s("all"), "neither" | "none" | "no" => between(0, Some(0)), _ => count(n)? };
         if !w.chars().all(|c| c.is_alphabetic() || c == '-') || number(w).is_some() || w.len() < 3 || ["one", "each", "dice", "die", "coin", "coins", "heads", "tails", "head", "tail"].contains(&w) { return None }
         v.push(rule(w, n));
     }
@@ -451,4 +451,50 @@ pub fn is_stretch(e: &Expr) -> bool {
 pub fn stretch_said(e: &Expr) -> String {
     let u = e.args().iter().filter_map(real).map(|v| v.1).next().filter(|u| !u.is_empty()).map(|u| format!(" {u}")).unwrap_or_default();
     match ends(e) { Some((a, b)) if a.is_infinite() => format!("below {b}{u}"), Some((a, b)) if b.is_infinite() => format!("above {a}{u}"), Some((a, b)) => format!("between {a} and {b}{u}"), None => e.to_string() }
+}
+// ---------- cards in a row, and being sure ----------
+/// "a king then a queen", "two aces in a row", "a red card, then a black card". The order has to be said.
+pub fn row(t: &str) -> Option<Expr> {
+    let t = fold(t.trim());
+    let one = |w: &str| card(w.trim().trim_start_matches("drawing ").trim_start_matches("then ")).and_then(|e| e.args().first().cloned());
+    for end in [" in a row", " in succession", " one after the other", " back to back", " consecutively", " in consecutive draws", " in two draws"] {
+        let Some(w) = t.strip_suffix(end) else { continue };
+        let (n, w) = w.trim().split_once(' ')?;
+        let n = number(n).filter(|n| (2..=8).contains(n))?;
+        return Some(list(vec![one(w)?; n as usize]));
+    }
+    let t = t.replace(" and then ", " then ").replace(" followed by ", " then ").replace(", then ", " then ");
+    let v: Vec<Expr> = t.split(" then ").map(one).collect::<Option<_>>()?;
+    (2..=8).contains(&v.len()).then(|| list(v))
+}
+pub fn is_row(e: &Expr) -> bool {
+    e.args_of("List").is_some_and(|v| v.len() > 1 && v.iter().all(|t| t.as_str().is_some_and(|t| card(t).is_some())))
+}
+pub fn row_said(e: &Expr) -> String {
+    e.args().iter().filter_map(Expr::as_str).collect::<Vec<_>>().join(", then ")
+}
+/// "a pair", "3 of the same colour", "2 red", "one of each".
+pub fn sure(t: &str) -> Option<Expr> {
+    let t = fold(t.trim());
+    let t = t.strip_prefix("getting ").or(t.strip_prefix("having ")).or(t.strip_prefix("at least ")).unwrap_or(&t);
+    let of = |w: &str, k: i64| Some(list(vec![s(w), Expr::from(k)]));
+    match t {
+        "a pair" | "a matching pair" | "one pair" | "one matching pair" | "a pair of socks" | "a pair of the same colour" | "a pair of the same color" | "a match" | "a matching pair of socks" => return of("same", 2),
+        "one of each" | "one of each colour" | "one of each color" | "one of every colour" | "one of every color" | "all colours" | "all colors" => return Some(s("different")),
+        _ => {}
+    }
+    for end in [" of the same colour", " of the same color", " of one colour", " of one color", " the same colour", " the same color", " matching", " of a kind"] {
+        if let Some(n) = t.strip_suffix(end) { return number(bare(n)).filter(|n| (2..1_000_000).contains(n)).and_then(|n| of("same", n)) }
+    }
+    let t = t.trim_end_matches(" one").trim_end_matches(" ones");
+    let (n, w) = t.split_once(' ')?;
+    let n = if matches!(n, "a" | "an") { 1 } else { number(n)? };
+    let w = bare(w);
+    ((1..1_000_000).contains(&n) && w.len() > 2 && w.chars().all(char::is_alphabetic) && number(w).is_none() && !["pair", "pairs", "same"].contains(&w)).then(|| of(w, n))?
+}
+pub fn is_sure(e: &Expr) -> bool {
+    e.as_str() == Some("different") || matches!(e.args_of("List"), Some([w, k]) if w.as_str().is_some() && k.as_i64().is_some_and(|k| k > 0))
+}
+pub fn sure_said(e: &Expr) -> String {
+    match e.args_of("List") { Some([w, k]) if w.as_str() == Some("same") => if k.as_i64() == Some(2) { "a pair".into() } else { format!("{k} of the same colour") }, Some([w, k]) => format!("{k} {}", w.as_str().unwrap_or("")), _ => "one of each".into() }
 }

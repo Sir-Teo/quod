@@ -7,7 +7,7 @@ use quod_num::Rat;
 /// How many places a search may look at before it says that it does not know.
 const TRIES: u32 = 300_000;
 /// Neighbours of each vertex without repetition, and without itself.
-fn near(g: &Net) -> Vec<Vec<usize>> {
+pub fn near(g: &Net) -> Vec<Vec<usize>> {
     g.next(true).into_iter().enumerate().map(|(x, l)| { let mut l: Vec<usize> = l.into_iter().map(|y| y.0).filter(|y| *y != x).collect(); l.dedup(); l }).collect()
 }
 fn looped(g: &Net) -> Option<usize> {
@@ -308,13 +308,13 @@ pub fn pairs(cx: &mut Cx, a: &[Expr]) -> R {
 
 // ---------- flows ----------
 /// The largest flow from s to t, and the vertices that can still be reached from s, by Edmonds and Karp.
-fn flow(cx: &Cx, g: &Net, s: usize, t: usize) -> R<(Rat, Vec<bool>)> {
+pub fn flow(cx: &Cx, g: &Net, s: usize, t: usize) -> R<(Rat, Vec<bool>)> {
     let n = g.v.len();
     let mut room: Vec<std::collections::BTreeMap<usize, Rat>> = vec![Default::default(); n];
     for (k, &(x, y)) in g.e.iter().enumerate().filter(|e| e.1.0 != e.1.1) {
         let mut add = |x: usize, y: usize, w: Rat| { let r = room[x].entry(y).or_insert(Rat::zero()); *r = &*r + &w };
-        add(x, y, g.long(k));
-        add(y, x, if g.arrows { Rat::zero() } else { g.long(k) });
+        add(x, y, g.lets(k));
+        add(y, x, if g.arrows { Rat::zero() } else { g.lets(k) });
     }
     let mut all = Rat::zero();
     loop {
@@ -360,10 +360,10 @@ pub fn most(cx: &mut Cx, a: &[Expr]) -> R {
     let (f, side) = flow(cx, g, s, t)?;
     let cut: Vec<usize> = (0..g.e.len()).filter(|k| { let e = g.e[*k]; if g.arrows { side[e.0] && !side[e.1] } else { side[e.0] != side[e.1] } }).collect();
     cx.note(say!("More is not possible, because everything has to pass these edges: {cut}", cut = g.edges(cut)));
-    if g.w.is_empty() {
+    if g.w.is_empty() && g.cap.is_empty() {
         cx.note("No edge has a number, so each lets 1 through. This is how many ways there are that share no edge");
     }
-    done(g.sized(&f))
+    done(if g.cap.is_empty() { g.sized(&f) } else { Expr::rat(f) })
 }
 /// How many edges have to go so that the graph falls apart.
 pub fn edge_cut(cx: &mut Cx, a: &[Expr]) -> R {
@@ -673,7 +673,7 @@ pub fn pagerank(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(by_vertex(g, p.into_iter().map(|x| Expr::real((x * 1e10).round() / 1e10)))))
 }
 /// How many of the pairs of friends of a vertex are friends themselves.
-fn friends(near: &[Vec<usize>], x: usize) -> (i64, i64) {
+pub fn friends(near: &[Vec<usize>], x: usize) -> (i64, i64) {
     let l = &near[x];
     let k = l.len() as i64;
     let joined = l.iter().enumerate().map(|(i, y)| l[i + 1..].iter().filter(|z| near[*y].binary_search(z).is_ok()).count() as i64).sum();

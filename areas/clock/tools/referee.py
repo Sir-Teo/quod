@@ -1,4 +1,4 @@
-"""Compares the area with other programs: Python's datetime and zoneinfo, and the packages convertdate, pyluach, lunardate, holidays.
+"""Compares the area with other programs: Python's datetime and zoneinfo, and the packages convertdate, pyluach, lunardate, holidays, dateutil.
 
     v/bin/pip install tzdata convertdate pyluach lunardate holidays
     v/bin/python areas/clock/tools/referee.py target/debug/quod-all
@@ -108,6 +108,104 @@ for _ in range(1500):
     back = here.astimezone(dt.timezone.utc).astimezone(zoneinfo.ZoneInfo(zone[a])).replace(tzinfo=None)
     want = obj(here.astimezone(zoneinfo.ZoneInfo(zone[b])).replace(tzinfo=None)) if back == m else "never show"
     ask(f'TimeZoneConvert[TimeObject[{{{m.hour}, {m.minute}, 0}}], "{a}", "{b}", {obj(m.date())}]', want)
+
+# ---------- days in several notations, steps and distances ----------
+from dateutil.relativedelta import relativedelta as later
+def parts(d):
+    return f"{{{d.year}, {d.month}, {d.day}}}"
+def weekdays(a, b):  # from a on, without b
+    return sum(1 for k in range((b - a).days) if (a + dt.timedelta(k)).weekday() < 5)
+def spread(a, b):  # the longest step of whole months that stays before b, and the days that are left
+    n = (b.year - a.year) * 12 + b.month - a.month
+    n -= a + later(months=n) > b
+    return n, (b - (a + later(months=n))).days
+for k in range(2000):
+    d, e = some(1, 9000), None
+    e = min(dt.date(9990, 1, 1), d + dt.timedelta(R.randint(0, 900)))
+    how = [parts(d), obj(d), text(f"{d.day} {MONTHS[d.month - 1]} {d.year}") if d.year > 999 else parts(d), text(d.isoformat())][k % 4]
+    iso = d.isocalendar()
+    ask(f'DateString[{how}, "ISODate"]', text(d.isoformat()))
+    ask(f'DateString[{how}, "ISOWeekDate"]', text(f"{iso[0]:04}-W{iso[1]:02}-{iso[2]}"))
+    ask(f'DateString[{how}, {{"DayName", ", ", "MonthName", " ", "DayShort", ", ", "Year"}}]', text(f"{d:%A}, {MONTHS[d.month - 1]} {d.day}, {d.year:04}"))
+    ask(f'DateValue[{how}, {{"DayOfYear", "Quarter", "Week"}}]', f"{{{d.timetuple().tm_yday}, {(d.month + 2) // 3}, {iso[1]}}}")
+    ask(f"DateList[{how}]", f"{{{d.year}, {d.month}, {d.day}, 0, 0, 0}}")
+    n = R.randint(-60, 60)
+    if 1 < d.year + n // 12 < 9990:
+        ask(f'DatePlus[{how}, {{{n}, "Month"}}]', obj(d + later(months=n)))
+        ask(f'DatePlus[{how}, {{{{{n // 12}, "Year"}}, {{{n}, "Week"}}}}]', obj(d + later(years=n // 12) + dt.timedelta(7 * n)))
+    ask(f"DateDifference[{how}, {obj(e)}]", f'Quantity[{(e - d).days}, "d"]')
+    ask(f"DayCount[{how}, {obj(e)}]", str((e - d).days))
+    ask(f'DayCount[{how}, {obj(e)}, "Weekday"]', str(weekdays(d + dt.timedelta(1), e + dt.timedelta(1))))
+    ask(f"BusinessDayQ[{how}]", str(d.weekday() < 5))
+    m, r = spread(d, e)
+    ask(f'DateSpan[{how}, {obj(e)}, {{"Month", "Day"}}]', f'{{Quantity[{m}, "{"month" if m == 1 else "months"}"], Quantity[{r}, "{"day" if r == 1 else "days"}"]}}')
+    w = (e - d).days
+    ask(f'DateSpan[{how}, {obj(e)}, {{"Week", "Day"}}]', f'{{Quantity[{w // 7}, "{"week" if w // 7 == 1 else "weeks"}"], Quantity[{w % 7}, "{"day" if w % 7 == 1 else "days"}"]}}')
+    last = (d.replace(day=1) + later(months=1)) - dt.timedelta(1)
+    month = f"{{{obj(d.replace(day=1))}, {obj(last)}}}"
+    days = [d.replace(day=i) for i in range(1, last.day + 1)]
+    for name, is_it in [("Friday", lambda x: x.weekday() == 4), ("Weekday", lambda x: x.weekday() < 5), ("Weekend", lambda x: x.weekday() > 4)][k % 3:k % 3 + 1]:
+        v = [x for x in days if is_it(x)]
+        ask(f'DaysOf["{name}", {month}]', "{" + ", ".join(map(obj, v)) + "}")
+        ask(f'NthDayOf[-1, "{name}", {month}]', obj(v[-1]))
+        ask(f'DayRound[{how}, "{name}"]', obj(next(x for x in (d + dt.timedelta(i) for i in range(9)) if is_it(x))))
+    if last.day >= 29 and d.month != 2 and d.year > 999:
+        ask(f'DateValidQ["{last.day + 1} {MONTHS[d.month - 1]} {d.year}"]', text("no"))
+for y in range(1590, 2400, 9):
+    ask(f'FridaysTheThirteenth[{{{obj(dt.date(y, 1, 1))}, {obj(dt.date(y, 12, 31))}}}]', "{" + ", ".join(obj(dt.date(y, m, 13)) for m in range(1, 13) if dt.date(y, m, 13).weekday() == 4) + "}")
+ask("LongYears[1900, 2100]", "{" + ", ".join(str(y) for y in range(1900, 2101) if dt.date(y, 12, 28).isocalendar()[1] == 53) + "}")
+# Days that are written in another calendar, read back
+for _ in range(400):
+    d = some(700, 2300)
+    h = heb.GregorianDate(d.year, d.month, d.day).to_heb()
+    leap = (7 * h.year + 1) % 19 < 7
+    ask(f"DateObject[\"{h.day} {'Adar I' if leap and h.month == 12 else HEB[h.month]} {h.year}\"]", obj(d))
+    y, m, k = cd.islamic.from_gregorian(d.year, d.month, d.day)
+    ask(f'DateObject["{int(k)} {ISL[m - 1]} {y}"]', obj(d))
+    y, m, k = cd.julian.from_gregorian(d.year, d.month, d.day)
+    ask(f'DateObject["{int(k)} {MONTHS[m - 1]} {y} julian"]', obj(d))
+    y, m, k = cd.coptic.from_gregorian(d.year, d.month, d.day)
+    ask(f'DateObject["{int(k)} {COP[m - 1]} {y}"]', obj(d))
+    d = some(1926, 2123)
+    y, m, k = cd.persian.from_gregorian(d.year, d.month, d.day)
+    ask(f'DateObject["{int(k)} {PER[m - 1]} {y}"]', obj(d))
+# The first day of the year in each calendar, and other feasts, for 50 years and more
+for y in range(2000, 2061):
+    day_of = lambda t: dt.date(*map(int, t[:3]))
+    ask(f'HolidayDate["hebrew new year", {y}]', obj(heb.HebrewDate(y + 3761, 7, 1).to_pydate()))
+    ask(f'HolidayDate["passover", {y}]', obj(heb.HebrewDate(y + 3760, 1, 15).to_pydate()))
+    ask(f'HolidayDate["sukkot", {y}]', obj(heb.HebrewDate(y + 3761, 7, 15).to_pydate()))
+    ask(f'HolidayDate["simchat torah", {y}]', obj(heb.HebrewDate(y + 3761, 7, 23).to_pydate()))
+    ask(f'HolidayDate["persian new year", {y}]', obj(day_of(cd.persian.to_gregorian(y - 621, 1, 1))))
+    ask(f'HolidayDate["chinese new year", {y}]', obj(lunardate.LunarDate(y, 1, 1).to_solar_date()))
+    ask(f'HolidayDate["mid-autumn festival", {y}]', obj(lunardate.LunarDate(y, 8, 15).to_solar_date()))
+    ask(f'HolidayDate["dragon boat festival", {y}]', obj(lunardate.LunarDate(y, 5, 5).to_solar_date()))
+    ask(f'HolidayDate["coptic new year", {y}]', obj(day_of(cd.coptic.to_gregorian(y - 283, 1, 1))))
+    ask(f'HolidayDate["julian new year", {y}]', obj(day_of(cd.julian.to_gregorian(y, 1, 1))))
+    ask(f'HolidayDate["indian new year", {y}]', obj(day_of(cd.indian_civil.to_gregorian(y - 78, 1, 1))))
+    for name, m, k in [("islamic new year", 1, 1), ("ashura", 1, 10), ("ramadan", 9, 1), ("eid al-fitr", 10, 1), ("eid al-adha", 12, 10)]:
+        v = [day_of(cd.islamic.to_gregorian(h, m, k)) for h in range(y - 582, y - 574)]
+        v = [x for x in v if x.year == y]
+        if v:
+            ask(f'HolidayDate["{name}", {y}]', obj(v[0]))
+    for name, n in [("ash wednesday", -46), ("good friday", -2), ("ascension day", 39), ("pentecost", 49), ("corpus christi", 60), ("shrove tuesday", -47), ("palm sunday", -7)]:
+        ask(f'HolidayDate["{name}", {y}]', obj(easter(y) + dt.timedelta(n)))
+# Moments with a zone, an hour around each change of clocks
+for n in ["New York", "Berlin", "Sydney", "London", "Santiago", "Lord Howe", "Cairo", "Dublin"]:
+    z = zoneinfo.ZoneInfo(zone[n])
+    for y in (2025, 2027, 2028, 2031):
+        t = dt.datetime(y, 1, 1, tzinfo=dt.timezone.utc)
+        while t.year == y:
+            t2 = t + dt.timedelta(hours=1)
+            if t.astimezone(z).utcoffset() != t2.astimezone(z).utcoffset():
+                for h in (-3, -1, 0, 1, 2, 4):
+                    here = (t2 + dt.timedelta(hours=h)).astimezone(z).replace(tzinfo=None, fold=0)
+                    u = here.replace(tzinfo=z).astimezone(dt.timezone.utc)  # the first of two equal hours
+                    ask(f'TimeZoneConvert[DateObject[{{{here.year}, {here.month}, {here.day}, {here.hour}, {here.minute}, 0}}, TimeZone -> "{zone[n]}"], "Tokyo"]', obj(u.astimezone(zoneinfo.ZoneInfo("Asia/Tokyo")).replace(tzinfo=None)))
+            t = t2
+        for m in range(1, 13):
+            noon = dt.datetime(y, m, 15, 12, tzinfo=z)
+            ask(f'SummerTimeQ["{n}", {{{y}, {m}, 15}}]', str(bool(noon.dst()) if n != "Dublin" else noon.utcoffset() > dt.timedelta(0)))
 
 wrong, told = 0, set()
 for k in range(0, len(asked), 200):

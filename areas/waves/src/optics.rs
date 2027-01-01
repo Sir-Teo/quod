@@ -27,6 +27,9 @@ pub fn read_matter(t: &str) -> Option<Expr> {
     // `glass (n = 1.5)`: the number says it better than the name
     let l = ["(n=", "(n =", " n=", " n =", " with n=", " with n =", " with refractive index", " of refractive index", " (refractive index", " with index"].iter().find_map(|w| l.split_once(w)).filter(|p| p.0.chars().all(|c| c.is_alphabetic() || c == ' ')).map_or(l.clone(), |p| p.1.trim_matches([' ', ')', '=']).into());
     let l = ["n1", "n2", "n", "index"].iter().find_map(|w| l.strip_prefix(w).filter(|r| r.starts_with([' ', '=']))).map_or(l.as_str(), |r| r.trim_start_matches([' ', '=']));
+    // "glass 1.5": a number that fits the name. "glass 1.33" are two materials and no glass
+    let fits = |w: &str, n: f64| match w { "glass" | "crown glass" | "flint glass" | "the glass" => (1.4..=2.0).contains(&n), "material" | "a material" | "medium" | "a medium" | "prism" | "a prism" | "plastic" => true, _ => false };
+    let l = l.rsplit_once(' ').filter(|(w, n)| number(n).is_some_and(|n| fits(w, n.to_f64()))).map_or(l, |p| p.1);
     if matches!(l, "vacuum" | "empty space") { return Some(Expr::from(1)) }
     if let Some(n) = number(l) { return Some(Expr::rat(n)).filter(is_matter) }
     rows().find(|r| r[0].split(';').any(|n| n == l)).map(|r| text(name(&r)))
@@ -143,7 +146,12 @@ pub fn refraction(cx: &mut Cx, a: &[Expr]) -> R {
     done(list(vec![rule("refracted at", degrees(s.asin(), 4)), rule("bent by", degrees((s.asin() - t).abs(), 4)), rule("reflected share", percent((r[0] + r[1]) / 2.0, 3))]))
 }
 pub fn critical(cx: &mut Cx, a: &[Expr]) -> R {
-    let (n, m) = (index(cx, &a[0], YELLOW)?, index(cx, &a[1], YELLOW)?);
+    let (n, mut m) = (index(cx, &a[0], YELLOW)?, index(cx, &a[1], YELLOW)?);
+    // An index that is given as 1.5 counts from air, which then is 1
+    if a[0].as_rat().is_some() && a[1].as_str() == Some("air") {
+        m = 1.0;
+        cx.note("Air is counted as 1, as for an index that is given to a few digits. It is 1.0003");
+    }
     if n <= m { return cx.refuse(No::Input, "Total reflection happens only on the way from the denser medium into the thinner one, such as from water into air") }
     cx.note("From this angle on all light is thrown back at the surface");
     cx.note(PERPENDICULAR);

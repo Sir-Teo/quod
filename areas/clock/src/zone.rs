@@ -179,7 +179,7 @@ pub fn read(t: &str) -> Option<Expr> {
     if fixed(&low).is_some() {
         return Some(Expr::str(t));
     }
-    let word = |w: &str| w.starts_with(char::is_alphabetic) && w.chars().all(|c| c.is_alphabetic() || matches!(c, '\'' | '-' | '.' | '/' | '_' | ',')) && !matches!(w.to_lowercase().as_str(), "and" | "in" | "to" | "time" | "now" | "between" | "is" | "it" | "am" | "pm" | "at" | "from" | "on" | "of" | "noon" | "midnight");
+    let word = |w: &str| w.starts_with(char::is_alphabetic) && w.chars().all(|c| c.is_alphabetic() || matches!(c, '\'' | '-' | '.' | '/' | '_' | ',')) && !matches!(w.to_lowercase().as_str(), "and" | "in" | "to" | "time" | "now" | "between" | "is" | "it" | "am" | "pm" | "at" | "from" | "on" | "of" | "noon" | "midnight" | "tomorrow" | "today" | "yesterday" | "when" | "if");
     (!t.is_empty() && !t.ends_with(',') && t.matches(',').count() < 2 && t.split_whitespace().count() < 5 && t.split_whitespace().all(word)).then(|| Expr::str(t))
 }
 fn shown(t: &str) -> String {
@@ -226,6 +226,10 @@ pub enum Moment {
     Twice(i64, i64),
 }
 impl Place {
+    /// What stands for it in a value: the name of the zone, or UTC+2.
+    pub fn key(&self) -> &str {
+        if self.zone.is_empty() { &self.name } else { self.zone }
+    }
     /// The kind of time at a moment, in seconds since day 0 of universal time.
     pub fn kind(&self, t: i64) -> &Kind {
         match &self.keeps {

@@ -252,3 +252,37 @@ fn related(cx: &mut Cx, a: &[Expr], r: f64, n: f64, level: f64) -> R {
     let show = figure(r);
     o.called("Effect", "share of the spread that a line explains (r squared)", real(r * r)).called("N", "pairs", real(n)).done(cx, a, p, level, "there is no correlation at all", format!("The correlation {show} is further from 0 than chance easily explains"), format!("The correlation {show} is no further from 0 than chance easily explains"))
 }
+/// The values themselves against a mean, where the variance is known: `ZTest[{5.1, 6.0, 5.6}, 0.36, 5]`.
+pub fn z_values(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = data(&a[0]);
+    cx.spend(20 * v.len() as u64)?;
+    let (Some(var), Some(mu)) = (num(&a[1]), num(&a[2])) else { return cx.refuse(No::Input, "This needs the known variance and the mean to compare with") };
+    if var <= 0.0 { return cx.refuse(No::Input, "A variance is above 0") }
+    let (m, n) = (mean(&v), v.len() as f64);
+    let l = Lean { diff: m - mu, se: (var / n).sqrt(), df: None };
+    steps(cx, &l);
+    let r = Result::new("ZTest", "z test").called("Estimate", "mean", real(m)).fig("compared with", mu);
+    let (r, p) = l.told(cx, r, side_of(&a[3]), alpha(&a[4]), "the mean", m);
+    cx.note(say!("The second number is the variance of all there are, the square of their standard deviation: here that is {sd}. If it comes from these values themselves, the t test is the right one", sd = figure(var.sqrt())));
+    cx.supposes("independent", vec![])?;
+    let (m, mu) = (figure(m), figure(mu));
+    r.called("N", "how many values", real(n)).done(cx, a, p, alpha(&a[4]), &format!("the true mean is {mu}"), format!("The mean {m} is further from {mu} than chance easily explains"), format!("The mean {m} is no further from {mu} than chance easily explains"))
+}
+/// The variance of one group against a known one: a chi-square test.
+pub fn spread_one(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = data(&a[0]);
+    cx.spend(20 * v.len() as u64)?;
+    let Some(want) = num(&a[1]).filter(|x| *x > 0.0) else { return cx.refuse(No::Input, "The variance to compare with is above 0") };
+    let (all, df, level) = (squares(&v), v.len() as f64 - 1.0, alpha(&a[3]));
+    if all <= 0.0 { return cx.refuse(No::Undefined, EQUAL) }
+    let x = all / want;
+    let up = dist::chi(x, df);
+    let low = 1.0 - up;
+    let r = Result::new("VarianceTest", "chi-square test of one variance").called("Estimate", "variance", real(all / df)).fig("compared with", want).called("Statistic", "chi-square", real(x)).curve("chi2", &[df]).fig("DegreesOfFreedom", df);
+    let (r, p) = r.sided(cx, side_of(&a[2]), up, low, (2.0 * up.min(low)).min(1.0));
+    let q = |p: f64| dist::place(|t| dist::chi(t, df), p, 0.0, 10.0 * df);
+    cx.supposes("independent", vec![])?;
+    cx.supposes("normal", vec![])?;
+    let (s, w) = (figure(all / df), figure(want));
+    r.interval("the variance", level, all / q(level / 2.0), all / q(1.0 - level / 2.0)).done(cx, a, p, level, &format!("the true variance is {w}"), format!("The variance {s} is further from {w} than chance easily explains"), format!("The variance {s} is no further from {w} than chance easily explains"))
+}

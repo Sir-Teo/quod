@@ -19,3 +19,6 @@ ShareInRatio	the older reader rounds money to its smallest coin and shows it wit
 PriceOfThing	the older reader shows the money with its sign and what is saved
 AfterChanges	as PriceOfThing
 DaysUntil	the older reader counts step by step, and knows any date; the area adds the holidays that follow the Moon
+MolarMass	the older reader shows the share of each element, the range of normal samples and the sources
+Today	the older reader says the day in words and in figures
+BoilingPoint	the older reader says that the figure is rounded, and at which pressure
