@@ -78,7 +78,7 @@ pub const AREA: Area = Area::new("sky", "The sky", &[
         .examples(&[("SiderealTime[\"Greenwich\", DateObject[{2027, 1, 1, 0, 0, 0}]]", "TimeObject[{6, 41, 42}]")]),
     Entry::run(concat!("SiderealTimeAt[place: SkyPlace, time: TimeObject, day: Day = ", noon!(), "] -> TimeObject"), "the local time of the stars at a time by the clocks of a place", Sourced, sky::star_time_then).cite("IAU (1982), the expression for Greenwich mean sidereal time, with nutation")
         .ask(&["[local] (sidereal time|siderial time|star time) & (in|at|for) {place} & [at] {time}", "[local] (sidereal time|siderial time|star time) & (in|at|for) {place} & [at] {time} & [on] {day}"])
-        .examples(&[("SiderealTimeAt[\"Berlin\", TimeObject[{13, 0, 0}], DateObject[{2027, 7, 1}]] === SiderealTime[\"Berlin\", DateObject[{2027, 7, 1, 11, 0, 0}]]", "True")]),
+        .examples(&[("SiderealTimeAt[\"Berlin\", TimeObject[{13, 0, 0}], DateObject[{2027, 7, 1}]]", "TimeObject[{6, 30, 45}]"), ("SiderealTimeAt[\"Berlin\", TimeObject[{13, 0, 0}], DateObject[{2027, 7, 1}]] === SiderealTime[\"Berlin\", DateObject[{2027, 7, 1, 11, 0, 0}]]", "True")]),
     Entry::run(concat!("SkyPositionAt[body: SkyBody, place: SkyPlace, time: TimeObject, day: Day = ", noon!(), "] -> List"), "how high the Sun, the Moon or a planet stands at a time by the clocks of a place", Sourced, sky::where_then).worked_out().cite(JPL)
         .ask(&["(how high is|where is|height of|altitude of|elevation of|position of|angle of|direction of) {body} & (in|at|from|over) {place} & [at] {time}", "(how high is|where is|height of|altitude of|elevation of|position of|angle of|direction of) {body} & (in|at|from|over) {place} & [at] {time} & [on] {day}"])
         .examples(&[

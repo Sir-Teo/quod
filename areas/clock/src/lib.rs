@@ -54,6 +54,7 @@ macro_rules! nth {
 macro_rules! weekday {
     ($name:literal, $usage:literal, $text:literal, $day:literal) => { Entry::means(concat!($name, " -> Text"), $usage, $text).examples(&[(concat!("DayName[DateObject[{2026, 12, ", $day, "}]] == ", $name), "True")]) };
 }
+const DAYS: [&str; 3] = ["Today", "Tomorrow", "Yesterday"];
 pub const AREA: Area = Area::new("clock", "Clock and calendar", &[
     // Arguments of functions: whatever is a day. Before DateObject, so that this speaks of a question that is only a day
     Entry::kind("Day", "a day: DateObject[{2026, 12, 31}], {2026, 12, 31}, or as a text", day::is_written).read(day::read_day).make(day::made_of).samples(&[("2026-12-31", "DateObject[{2026, 12, 31}]"), ("2024-02-29 15:30", "DateObject[{2024, 2, 29, 15, 30, 0}]")]),
@@ -64,6 +65,9 @@ pub const AREA: Area = Area::new("clock", "Clock and calendar", &[
     Entry::kind("WhichOne", "first, second, or last", |e| e.as_i64().is_some()).read(step::read_which).said(step::said_which).samples(&[("first", "1"), ("last", "-1"), ("100th", "100")]),
     Entry::kind("DateUnits", "two or more units, such as months and days", step::is_units).read(step::read_units).samples(&[("months and days", "{\"Month\", \"Day\"}"), ("years, months and days", "{\"Year\", \"Month\", \"Day\"}")]),
     Entry::kind("DateForm", "a way in which dates are written", format::is_form).read(format::read_form).samples(&[("iso format", "\"iso\""), ("dd/mm/yyyy", "\"dd/mm/yyyy\""), ("words", "\"words\"")]),
+    // With a capital letter it is a name of the language. The bare word asks nothing
+    Entry::kind("DayNamed", "a day by its name in the language: Today, Tomorrow, Yesterday", |e| DAYS.iter().any(|d| e.is_sym(d))).read(|t| DAYS.iter().find(|d| **d == t.trim()).map(|d| Expr::sym(d))).samples(&[("Today", "Today"), ("Tomorrow", "Tomorrow")])
+        .cards(&[("Day of the week", "DayName[#]")]),
     Entry::kind("DayElsewhere", "a day as it is written in another calendar: 15 Nisan 5787", |e| e.as_str().is_some_and(other::is)).read(|t| other::is(t).then(|| Expr::str(t.trim()))).samples(&[("15 Nisan 5787", "\"15 Nisan 5787\""), ("1 ramadan 1448", "\"1 ramadan 1448\"")])
         .cards(&[("In the calendar of today", "DateObject[#]"), ("Day of the week", "DayName[#]")]),
     Entry::kind("DateText", "a day as somebody writes it, whether the calendar has it or not", |e| e.as_str().is_some_and(|t| day::dated(t) || t.chars().count() < 60)).read(|t| day::dated(t).then(|| Expr::str(t.trim()))).samples(&[("31 april 2027", "\"31 april 2027\""), ("2027-02-30", "\"2027-02-30\"")]),
@@ -124,7 +128,7 @@ pub const AREA: Area = Area::new("clock", "Clock and calendar", &[
         ("julian date of 2000-01-01 12:00", "2451545"), ("JulianDate[DateObject[{1987, 1, 27}]]", "2446822 + 1/2"), ("JulianDate[DateObject[{1957, 10, 4, 19, 26, 24}]]", "243611631/100")]),
     Entry::run("LeapSeconds[day: Day] -> Integer", "how many seconds clocks are behind atomic time", Sourced, count::leap_seconds).ask(&["leap seconds (at|on|in) {day}"]).cite("IERS Bulletin C 72").examples(&[("leap seconds on 24 december 2026", "37"), ("LeapSeconds[DateObject[{1972, 1, 1}]]", "10"), ("LeapSeconds[DateObject[{2016, 12, 31}]]", "36"), ("LeapSeconds[DateObject[{1999, 1, 1}]]", "32"), ("LeapSeconds[DateObject[{1960, 1, 1}]]", "refused began in 1972")]),
     Entry::means("Now -> DateObject", "this moment, from the clock of the computer, in universal time", "DateObject[\"Now\"]").ask(&["now", "[the] (date and time|time and date) [(now|right now)]"]).examples(&[("Now[[1]]", "refused no clock here"), ("$Now = DateObject[{2026, 12, 24, 15, 30, 0}]; DateList[Now]", "{2026, 12, 24, 15, 30, 0}")]),
-    Entry::means("Today -> DateObject", "the day on which somebody asks, in universal time", "DateObject[\"Today\"]").ask(&["today", "today's date", "(what is|what's) today", "(what is|what's) today's date"]).examples(&[("Today[[1]]", "refused no clock here"), ("$Today = DateObject[{2026, 12, 31}]; Today", "DateObject[{2026, 12, 31}]")]),
+    Entry::means("Today -> DateObject", "the day on which somebody asks, in universal time", "DateObject[\"Today\"]").ask(&["today's date", "(what is|what's) the (day|date) today", "what (day|date) is it today", "(what is|what's) today's date"]).examples(&[("Today[[1]]", "refused no clock here"), ("$Today = DateObject[{2026, 12, 31}]; Today", "DateObject[{2026, 12, 31}]")]),
     Entry::means("Tomorrow -> DateObject", "the day after today", "DateObject[\"Tomorrow\"]").ask(&["tomorrow"]).examples(&[("Tomorrow[[1]]", "refused no clock here"), ("$Today = DateObject[{2026, 12, 31}]; Tomorrow", "DateObject[{2027, 1, 1}]")]),
     Entry::means("Yesterday -> DateObject", "the day before today", "DateObject[\"Yesterday\"]").ask(&["yesterday"]).examples(&[("Yesterday[[1]]", "refused no clock here"), ("$Today = DateObject[{2028, 3, 1}]; Yesterday", "DateObject[{2028, 2, 29}]")]),
     Entry::run("Plus[day: DateObject, by: Quantity] -> DateObject", "a day and a length of time", Exact, step::date_plus).cite(PYTHON).examples(&[("DateObject[{2027, 5, 4}] + Quantity[3, \"d\"]", "DateObject[{2027, 5, 7}]"), ("DateObject[{2028, 2, 29}] - Quantity[1, \"wk\"]", "DateObject[{2028, 2, 22}]"), ("DateObject[{2027, 1, 31}] + Quantity[1, \"months\"]", "DateObject[{2027, 2, 28}]"), ("DateObject[{2027, 1, 31}] + Quantity[1, \"m\"]", "refused length of time")]),

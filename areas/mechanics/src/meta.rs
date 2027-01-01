@@ -432,9 +432,9 @@ pub fn mixed(cx: &mut Cx, a: &[Expr]) -> R {
         let take = if i + 1 == units.len() { all } else { all.floor().into() };
         left = &left - &(&take * &x.factor);
         let shown = if v.as_real().is_some() && i + 1 == units.len() { Expr::real(take.to_f64()) } else { Expr::rat(take) };
-        out.push(call("Quantity", vec![if minus { cx.value(&call("Times", vec![Expr::from(-1), shown]))? } else { shown }, Expr::str(short(n))]));
+        out.push(call("Quantity", vec![if minus { cx.value(&call("Times", vec![Expr::from(-1), shown]))? } else { shown }, Expr::str(&if n.len() < 4 { n.to_string() } else { n.to_lowercase() })]));
     }
-    let said: Vec<String> = out.iter().filter_map(|q| q.args_of("Quantity")).map(|q| format!("{} {}", q[0], q[1].as_str().unwrap_or(""))).collect();
+    let said: Vec<String> = out.iter().filter_map(|q| q.args_of("Quantity")).map(|q| format!("{} {}", q[0], short(q[1].as_str().unwrap_or("")))).collect();
     cx.note(say!("In one line: {said}", said = said.join(" ")));
     Ok(Out::Done(Expr::list(out)))
 }
