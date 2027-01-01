@@ -7,7 +7,10 @@ python3 tests/judges/run.py example 1 20            # field, seed, cases of each
 python3 tests/judges/run.py all 7 50 --jobs 2
 python3 tests/judges/run.py example 1 20 --teeth    # spoil the agreed answers and see that it is noticed
 python3 tests/judges/teeth.py                       # test of the frame itself
+scripts/judges.sh 7 6                               # all fields with the Quod of this folder; without a seed it takes the day
 ```
+
+`scripts/check.sh` runs the last one as its part `judges`. Where the programs are missing, the part says so and compares nothing.
 
 The same field, seed and count give the same questions. Everything that is not "agree" is written to `out/<field>-<seed>.tsv`, with the question, how Quod read it, its grade, all answers and the reason. `--all` writes the agreed ones too.
 
@@ -84,7 +87,7 @@ N[..] has to give a number: if a function or a name is left in the answer, that 
 | `known.tsv` | the faults found so far, one line for a cause, the most harmful first; then what is open and what was refuted |
 | `stored_*.py` | the right answers stored in Quod's own tests, worked out again by other means |
 
-A run ends with 1 as long as the faults in `known.tsv` are there. Look a disagreement up in that file first. A line goes when the fault is repaired and the field agrees.
+A run ends with 1 as soon as something disagrees. Look a disagreement up in `known.tsv` first. A line goes when the fault is repaired and the field agrees.
 
 `stored_chance.py` and the others use packages of both Python environments. If these are two, put the second one into `PYTHONPATH`.
 
