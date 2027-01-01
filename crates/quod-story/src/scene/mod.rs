@@ -12,7 +12,7 @@ use crate::{say, Line, Reading};
 use find::{dims_of, Env, Finder, Got, Topic};
 use quod_num::Rat;
 use std::collections::BTreeMap;
-use table::{names, needs, scenes, Act, Expr, Rule, Scene};
+use table::{names, needs, sheets, Act, Expr, Rule, Scene, Sheet};
 
 const MOST: usize = 48;
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -419,7 +419,7 @@ fn judge(s: &Scene, st: &State) -> Result<Found, String> {
     Ok(f)
 }
 /// Every scene that can read the whole story, with what comes out
-fn all(text: &str, free: &dyn Fn(&Scene) -> bool, mut ends: Option<&mut Vec<String>>) -> Vec<(&'static str, State, Result<Found, String>)> {
+fn all(text: &str, free: &dyn Fn(&Sheet) -> bool, mut ends: Option<&mut Vec<String>>) -> Vec<(&'static str, State, Result<Found, String>)> {
     let mut story = sentences(text);
     // "A model at 1:18" speaks of no time of day
     let scale = story.iter().flat_map(|s| &s.toks).any(|t| ["model", "scale", "map", "ratio"].contains(&t.w.as_str()));
@@ -452,8 +452,9 @@ fn all(text: &str, free: &dyn Fn(&Scene) -> bool, mut ends: Option<&mut Vec<Stri
     if let [u] = units.iter().filter(|u| u.dims == dim("len")).collect::<Vec<_>>().as_slice() { shown.extend(book().unit(&format!("square_{}", u.name)).iter().cloned()) }
     let base = World { units: shown, money: units.iter().find(|u| u.dims == dim("money") && u.size >= int(1)).map_or(String::new(), |u| u.name.clone()), ..World::default() };
     let priced = toks().any(|t| PRICED.split(' ').any(|p| p == t.w));
-    for s in scenes() {
-        if !free(s) || !s.about.iter().all(|v| v.iter().any(|a| toks().any(|t| t.w == *a))) { continue }
+    for sheet in sheets() {
+        if !free(sheet) || !sheet.about.iter().all(|v| v.iter().any(|a| toks().any(|t| t.w == *a))) { continue }
+        let s = sheet.scene();
         let told = Told { scene: s, units: &units, priced };
         let mut first = State { w: base.clone(), ..State::default() };
         if clocks { first.w.spans.push(Span { noun: String::new(), start: None, end: None, dur: None, sure: false, at: vec![int(0)], plan: false }) }
@@ -464,20 +465,20 @@ fn all(text: &str, free: &dyn Fn(&Scene) -> bool, mut ends: Option<&mut Vec<Stri
             if now.len() > MOST { now.clear() }
             if now.is_empty() { if let Some(ends) = ends.as_mut() { ends.push(format!("{}: no way through {}{}", s.name, x.text, before.first().map_or(String::new(), |b| told.nearly(x, b)))) } break }
         }
-        for st in now { let r = judge(s, &st); out.push((s.name.as_str(), st, r)) }
+        for st in now { let r = judge(s, &st); out.push((sheet.name, st, r)) }
     }
     out
 }
 /// `why` the great grammar did not answer: a doubt about the story itself stays, but for the scenes that settle it
 pub fn read(text: &str, why: &str, unread: bool) -> Option<Reading> {
-    let free = |s: &Scene| (unread || !s.unread || s.settles.iter().any(|x| why.contains(x))) && (!crate::limits::doubt(why) || s.settles.iter().any(|x| why.contains(x)));
-    if !scenes().iter().any(free) { return None }
+    let free = |s: &Sheet| (unread || !s.unread || s.settles.iter().any(|x| why.contains(x))) && (!crate::limits::doubt(why) || s.settles.iter().any(|x| why.contains(x)));
+    if !sheets().iter().any(free) { return None }
     let all = all(text, &free, None);
     // The one that names the things that were counted comes first
     let (name, st, found) = all.iter().filter_map(|(n, s, r)| Some((*n, s, r.as_ref().ok()?))).max_by_key(|x| x.2.text.iter().map(String::len).sum::<usize>())?;
     let kind = |st: &State| st.w.asks.iter().map(|a| (a.val.dims.clone(), a.form.clone())).collect::<Vec<_>>();
     // Another way to read it that ends elsewhere, or in the same scene nowhere
-    let scene = scenes().iter().find(|s| s.name == name)?;
+    let scene = sheets().iter().find(|s| s.name == name)?.scene();
     // One that leaves a number over but ends at the same amount is no other way to read it
     let same = |s: &State| { let mut s = s.clone(); s.told.clear(); judge(scene, &s).is_ok_and(|f| f.values == found.values) };
     if all.iter().any(|(n, s, r)| match r { Ok(f) => f.values != found.values || f.text != found.text && kind(s) != kind(st), Err(_) => *n == name && !same(s) }) { return None }

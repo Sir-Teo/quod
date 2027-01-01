@@ -15,6 +15,8 @@ fn join(dir: &str, out: &str) {
             s.push('\n');
         }
     }
+    // A line that is not finished goes on in the next one
+    if dir == "scenes" { s = s.replace("\n  ", " ") }
     fs::write(Path::new(&env::var("OUT_DIR").expect("OUT_DIR")).join(out), s).expect("written");
 }
 fn main() {

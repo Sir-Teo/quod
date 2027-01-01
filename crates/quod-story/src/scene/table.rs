@@ -69,8 +69,6 @@ pub struct Rule { pub nodes: Vec<Node>, pub acts: Vec<Act>, pub out: Vec<Expr>, 
 #[derive(Clone, Debug, Default)]
 pub struct Scene {
     pub name: String,
-    /// One of these words is in every such story
-    pub about: Vec<Vec<String>>,
     pub say: Vec<Rule>,
     pub ask: Vec<Rule>,
     pub parts: HashMap<String, Vec<Rule>>,
@@ -80,10 +78,6 @@ pub struct Scene {
     pub names: HashMap<String, String>,
     /// What can be told and be of no use, and is shown as that
     pub loose: Vec<String>,
-    /// Doubts of the great grammar that the words of this scene settle
-    pub settles: Vec<String>,
-    /// Only for stories with a sentence that the great grammar could not read; one that it found open stays open
-    pub unread: bool,
 }
 
 struct Lex<'a> { t: Vec<&'a str>, i: usize }
@@ -287,46 +281,72 @@ fn check(r: &Rule) -> Vec<String> {
     } }
     all.into_iter().filter(|(n, k)| !(k == "unit" || n == "_" && ["thing", "kind", "who", "period"].contains(&k.as_str()) || used.contains(n))).map(|(n, _)| format!("{n} is lost: {}", r.line)).collect()
 }
-pub fn scenes() -> &'static [Scene] {
-    static S: OnceLock<Vec<Scene>> = OnceLock::new();
-    S.get_or_init(|| {
-        let mut all: Vec<Scene> = vec![];
-        let mut sets = Lists::new();
-        let mut common: HashMap<String, Vec<Rule>> = HashMap::new();
-        let mut own = Lists::new();
-        let mut lost: Vec<String> = vec![];
-        // A line that is not finished goes on in the next one
-        let text = include_str!(concat!(env!("OUT_DIR"), "/scenes.txt")).replace("\n  ", " ");
-        // What all scenes share comes first, whatever its file is called
-        let blocks: Vec<&str> = text.split("\nscene ").map(|b| b.trim_start_matches("scene ")).collect();
-        let (shared, rest): (Vec<&str>, Vec<&str>) = blocks.into_iter().partition(|b| b.starts_with("all\n"));
-        for (common_block, block) in shared.into_iter().map(|b| (true, b)).chain(rest.into_iter().map(|b| (false, b))) {
-            let mut lines = block.lines();
-            let mut s = Scene { name: lines.next().unwrap_or("").trim().into(), parts: common.clone(), ..Scene::default() };
-            own.clone_from(&sets);
-            for l in lines {
-                let (k, rest) = l.split_once(' ').unwrap_or((l, ""));
-                let rest = rest.trim();
-                match k {
-                    "set" => { let (n, v) = rest.split_once(" = ").expect("a list"); own.insert(n.trim().into(), v.trim().into()); }
-                    "about" => s.about.push(rest.split_whitespace().map(String::from).collect()),
-                    "whole" => s.whole.extend(rest.split_whitespace().map(String::from)),
-                    "unread" => s.unread = true,
-                    "settles" => s.settles.push(rest.trim().into()),
-                    "loose" => s.loose.extend(rest.split_whitespace().map(String::from)),
-                    "signed" => s.signed = Some(rest.split_whitespace().map(String::from).collect()),
-                    "name" => { let (n, v) = rest.split_once(" = ").expect("a name"); s.names.insert(n.trim().into(), v.trim().into()); }
-                    "say" => s.say.extend(rules(rest, &own, true)),
-                    "ask" => s.ask.extend(rules(rest, &own, false)),
-                    _ => { let (n, r) = l.split_once(": ").unwrap_or_else(|| panic!("what is this: {l}")); s.parts.entry(n.trim().into()).or_default().extend(rules(r, &own, false)) }
-                }
-            }
-            lost.extend(s.names.iter().filter(|(_, v)| v.rsplit_once(" : ").is_some_and(|(_, k)| k.trim() != "any" && super::find::dims_of(k.trim()).is_none())).map(|(n, v)| format!("no kind for {n}: {v}")));
-            lost.extend(s.say.iter().chain(&s.ask).chain(s.parts.values().flatten()).flat_map(check));
-            if common_block { sets.clone_from(&own); common.clone_from(&s.parts) } else { all.push(s) }
+/// A scene as it stands in the table: its rules are read when a story needs them, for a story has the words of a few scenes only
+pub struct Sheet {
+    pub name: &'static str,
+    /// One of these words is in every such story
+    pub about: Vec<Vec<&'static str>>,
+    /// Doubts of the great grammar that the words of this scene settle
+    pub settles: Vec<&'static str>,
+    /// Only for stories with a sentence that the great grammar could not read; one that it found open stays open
+    pub unread: bool,
+    lines: &'static str,
+    made: OnceLock<Scene>,
+}
+impl Sheet {
+    fn new(block: &'static str) -> Sheet {
+        let (name, lines) = block.split_once('\n').unwrap_or((block, ""));
+        let (mut about, mut settles, mut unread) = (vec![], vec![], false);
+        for l in lines.lines() {
+            if let Some(v) = l.strip_prefix("about ") { about.push(v.split_whitespace().collect()) }
+            if let Some(v) = l.strip_prefix("settles ") { settles.push(v.trim()) }
+            unread |= l == "unread";
         }
-        lost.dedup();
-        assert!(lost.is_empty(), "{}", lost.join("\n"));
-        all
+        Sheet { name: name.trim(), about, settles, unread, lines, made: OnceLock::new() }
+    }
+    pub fn scene(&self) -> &Scene {
+        self.made.get_or_init(|| {
+            let (sets, parts) = &tables().1;
+            scene(self, sets.clone(), parts.clone()).0
+        })
+    }
+}
+fn scene(sheet: &Sheet, mut sets: Lists, parts: HashMap<String, Vec<Rule>>) -> (Scene, Lists) {
+    let mut s = Scene { name: sheet.name.into(), parts, ..Scene::default() };
+    for l in sheet.lines.lines() {
+        let (k, rest) = l.split_once(' ').unwrap_or((l, ""));
+        let rest = rest.trim();
+        match k {
+            "set" => { let (n, v) = rest.split_once(" = ").expect("a list"); sets.insert(n.trim().into(), v.trim().into()); }
+            "about" | "settles" | "unread" => {}
+            "whole" => s.whole.extend(rest.split_whitespace().map(String::from)),
+            "loose" => s.loose.extend(rest.split_whitespace().map(String::from)),
+            "signed" => s.signed = Some(rest.split_whitespace().map(String::from).collect()),
+            "name" => { let (n, v) = rest.split_once(" = ").expect("a name"); s.names.insert(n.trim().into(), v.trim().into()); }
+            "say" => s.say.extend(rules(rest, &sets, true)),
+            "ask" => s.ask.extend(rules(rest, &sets, false)),
+            _ => { let (n, r) = l.split_once(": ").unwrap_or_else(|| panic!("what is this: {l}")); s.parts.entry(n.trim().into()).or_default().extend(rules(r, &sets, false)) }
+        }
+    }
+    // Every scene has its specimens, so the tests see each of these
+    let mut lost: Vec<String> = s.names.iter().filter(|(_, v)| v.rsplit_once(" : ").is_some_and(|(_, k)| k.trim() != "any" && super::find::dims_of(k.trim()).is_none())).map(|(n, v)| format!("no kind for {n}: {v}")).collect();
+    lost.extend(s.say.iter().chain(&s.ask).chain(s.parts.values().flatten()).flat_map(check));
+    lost.dedup();
+    assert!(lost.is_empty(), "{}", lost.join("\n"));
+    (s, sets)
+}
+type Shared = (Lists, HashMap<String, Vec<Rule>>);
+fn tables() -> &'static (Vec<Sheet>, Shared) {
+    static S: OnceLock<(Vec<Sheet>, Shared)> = OnceLock::new();
+    S.get_or_init(|| {
+        let blocks = include_str!(concat!(env!("OUT_DIR"), "/scenes.txt")).split("\nscene ").map(|b| b.trim_start_matches("scene "));
+        // What all scenes share comes first, whatever its file is called
+        let (shared, rest): (Vec<&str>, Vec<&str>) = blocks.partition(|b| b.starts_with("all\n"));
+        let mut common = (Lists::new(), HashMap::new());
+        for b in shared { let (s, sets) = scene(&Sheet::new(b), common.0, common.1); common = (sets, s.parts) }
+        (rest.into_iter().map(Sheet::new).collect(), common)
     })
+}
+pub fn sheets() -> &'static [Sheet] {
+    &tables().0
 }
