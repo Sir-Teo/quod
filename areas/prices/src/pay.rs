@@ -1,5 +1,5 @@
 //! Sums that need no table: pay, what comes back every month, a bill for several people, offers, coins, markup and break-even.
-use crate::ask::{linked, price, read_price, Piece};
+use crate::ask::{linked, price, read_price, written, Piece};
 use crate::past::round;
 use quod_area::unit::quantity;
 use quod_area::{say, Cx, No, Out, R};
@@ -22,7 +22,7 @@ fn sum(cx: &Cx, e: &Expr) -> R<(Rat, String)> {
     match price(e) { Some(p) => Ok(p), None => cx.refuse(No::Input, "This needs an amount of money, written as a number or as Quantity[20, \"EUR\"]") }
 }
 fn number(cx: &Cx, e: &Expr) -> R<Rat> {
-    match e.as_rat() { Some(r) => Ok(r), None => cx.refuse(No::Input, "This needs a number written out") }
+    match written(e) { Some(r) => Ok(r), None => cx.refuse(No::Input, "This needs a number written out") }
 }
 /// How often a year; a year has 52 weeks here, as pay slips have it.
 fn often(e: &str) -> Option<Rat> {
@@ -273,7 +273,7 @@ pub fn is_percent(e: &Expr) -> bool {
 }
 /// `40 %` as 0.4
 fn share(e: &Expr) -> Option<Rat> {
-    match e.args_of("Quantity") { Some([v, u]) if u.as_str() == Some("%") => Some(&v.as_rat()? * &Rat::frac(1, 100)), _ => None }
+    match e.args_of("Quantity") { Some([v, u]) if u.as_str() == Some("%") => Some(&written(v)? * &Rat::frac(1, 100)), _ => None }
 }
 pub fn part(cx: &Cx, e: &Expr) -> R<Rat> {
     match share(e) { Some(r) => Ok(r), None => cx.refuse(No::Input, "This needs a percentage, such as Quantity[18, \"%\"]") }

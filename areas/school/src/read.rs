@@ -459,6 +459,9 @@ pub fn is_pole_place(e: &Expr) -> bool {
     let fixed = |e: &Expr| plain(e) && e.variables().is_empty();
     match e.is_list() { true => e.len() == 2 && is_letters(&e.args()[0]) && fixed(&e.args()[1]), false => fixed(e) }
 }
+pub fn is_far_place(e: &Expr) -> bool {
+    e.is_list() && e.len() == 2 && e.args()[0].as_sym().is_some() && is_letters(&e.args()[0]) && plain(&e.args()[1]) && !e.args()[1].variables().is_empty()
+}
 pub fn said_place(e: &Expr) -> String {
     if e.is_list() { format!("{} = {}", e.args()[0], e.args()[1]) } else { e.to_string() }
 }

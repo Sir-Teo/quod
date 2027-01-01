@@ -301,11 +301,15 @@ pub fn read_price(t: &str) -> Option<Expr> {
 pub fn is_price(e: &Expr) -> bool {
     price(e).is_some_and(|p| !p.0.is_neg())
 }
+/// A number as it was written: a decimal of the notebook is a machine number there, and 80.5 means 161/2 here as well as on the page.
+pub fn written(e: &Expr) -> Option<Rat> {
+    e.as_rat().or_else(|| Rat::parse(&format!("{}", e.as_real().filter(|x| x.is_finite())?)))
+}
 /// The number, and the unit of the money, or nothing.
 pub fn price(e: &Expr) -> Option<(Rat, String)> {
     match e.args_of("Quantity") {
-        Some([v, u]) => Some((v.as_rat()?, u.as_str().filter(|u| by_code(u).is_some())?.into())),
-        _ => Some((e.as_rat()?, String::new())),
+        Some([v, u]) => Some((written(v)?, u.as_str().filter(|u| by_code(u).is_some())?.into())),
+        _ => Some((written(e)?, String::new())),
     }
 }
 pub fn read_time(t: &str) -> Option<Expr> {

@@ -700,6 +700,7 @@ pub fn divide(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- slopes of curves that are given otherwise ----------
 pub fn implicit(cx: &mut Cx, a: &[Expr]) -> R {
     let Some([l, r]) = a[0].args_of("Equal") else { return cx.refuse(No::Input, "Give an equation in x and y, such as x^2 + y^2 == 25") };
+    if a[1] == a[2] { return cx.refuse(No::Input, "The two letters have to be different: the slope says how y changes with x") }
     let g = ask(cx, "ll - rr", &[("ll", l), ("rr", r)])?;
     let (gx, gy) = (ask(cx, "D[gg, xx]", &[("gg", &g), ("xx", &a[2])])?, ask(cx, "D[gg, yy]", &[("gg", &g), ("yy", &a[1])])?);
     if gy.is_int(0) {

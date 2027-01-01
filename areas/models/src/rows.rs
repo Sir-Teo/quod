@@ -92,5 +92,8 @@ fn fitted(cx: &mut Cx, name: &str, way: Way, a: &[Expr]) -> R {
     r.push(rule("Names", Expr::list([("BestFitParameters", "best numbers, in the order of the functions"), ("ParameterErrors", "their standard errors"), ("RSquared", "R squared"), ("LogLikelihood", "log likelihood"), ("N", "rows"), ("BestFit", ""), ("Formula", ""), ("Variable", "")].iter().map(|x| rule(x.0, s(x.1))).collect())));
     cx.note("That a model fits does not say that one thing is the cause of the other");
     cx.rests_on(Basis::Machine);
-    Ok(Out::Done(Expr::call("FittedModel", vec![Expr::call("Hold", vec![Expr::call(name, a.to_vec())]), Expr::list(r)])))
+    // The call as somebody would write it again: what stands fourth is an option, which has its name
+    let mut call = a.to_vec();
+    if let Some(family) = call.get_mut(3) { *family = Expr::call("Rule", vec![Expr::sym("ExponentialFamily"), family.clone()]); }
+    Ok(Out::Done(Expr::call("FittedModel", vec![Expr::call("Hold", vec![Expr::call(name, call)]), Expr::list(r)])))
 }
