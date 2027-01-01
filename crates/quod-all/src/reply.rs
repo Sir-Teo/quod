@@ -55,6 +55,9 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     }
     let named = door::characters(src);
     let src = named.as_deref().unwrap_or(src);
+    // CountryData["Kenya", "CapitalCity"] is a question to the tables and no value of the language
+    let country = src.trim().starts_with("CountryData[").then(|| quod_ask::notation(src)).flatten();
+    if let Some(quod_ask::Notation::To(_)) = country { return told(door::open(shared(), src, cx, k).0.finish(k)).map_err(|m| m.unwrap_or("There is no answer".into())) }
     let shorter = door::stepwise(src);
     let src = shorter.as_deref().unwrap_or(src);
     // "solve Abs[x] < 3": the word is the command that it is on the page, unless it has a value here
