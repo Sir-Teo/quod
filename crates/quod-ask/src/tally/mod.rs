@@ -197,6 +197,8 @@ fn tell(t: &str) -> Option<Worked> {
     const MORE: &str = "heavier lighter older younger taller shorter longer higher lower deeper wider thicker thinner bigger smaller larger warmer colder hotter cooler cheaper dearer faster slower";
     if s.ask.said.to_lowercase().split("how much ").skip(1).any(|r| r.split(|c: char| !c.is_alphabetic()).next().is_some_and(|w| lex::is(w, MORE))) { found.retain(|x| ["difference", "more", "less"].iter().any(|w| x.1.title.to_lowercase().contains(w))) }
     if found.iter().any(|x| x.0 == "times more") { found.retain(|x| x.0 == "times more") }
+    // What has arrived is a part of what was ordered, and does not come on top of it
+    if found.iter().any(|x| x.0 == "to come") { found.retain(|x| x.0 == "to come") }
     let ways: Vec<&'static str> = found.iter().map(|x| x.0).collect();
     let mut o = found.pop()?.1;
     let other = found.iter().find(|(_, x)| x.v != o.v || x.u != o.u).map(|x| x.1.clone());

@@ -625,7 +625,7 @@ mod tests {
             ("30 mpg us in l per 100 km", "30 miles per gallon us in l/100km"), ("8 l/100km in km/l", "100 km / (8 l) in km/l"), ("2 litres of paint cover 24 m^2, how much paint for 60 m^2", "2 litres * (60 m^2) / (24 m^2)"),
             ("a roll covers 5 m^2, how many rolls for 38 m^2", "-"), ("3 eggs make 12 pancakes, how many eggs for 45", "3 * (45) / (12)"),
             ("shortest path from a to d in a-b, b-d, a-c, c-d", "-"), ("hours between 3 march 2025 14:00 and 5 march 2025 09:30", "2 * 24 h + 9 h + 30 min - (14 h + 0 min) in hours"), ("time from 2024-02-28 9 pm to 2024-03-01 3 am", "2 * 24 h + 3 h + 0 min - (21 h + 0 min) in hours"),
-            ("longest word of fig, apple", "-"), ("longest of 3 km, 2 miles", "-"), ("shortest path a-b 4, b-c 8, a-c 5", "-"),
+            ("longest word of fig, apple", "-"), ("shortest round trip through Paris, Rome, Vienna", "-"), ("longest of 3 km, 2 miles", "-"), ("shortest path a-b 4, b-c 8, a-c 5", "-"),
         ] {
             assert_eq!(asked(t), q, "{t}");
         }
@@ -638,7 +638,7 @@ mod tests {
     }
     #[test]
     fn asked_back() {
-        for t in ["3 eggs make 12 pancakes, how many for 40", "average of 80, 90 and 70 weighted 2 and 3", "percentile 20 in 10, 20, 30", "shortest round trip through Paris, Rome, Vienna", "longest of Rhine, Nile, Danube", "which is the longest, Rhine, Nile, Danube", "hours between 30 february 2025 14:00 and 5 march 2025 09:30", "francs per euro in 1990"] {
+        for t in ["3 eggs make 12 pancakes, how many for 40", "average of 80, 90 and 70 weighted 2 and 3", "percentile 20 in 10, 20, 30", "longest of Rhine, Nile, Danube", "which is the longest, Rhine, Nile, Danube", "hours between 30 february 2025 14:00 and 5 march 2025 09:30", "francs per euro in 1990"] {
             assert!(asked(t).starts_with('?'), "{t}: {}", asked(t));
         }
     }

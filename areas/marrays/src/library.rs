@@ -28,6 +28,20 @@ const MISSING: &[(&str, &str)] = &[
     ("syms sym solve diff_ simplify expand vpa subs", "ask Quod without a program: it calculates with letters by itself"),
     ("table containers datetime datestr datenum clock cputime now timer parpool regexp regexprep regexpi textread inputParser javaObject mex system inputname evalin assignin eval evalc uigetfile uicontrol", "it is planned or belongs to another program"),
 ];
+/// Every place of `x` counts, also those that share letters: "aaa" has two of "aa", and both become `y`.
+fn replaced(t: &str, x: &str, y: &str) -> String {
+    let (mut out, mut from) = (String::new(), 0);
+    for (k, _) in t.char_indices().filter(|(k, _)| t[*k..].starts_with(x)) {
+        if k > from { out += &t[from..k] }
+        out += y;
+        from = k + x.len();
+    }
+    out + &t[from..]
+}
+/// What is left after one more sign that separates, if the text begins with one.
+fn rest_after<'a>(t: &'a str, d: &V) -> Option<&'a str> {
+    texts(d).ok()?.iter().filter(|d| !d.is_empty()).filter_map(|d| t.strip_prefix(&d[..])).min_by_key(|r| r.len())
+}
 fn arr(a: Arr) -> W<Vec<V>> { Ok(vec![V::Arr(a)]) }
 fn num(x: f64) -> W<Vec<V>> { Ok(vec![V::num(x)]) }
 fn yes(b: bool) -> W<Vec<V>> { Ok(vec![V::truth(b)]) }
@@ -613,12 +627,17 @@ pub fn call(r: &mut Run, n: &str, a: Vec<V>, want: usize) -> W<Vec<V>> {
             Ok(vec![retext(&t, if two { a.iter().find(|v| matches!(v, V::Arr(a) if a.two)).unwrap_or(&a[0]) } else { &a[0] })])
         }
         "strfind" => { need(a, 2, 2)?; let (t, p): (Vec<char>, Vec<char>) = (a[0].string()?.chars().collect(), a[1].string()?.chars().collect()); if p.is_empty() || t.len() < p.len() { return arr(Arr::new(Class::Double, vec![0, 0], vec![])) } let v: Vec<f64> = t.windows(p.len()).enumerate().filter(|w| w.1 == p).map(|w| w.0 as f64 + 1.0).collect(); arr(if v.is_empty() { Arr::new(Class::Double, vec![0, 0], v) } else { Arr::row(v) }) }
-        "strrep" => { need(a, 3, 3)?; let (x, y) = (a[1].string()?, a[2].string()?); if x.is_empty() { return Ok(vec![a[0].clone()]) } each_text(&a[0], &|t| Ok(retext(&t.replace(&x, &y), &a[0]))) }
+        "strrep" => { need(a, 3, 3)?; let (x, y) = (a[1].string()?, a[2].string()?); if x.is_empty() { return Ok(vec![a[0].clone()]) } each_text(&a[0], &|t| Ok(retext(&replaced(t, &x, &y), &a[0]))) }
         "contains" | "startsWith" | "endsWith" => { need(a, 2, 2)?; let p = texts(&a[1])?; let f = |t: &str| p.iter().any(|p| match n { "contains" => t.contains(&p[..]), "startsWith" => t.starts_with(&p[..]), _ => t.ends_with(&p[..]) }); match &a[0] { V::Cell(d, _) => arr(Arr::new(Class::Logical, d.clone(), texts(&a[0])?.iter().map(|t| f(t) as u8 as f64).collect())), t => yes(f(&t.string()?)) } }
         "lower" | "tolower" => { need(a, 1, 1)?; each_text(&a[0], &|t| Ok(retext(&t.to_lowercase(), &a[0]))) } "upper" | "toupper" => { need(a, 1, 1)?; each_text(&a[0], &|t| Ok(retext(&t.to_uppercase(), &a[0]))) }
         "strtrim" => { need(a, 1, 1)?; each_text(&a[0], &|t| Ok(retext(t.trim(), &a[0]))) } "deblank" => { need(a, 1, 1)?; each_text(&a[0], &|t| Ok(retext(t.trim_end(), &a[0]))) }
         "blanks" => { need(a, 1, 1)?; let k = a[0].whole()?; if k > crate::MOST { return no(crate::BIG) } string(&" ".repeat(k)) }
-        "strsplit" | "split" => { need(a, 1, 2)?; let t = a[0].string()?; let v: Vec<V> = match a.get(1) { Some(d) => { let d = texts(d)?; let d: Vec<&str> = d.iter().map(String::as_str).filter(|d| !d.is_empty()).collect(); if d.is_empty() { return no("The text that separates is empty") } let mut parts = vec![]; let mut rest = &t[..]; while let Some((k, d)) = d.iter().filter_map(|d| Some((rest.find(d)?, *d))).min_by_key(|x| (x.0, usize::MAX - x.1.len())) { parts.push(V::text(&rest[..k])); rest = &rest[k + d.len()..] } parts.push(V::text(rest)); parts } None => t.split_whitespace().map(V::text).collect() }; Ok(vec![if n == "split" { cell_col(v) } else { cell_row(v) }]) }
+        "strsplit" | "split" => {
+            // Signs in a row are one cut, unless somebody says that they are not
+            let own = n == "strsplit" && a.len() == 4 && a[2].string().is_ok_and(|t| t.eq_ignore_ascii_case("CollapseDelimiters"));
+            need(a, 1, if own { 4 } else { 2 })?;
+            let one = n == "strsplit" && !(own && a[3].scalar()? == 0.0);
+            let t = a[0].string()?; let v: Vec<V> = match a.get(1) { Some(d) => { let d = texts(d)?; let d: Vec<&str> = d.iter().map(String::as_str).filter(|d| !d.is_empty()).collect(); if d.is_empty() { return no("The text that separates is empty") } let mut parts = vec![]; let mut rest = &t[..]; while let Some((k, d)) = d.iter().filter_map(|d| Some((rest.find(d)?, *d))).min_by_key(|x| (x.0, usize::MAX - x.1.len())) { parts.push(V::text(&rest[..k])); rest = &rest[k + d.len()..]; while let Some(r) = rest_after(rest, &a[1]).filter(|_| one) { rest = r } } parts.push(V::text(rest)); parts } None => t.split_whitespace().map(V::text).collect() }; Ok(vec![if n == "split" { cell_col(v) } else { cell_row(v) }]) }
         "strjoin" | "join" => { need(a, 1, 2)?; let d = match a.get(1) { Some(d) => text::format(&d.string()?.replace('%', "%%"), &[])?, None => " ".into() }; let V::Cell(..) = &a[0] else { return no("A cell of texts is needed here") }; string(&texts(&a[0])?.join(&d)) }
         "str2double" => { need(a, 1, 1)?; match &a[0] { V::Cell(d, c) => arr(Arr::new(Class::Double, d.clone(), c.iter().map(|t| t.string().map_or(f64::NAN, |t| to_number(&t))).collect())), t => num(t.string().map_or(f64::NAN, |t| to_number(&t))) } }
         "str2num" => { need(a, 1, 1)?; let t = a[0].string()?; let t = t.trim().trim_start_matches('[').trim_end_matches(']'); let rows: Vec<Vec<f64>> = t.split(';').map(|r| r.split([' ', ',']).filter(|w| !w.is_empty()).map(to_number).collect()).collect(); if rows.iter().any(|r| r.len() != rows[0].len() || r.iter().any(|x| x.is_nan())) { return no("Only numbers are read here, and no formulas") } let m = rows.len(); arr(Arr::new(Class::Double, vec![m, rows[0].len()], (0..rows[0].len()).flat_map(|j| rows.iter().map(move |r| r[j])).collect())) }
