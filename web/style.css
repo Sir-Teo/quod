@@ -242,7 +242,7 @@ main.reading { display: block; padding-top: 14px; padding-bottom: 60px; padding-
   .keys { padding: 4px; gap: 0; }
   #q:not(:placeholder-shown) ~ .keys #open { display: none; }
   /* A long question takes two lines of the screen while its answer is read, and all it needs when it is touched */
-  html:has(#page:not([hidden])) #q:not(:focus) { max-height: 65px; overflow: hidden; padding-bottom: 0; -webkit-mask-image: linear-gradient(#000 52px, transparent); mask-image: linear-gradient(#000 52px, transparent); }
+  html:has(#page:not([hidden])) #q:not(:focus) { max-height: 78px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 60px, transparent 80px); mask-image: linear-gradient(#000 60px, transparent 80px); }
   .keys #go { min-width: 44px; padding: 0; margin-left: 2px; }
   #go svg { display: block; }
   #go span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -260,7 +260,7 @@ main.reading { display: block; padding-top: 14px; padding-bottom: 60px; padding-
   .save { gap: 0; padding: 12px 0 4px; }
   .save .as { flex: 1 0 100%; }
   .save button:first-of-type { margin-left: -10px; }
-  #earlier > ul li:nth-child(n+7) { display: none; }
+  #earlier:not(.again) > ul li:nth-child(n+5) { display: none; }
   .pictures { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0 22px; }
   .pictures a { padding: 10px 10px 9px; }
   #earlier.again ul { margin: 0 -16px; padding: 0 16px; }

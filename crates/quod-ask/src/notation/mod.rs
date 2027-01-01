@@ -786,6 +786,8 @@ fn half(t: &str) -> Option<Notation> {
             '}' | ']' | ')' => {
                 let (o, from, rows) = open.pop()?;
                 let part = &t[from + 1..k];
+                // solve {2x + y = 5; x - y = 1}: conditions and no rows of numbers
+                if o == '{' && part.contains(['=', '<', '>', '≤', '≥']) && t[..from].trim_end().ends_with(char::is_alphabetic) { continue }
                 if (o, c, rows) == ('{', '}', true) && !part.contains(['{', '\'', ':']) {
                     let m = part.split(';').map(|r| format!("{{{}}}", r.split(',').map(str::trim).collect::<Vec<_>>().join(", "))).collect::<Vec<_>>().join(", ");
                     let form = format!("{}{{{m}}}{}", &t[..from], &t[k + 1..]);
@@ -817,6 +819,9 @@ fn valued(lines: &[Line]) -> Option<Notation> {
 /// A formula for the page: as it was typed if it can be, or as it was read.
 fn shown(e: &Expr, t: &T) -> String { let s = t.text(); if words::math(&s).as_ref() == Some(e) { s } else { e.to_string() } }
 
+/// A word in front of braces says what is to be done with what stands in them: no curve is called "solve".
+fn word(f: &T) -> bool { letter(f).is_some_and(|f| f.chars().count() > 1) }
+
 /// What no reader behind this one may see, for each would make a list or a product of it.
 fn strange(t: &T) -> Option<Notation> {
     let no = |why: String, form: Option<String>| Some(Notation::Stop(why, form));
@@ -826,7 +831,7 @@ fn strange(t: &T) -> Option<Notation> {
         T::Two(o, a, b) if (o == "+" || o == "*") && [a, b].iter().any(|t| matches!(***t, T::Text(_)) || matches!(&***t, T::Rows(r, _) if r.iter().flatten().any(|x| matches!(x, T::Text(_))))) => { let q = match (&**a, &**b) { (T::Text(a), T::Text(b)) => Some(format!("StringJoin[\"{a}\", \"{b}\"]")), (T::Rows(r, _), T::Text(b)) if r.len() == 1 => Some(format!("Map[StringJoin[#, \"{b}\"] &, {}]", T::Rows(r.clone(), false).text())), _ => None }; no(match &q { Some(q) => format!("Texts are not added here. What works is {q}."), None => "Texts are not added or multiplied here.".into() }, q) }
         // {"a": 1, "b": 2}
         T::Braces(v) | T::Group(v) if !v.is_empty() && v.iter().all(|t| matches!(t, T::Range(r, _) if r.len() == 2 && matches!(r[0], T::Text(_)))) => { let q = format!("<|{}|>", v.iter().map(|t| if let T::Range(r, _) = t { format!("{} -> {}", r[0].text(), r[1].text()) } else { String::new() }).collect::<Vec<_>>().join(", ")); no(format!("A list with names is written with arrows here, as in {q}."), Some(q)) }
-        T::Where(_, v) if v.iter().any(relation) => no("The braces behind a formula are its range in Desmos. They are understood with one letter between two numbers, as in \"y = 2x + 1 {0 < x < 3}\".".into(), Some("y = 2x + 1 {0 < x < 3}".into())),
+        T::Where(f, v) if v.iter().any(relation) && !word(f) => no("The braces behind a formula are its range in Desmos. They are understood with one letter between two numbers, as in \"y = 2x + 1 {0 < x < 3}\".".into(), Some("y = 2x + 1 {0 < x < 3}".into())),
         // ev(x^2 + y, x = 3): letters side by side would be a product
         T::Call(n, a) if n.chars().count() > 1 && a.len() > 1 && !relation(&a[0]) && a[1..].iter().any(|t| matches!(t, T::Chain(v, o) if o.len() == 1 && o[0] == "=" && letter(&v[0]).is_some_and(|n| n.chars().count() > 1))) && rows(n).next().is_none() && n.starts_with(char::is_lowercase) => no(format!("{n} is not known here with the values in its brackets."), None),
         T::Call(n, a) if a.len() > 1 && a.iter().any(|t| matches!(t, T::Range(..))) => no(format!("A range with a colon was not understood in the brackets of {n}."), None),
@@ -890,8 +895,8 @@ fn drawing(lines: &[Line]) -> Option<Notation> {
     // y = ax^2 + bx + c {a = 1, b = 2, c = 3}: the letters get their values
     if let (Line::Set(n, _), true) = (l, v.iter().all(|t| matches!(t, T::Chain(c, o) if o.len() == 1 && o[0] == "=" && number(&c[1]).is_some()))) { return valued(&[Line::Value([vec![T::Chain(vec![T::Name(n.clone()), f.clone()], vec!["=".into()])], v.clone()].concat())]) }
     let typed = T::Where(f.clone().into(), v.clone()).text();
-    // flatten {1, {2, 3}}
-    if !v.iter().any(relation) && letter(f).is_some_and(|f| f.chars().count() > 1) { return None }
+    // flatten {1, {2, 3}}, solve {x + y = 3, x - y = 1}
+    if word(f) { return None }
     if f.any(&|t| matches!(t, T::Where(..))) { return no(format!("Several ranges stand behind one formula in \"{typed}\". Ask for each of them alone."), None) }
     let Some((x, lo, hi)) = span(v) else { return no(format!("The braces in \"{typed}\" are its range in Desmos. Give one letter between two numbers, as in \"y = {} {{0 < x < 3}}\".", f.text()), Some(format!("y = {} {{0 < x < 3}}", f.text()))) };
     if matches!(l, Line::Set(n, _) if n == "r") {

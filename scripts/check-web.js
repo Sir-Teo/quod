@@ -911,6 +911,37 @@ function look() {
     if (await s.inputValue() === v) fault('a slider', 'a finger does not move it');
     await p.context().close();
   });
+  await test('a phone: keys for mathematics, a long question, and who comes back', async () => {
+    const p = await open(360, 'light'), shown = s => p.evaluate(s => document.querySelector(s).checkVisibility(), s);
+    same('no row of keys before one types', await shown('#pad'), false);
+    await p.tap('#q'); await p.tap('#pad button[aria-label="solve"]'); await p.keyboard.type('x');
+    await p.tap('#pad button[aria-label="Power"]'); await p.keyboard.type('2 = ');
+    await p.tap('#pad button[aria-label="Square root"]'); await p.keyboard.type('16');
+    same('the keys write at the caret', await p.inputValue('#q'), 'solve x^2 = √(16)');
+    const small = await p.evaluate(() => [...document.querySelectorAll('#pad button')].filter(b => b.offsetWidth < 44 || b.offsetHeight < 44).length);
+    same('keys that are too small for a finger', small, 0);
+    const long = 'A cinema ticket costs 9 dollars. Mr Hill buys 4 tickets and pays with a 50 dollar note. How much change does he get?', high = () => p.evaluate(() => document.querySelector('.box').offsetHeight);
+    await ask(p, long);
+    await p.evaluate(() => document.activeElement.blur());
+    if (await high() > 84) fault('a long question', `it keeps ${await high()} px of the screen`);
+    await p.tap('#q');
+    if (await high() < 110) fault('a long question', 'it stays folded while one types');
+    await p.evaluate(() => { document.activeElement.blur(); document.querySelector('.brand').click(); });
+    await p.waitForFunction(() => document.querySelector('#earlier.again a'));
+    await p.addInitScript(() => { window.shifts = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) shifts += e.value; }).observe({ type: 'layout-shift', buffered: true }); });
+    await p.reload(); await p.waitForFunction(() => document.documentElement.dataset.ready);
+    const moved = await p.evaluate(() => shifts);
+    if (moved > 0.05) fault('the last questions', `the first page jumps by ${moved.toFixed(3)}`);
+    await p.tap('#earlier.again a');
+    await p.waitForFunction(() => now && now.done);
+    same('an earlier question is asked again', await p.inputValue('#q'), long);
+    await p.context().close();
+  });
+  await test('what the first page weighs without the engine', async () => {
+    const page = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8'), names = ['index.html', ...[...page.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"]+)"/g)].map(m => m[1])];
+    const sum = names.reduce((n, f) => n + require('zlib').gzipSync(fs.readFileSync(path.join(WEB, f)), { level: 9 }).length, 0);
+    if (sum > 88000) fault('the first page', `${sum} bytes compressed, and 88,000 is the limit: take something out, or load it when it is needed`);
+  });
   await test('the wheel moves the page and not the picture', async () => {
     const p = await open(1280, 'light');
     await ask(p, 'plot sin(x)/x');
