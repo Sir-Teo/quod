@@ -1262,3 +1262,6 @@ prod_(k=1)^5 k^2	= \prod_{k=1}^{5} k^2
 cross((1,2,3),(4,5,6))	= cross product of (1, 2, 3) and (4, 5, 6)
 A\beta	-
 x = [1 2 3]; cdot = [3; 5]; x\cdot	-
+prove that a(b-c) + b(c-a) + c(a-b) = 0	-
+c(a-b)	-
+convert x**2 + 1 from python	-

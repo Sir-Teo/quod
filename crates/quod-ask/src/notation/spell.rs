@@ -85,7 +85,7 @@ fn vectors(raw: &str) -> Option<String> {
         if t[..k].ends_with(|c: char| word(c) || c == '.') { continue }
         let end = closing(&t, k + 1)?;
         let inner = t[k + 2..end].to_string();
-        if inner.trim().is_empty() || inner.contains('=') || inner.matches(',').count() < 2 && k == 0 && end + 1 == t.len() || t[..k].trim_end().ends_with(|c: char| c.is_ascii_digit() || c == ')') { continue }
+        if !inner.contains(',') || inner.contains('=') || inner.matches(',').count() < 2 && k == 0 && end + 1 == t.len() || t[..k].trim_end().ends_with(|c: char| c.is_ascii_digit() || c == ')') { continue }
         t = format!("{}[{inner}]{}", &t[..k], &t[end + 1..]);
     }
     (t != raw).then_some(t)

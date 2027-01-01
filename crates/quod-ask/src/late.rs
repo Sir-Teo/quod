@@ -28,7 +28,7 @@ pub(crate) const LATE: &[(&str, &str, &str)] = &[
     ("(yearly|annual) growth (rate) (per-year) (from) # to # in|over|within # years", "cagr from $1 to $2 in $3 years", ""),
     ("(in) how many (different) ways can # people|friends|children|persons|students stand|sit|line-up|queue (up) (in|on) (a|one) line|row|queue|bench", "$1!", "Everybody has a place of their own, and every order counts"),
     ("(convert) * # in|to * time", "$2 in $1 in $3", ""),
-    ("(find) (the) (any) outlier|outliers (in|of) (the|this) (series|data|list|values|set|sample) *", "outliers of $1", ""),
+    ("(find) (the) (any) outlier|outliers|anomaly|anomalies (in|of) (the|this) (series|data|list|values|set|sample) *", "outliers of $1", ""),
     ("how long is (the) (curve|graph) (of) * between|from x = # and|to x = #", "length of the curve $1 from x = $2 to $3", ""),
     ("arc length (of) y=ln|y=log x #..#", "length of the curve y = ln(x) from x = $1 to $2", ""),
     ("ppv (with|for|of|,) sens|sensitivity # (,) spec|specificity # (,) prev|prevalence #", "medical test $1 sensitive $2 specific prevalence $3 chance ill if positive", "PPV is the share of ill people among those with a positive result"),

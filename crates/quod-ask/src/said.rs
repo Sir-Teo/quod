@@ -302,8 +302,6 @@ pub(crate) const MEANT: &[(&str, &str)] = &[
     ("how many calories|kcal|kilocalories does|do|has|have # kg|kilogram|kilograms (of) * have|contain at|with # kcal|calories per|a gram|g", "$3 kcal/g * $1 kg in kcal"),
     ("how many calories|kcal|kilocalories does|do|has|have # g|gram|grams (of) * have|contain at|with # kcal|calories per|a gram|g", "$3 kcal/g * $1 g in kcal"),
     ("present value of # in # years with|at # (yearly|annual) inflation", "present value of $1 due in $2 years at $3"),
-    ("how old is|are (a|an|the) * with|that-has|which-has # of (its|the|their) carbon|c 14 left|remaining (*)", "carbon dating with $2 is left"),
-    ("how old is|are (a|an|the) * with|that-has|which-has # of (its|the|their) c14|c-14|carbon-14 left|remaining (*)", "carbon dating with $2 is left"),
     ("(*) half life (of) # days # (,) how much (is) (left) after #", "$3 with a half life of $2 days after $4"),
     ("(*) half life (of) # years # (,) how much (is) (left) after #", "$3 with a half life of $2 years after $4"),
     ("(*) half life (of) # hours # (,) how much (is) (left) after #", "$3 with a half life of $2 hours after $4"),
@@ -719,6 +717,14 @@ fn matrices(t: &str) -> Option<String> {
     let c = fits(t, "(what) (is) (the) sum|difference of|between (the) (two) (matrices) * and *").into_iter().find(|c| c.iter().all(|m| m.starts_with("{{") && m.ends_with("}}")))?;
     Some(if t.to_lowercase().contains("sum of") { format!("{} + {}", c[0], c[1]) } else { format!("{} + (-1) * {}", c[0], c[1]) })
 }
+/// The age by carbon 14. A half-life that is told goes with it, also in round brackets.
+fn bone(t: &str) -> Option<String> {
+    ["carbon|c 14", "c14|c-14|carbon-14"].iter().find_map(|c| {
+        let c = fits(t, &format!("how old is|are (a|an|the) * with|that-has|which-has # of (its|the|their) {c} left|remaining (*)")).into_iter().next()?;
+        let rest = c.get(2).map_or("", |r| r.trim_matches(['(', ')', ',', ' ']));
+        Some(format!("carbon dating with {} is left {rest}", c[1]).trim_end().to_string())
+    })
+}
 /// A power, a square and a cube of numbers, and not of a circuit or a figure.
 fn power(t: &str) -> Option<String> {
     let whole = |w: &str| !w.is_empty() && w.bytes().all(|c| c.is_ascii_digit() || c == b',' ) && w.split(',').skip(1).all(|p| p.len() == 3);
@@ -755,7 +761,7 @@ fn sevens(t: &str) -> Option<String> {
 /// What no pattern can say
 fn unlisted(t: &str) -> Option<String> {
     let (low, w) = (t.to_lowercase(), t.split(' ').collect::<Vec<_>>());
-    if let Some(q) = noted(t).or_else(|| matrices(t)).or_else(|| boxes(&low)).or_else(|| sevens(t)).or_else(|| power(&low)).or_else(|| whole_list(&low)).or_else(|| shared(&low, &w)) {
+    if let Some(q) = noted(t).or_else(|| matrices(t)).or_else(|| boxes(&low)).or_else(|| sevens(t)).or_else(|| power(&low)).or_else(|| bone(t)).or_else(|| whole_list(&low)).or_else(|| shared(&low, &w)) {
         return Some(q);
     }
     let one = |x: &str| x.chars().count() == 1 && x.chars().all(char::is_alphabetic);
