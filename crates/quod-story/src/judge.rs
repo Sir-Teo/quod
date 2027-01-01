@@ -168,8 +168,10 @@ pub(crate) fn text(w: &World, a: &Ask, r: &Rat) -> Option<String> {
             // A way at so many km/h is told in km; 0.3 m of a ribbon of 180 cm in cm
             let way = (a.val.dims == dim("len") && small.is_none()).then(|| w.units.iter().any(|u| u.name == "km/h")).filter(|x| *x).and_then(|_| crate::words::book().unit("km").first());
             // Six men need five days, so four need 7.5 days: a day of work has no 24 hours
-            let mut times = w.units.iter().filter(|u| u.dims.contains_key("time") && u.dims.len() == 1).peekable();
-            let day = (a.val.dims == dim("time") && *r > int(1440) && times.peek().is_some() && times.all(|u| u.size >= int(1440))).then(|| crate::words::book().unit("day").first()).flatten();
+            let times: Vec<&crate::words::Unit> = w.units.iter().filter(|u| u.dims == dim("time")).collect();
+            let long = a.val.dims == dim("time") && *r > int(1440) && !times.is_empty() && times.iter().all(|u| u.size >= int(1440));
+            // Told in weeks: in weeks, if there are so many whole ones
+            let day = long.then(|| times.iter().copied().filter(|u| (r / &u.size).is_int()).max_by(|a, b| a.size.cmp(&b.size)).or(crate::words::book().unit("day").first())).flatten();
             let u = a.unit.as_ref().or(day).or(small).or(way).or(seen);
             let n = say::amount(r, &a.val.dims, u, &w.money);
             let k = Kind { noun: a.noun.clone(), marks: vec![] };

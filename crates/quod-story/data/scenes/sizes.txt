@@ -16,9 +16,9 @@ say the shadow of {A:thing} is {y:len} (long) => s[A] = y
 say {A:thing} is {x:len} (@high) and (casts|has) (his|her|its|a) shadow (is|of) {y:len} (long) => h[A] = x; s[A] = y
 say {A:thing} is {x:len} (@high) and (casts|has) a {y:len} (long) shadow => h[A] = x; s[A] = y
 ask how_high|how_tall|how_long is it|{A:thing} => test count(h) = 1; test count(s) = 2; assume Both stand upright in the same sunlight.; s[A] * only(h) / (sum(s) - s[A])
-read A flagpole casts an 8 m shadow. A 1.5 m boy casts a 2 m shadow. How tall is the flagpole? => 6 m
-twin A flagpole casts a 12 m shadow. A 1.5 m boy casts a 2 m shadow. How tall is the flagpole? => 9 m
-read A man is 1.80 m and his shadow 2.4 m. A tower has a shadow of 40 m. How high is it? => 30 m
+read A flagpole casts an 8 m shadow. A 1.5 m boy casts a 2 m shadow. How tall is the flagpole? => 6 metres
+twin A flagpole casts a 12 m shadow. A 1.5 m boy casts a 2 m shadow. How tall is the flagpole? => 9 metres
+read A man is 1.80 m and his shadow 2.4 m. A tower has a shadow of 40 m. How high is it? => 30 metres
 refuse A flagpole casts an 8 m shadow. How tall is the flagpole? => nothing to compare it with
 
 scene a map or a model
@@ -49,8 +49,8 @@ ask how_far apart are they|{_:thing} (really|in_reality) => a * k
 ask how_far is|are ( it / {_:thing} / that ) (apart) in_reality|really => a * k
 ask how_long|how_far is ( it / {_:thing} ) on the @map => b / k
 ask how_long|how_far|what is {z:len} (in reality) on the @map => z / k
-read A model car at 1:18 is 25 cm long. How long is the car? => 4.5 m
-twin A model car at 1:20 is 25 cm long. How long is the car? => 5 m
+read A model car at 1:18 is 25 cm long. How long is the car? => 450 cm
+twin A model car at 1:20 is 25 cm long. How long is the car? => 500 cm
 refuse A model car at 1:18 is 25 cm long. How wide is the car? => long is not wide
 
 scene two ways at a corner

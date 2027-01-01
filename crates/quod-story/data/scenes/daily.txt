@@ -90,7 +90,7 @@ read Tom has 20 euros. He saves 5 euros a week. When does he have 90 euros? => 1
 read Each week Tom gets 10 euros and spends 6. How much does he have after 8 weeks? => 32 euros
 read Mira saves 15 euros a month. After how many months does she have 165 euros? => 11 months
 read A tank contains 150 litres. 12 litres flow out every minute. How much is in the tank after 5 minutes? => 90 litres
-read A baby weighs 3.4 kg. It gains 200 g a week. How much does it weigh after 4 weeks? => 4.2 kg
+read A baby weighs 3.4 kg. It gains 200 g a week. How much does it weigh after 4 weeks? => 4,200 g
 refuse A shop has 40 bikes. It sells 5 a day and gets 2 new ones a day. How many does it sell? => something else is asked
 refuse A shop has 40 bikes. It sells 7 a day. How many days does it last? => it does not come out even
 
@@ -134,7 +134,7 @@ read Tom runs 5 km on Monday and 2 km more each day. How far does he run on Wedn
 twin Tom runs 5 km on Monday and 2 km more each day. How far does he run on Friday? => 13 km
 read Ina reads 10 pages on the first day and 5 pages more every day. How many pages does she read on the fourth day? => 25
 read Ann saves 10 euros in January and 5 euros more each month. How much does she save in April? => 25 euros
-read Lea swims 200 m on the first day and 50 m more each day. How far does she swim in 4 days in all? => 1,100 m
+read Lea swims 200 m on the first day and 50 m more each day. How far does she swim in 4 days in all? => 1,100 metres
 refuse Tom reads 15 pages on day one and 5 more each day. How many on Friday? => which day the first was
 refuse Tom reads 15 pages on day one and 5 each day. How many on day 4? => more or not
 

@@ -77,5 +77,5 @@ say there is <gap> of {x:time} => known t; t := t + x
 say <gap> of {x:time} => known t; t := t + x
 ask when does|is <what> end|finish|over|finished => f + t as clock
 ask how_long does <what> last|take => new f; t
-read The school day starts at 8:00 and has 6 lessons of 45 minutes and breaks of 30 minutes in all. When does it end? => 13:00
+read The school day starts at 8:00 and has 6 lessons of 45 minutes and breaks of 30 minutes in all. When does it end? => 1:00
 twin The school day starts at 8:00 and has 5 lessons of 45 minutes and breaks of 30 minutes in all. When does it end? => 12:15

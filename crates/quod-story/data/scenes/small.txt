@@ -23,8 +23,8 @@ ask how_long does|did|is|was <it> drive|walk|ride|travel|move|work|cycle|moving|
 ask how_much of the {_:kind} does|did <it> see|hear|get|watch => known p; known t; test p < t; t - p
 read A bus should arrive at 8:10. It comes 12 minutes late. When does it arrive? => 8:22
 twin A bus should arrive at 8:10. It comes 15 minutes late. When does it arrive? => 8:25
-read A coach leaves at 7:50 and arrives at 11:20. It stops for 25 minutes on the way. How long does it drive? => 3 h 5 min
-read A film lasts 2 hours. Bea arrives 20 minutes late. How much of the film does she see? => 100 minutes
+read A coach leaves at 7:50 and arrives at 11:20. It stops for 25 minutes on the way. How long does it drive? => 3 hours 5 minutes
+read A film lasts 2 hours. Bea arrives 20 minutes late. How much of the film does she see? => 1 hour 40 minutes
 
 scene there and back, some days a week
 about back way week days both times morning evening
@@ -115,7 +115,7 @@ ask when|what_time does|do|did|will|is|are <it> (arrive|end|finish|there|back|la
 ask how_long is|was|does|did <it> (take|last) => known g; gap(f, g)
 read A cyclist starts at 9:40 and rides for 2 hours 35 minutes. When does he arrive? => 12:15
 twin A cyclist starts at 9:40 and rides for 2 hours 5 minutes. When does he arrive? => 11:45
-read A plane takes off at 22:45 and lands at 1:20. How long is the flight? => 155 minutes
+read A plane takes off at 22:45 and lands at 1:20. How long is the flight? => 2 hours 35 minutes
 refuse A cyclist starts at 9:40. When does he arrive? => how long he rides
 
 scene mixed
@@ -172,15 +172,14 @@ q: {x:money} => x
 q: {x:mass} => x
 q: {x:len} => x
 q: {x:vol} => x
-set eq = ( equally|evenly|fairly / in equal parts )
 say a group|family|party|team of {k:n} ({P:kind}) pays|has|gets|wins|collects {x:q} (for {_:thing}) => role crew P; t = x; n = k
 say a|the class|team|group|club collects|wins|has|gets {x:q} => t = x
 say {_:thing} costs|is {x:q} => t = x
 say {_:who} has|have {x:q} => t = x
-say (the) {k:n} {P:kind} share|split (the) bill|it|them|cost|money|{_:kind} <eq> => role crew P; known t; new n; n = k; mark even
-say they|we share|split (the) bill|it|them|cost|money <eq> => known n; mark even
+say (the) {k:n} {P:kind} share|split (the) bill|it|them|cost|money|{_:kind} equally|evenly|fairly => role crew P; known t; new n; n = k; mark even
+say they|we share|split (the) bill|it|them|cost|money equally|evenly|fairly => known n; mark even
 say each of (the) {k:n} {P:kind} gives|gets|pays|has the same (amount) => role crew P; known t; new n; n = k; mark even
-say [he|she|i / {_:who}] and his|her|my {k:n} {_:kind} share|split them|it|{_:thing} <eq> => known t; new n; n = k + 1; mark even
+say [he|she|i / {_:who}] and his|her|my {k:n} {_:kind} share|split them|it|{_:thing} equally|evenly|fairly => known t; new n; n = k + 1; mark even
 ask how_much|how_many|what ({_:kind}) does|do each|one|every ( one|person|child|of_them / {P:kind} ) give|get|pay|have => role crew P; marked even; t / n
 read A group of 7 friends pays 91 euros for dinner. They share the bill equally. How much does each pay? => 13 euros
 read A class collects 84 euros. Each of the 21 pupils gives the same. How much does each give? => 4 euros

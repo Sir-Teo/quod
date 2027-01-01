@@ -25,7 +25,7 @@ ask how_many are (still) whole|good|left|fresh|fine|usable|intact|full => known 
 ask how_many {F:kind} are (still) whole|good|left|fresh|fine|usable|intact|full => known bad; test among(n, F) > bad; among(n, F) - bad as F
 read A gardener plants 4 rows of 8 roses and 3 rows of 5 tulips. How many flowers are that? => 47
 twin A gardener plants 4 rows of 8 roses and 2 rows of 5 tulips. How many flowers are that? => 42
-read A school year has 38 weeks with 5 days of 6 lessons. How many lessons is that? => 1140
+read A school year has 38 weeks with 5 days of 6 lessons. How many lessons is that? => 1,140 lessons
 read A box of eggs has 2 rows of 5 eggs. 3 eggs are broken. How many are whole? => 7
 refuse A gardener plants 4 rows of 8 roses and 3 rows of 5 tulips. How many trees are that? => roses are no trees
 refuse A gardener plants 4 rows of 8 roses and 3 rows of 5 tulips. How many roses are left? => nothing went
@@ -67,8 +67,8 @@ meas: {g:len} => g
 meas: {g:time} => g
 ask how_much|how_far|what|how_long|how_heavy is|are|does|did (that|it|this|they|she|he) (drink|eat|carry|swim|run|walk) ( in all / altogether / in total / together / a day ) => t
 ask how_many litres|kilos|metres|km is|are|does|did (that|it|this|they|she|he) (drink|eat|carry|swim|run|walk) ( in all / altogether / in total / together / a day ) => t
-read Vera drinks 3 cups of 200 ml in the morning and 2 cups in the afternoon. How much is that? => 1 litre
-twin Vera drinks 3 cups of 200 ml in the morning and 4 cups in the afternoon. How much is that? => 1.4 litres
+read Vera drinks 3 cups of 200 ml in the morning and 2 cups in the afternoon. How much is that? => 1,000 ml
+twin Vera drinks 3 cups of 200 ml in the morning and 4 cups in the afternoon. How much is that? => 1,400 ml
 refuse Vera drinks 3 cups of 200 ml in the morning and 2 glasses in the afternoon. How much is that? => a glass is no cup
 
 scene handed out

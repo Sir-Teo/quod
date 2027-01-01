@@ -32,7 +32,7 @@ ask how (big|large) is|are the smaller|smallest (part|share) => x * min(p[first]
 ask how (big|large) are the parts|shares => x * p[first], x * p[second]
 read Mix juice and water 2:3 to get 1 litre. How much juice? => 0.4 litres
 twin Mix juice and water 1:3 to get 1 litre. How much juice? => 0.25 litres
-read A water bill of 90 euros is split 2:1. What does each pay? => 60 euros, 30 euros
+read A water bill of 90 euros is split 2:1. What does each pay? => 60 euros and 30 euros
 read Lemonade is 1 part syrup to 6 parts water. How much syrup for 2.1 l lemonade? => 0.3 litres
 read Share 90 euros between Ann and Ben in the ratio 2 to 1. How much does Ann get? => 60 euros
 twin Share 90 euros between Ann and Ben in the ratio 2 to 1. How much does Ben get? => 30 euros
@@ -68,12 +68,13 @@ say {_:thing} costs|is|cost {m:money?} (for {x:n} (of us|people|friends)) => new
 say {_:thing} (of) {m:money?} is paid|shared|split (equally|evenly) (by|between|among) {x:n} {_:kind} => new s; s = m; n = x
 say @who are {x:n} (people|friends|of us) => new n; n = x
 say {x:n} (of (us|them)) ({_:kind}) <not> => known n; k = n - x
-say {x:n} {_:kind} share|split ( the|a bill of ) {m:money?} (for {_:thing}) => new s; s = m; n = x
+say {x:n} {_:kind} share|split ( the|a bill of ) {m:money?} (for {_:thing}) => new s; s = m; n = x; mark bare_too
+say {x:n} {_:kind} share|split ( the|a bill of ) {m:money?} (for {_:thing}) equally|evenly|fairly => new s; s = m; n = x
 say {x:n} {_:kind} order|buy|eat|take|share {y:n} {_:kind} at|for {m:money?} (each) => new s; s = y * m; n = x
 say {x:n} {_:kind} order|buy|eat|take|share {y:n} {_:kind} for {m:money?} each => new s; s = y * m; n = x
 say (,) (but) one of them|us pays|pay {q:times} as much as each|one of the others|other => known n; mark more; f = q
 say (,) (but) one of them|us pays|pay {q:times} as much as the|each|one others|other => known n; mark more; f = q
-ask how_much|what does|do|must|will each|every|everyone|everybody (one|of_them|of_us|friend|person) (have to) pay|get => new k; s / n
+ask how_much|what does|do|must|will each|every|everyone|everybody (one|of_them|of_us|friend) (have to) pay|get => new k; without bare; s / n
 ask how_much|what does|do|must|will each|every (one) of the others|other|rest (have to) pay => known k; s / k
 ask how_much|what does|do|must|will the others|other|rest (have to) pay each => known k; s / k
 ask how_much|what does|do|must|will he|she|this_one (have to) pay => marked more; s * f / (n - 1 + f)

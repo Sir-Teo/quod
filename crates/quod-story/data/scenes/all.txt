@@ -18,7 +18,7 @@
 #   ("?": or without one, where the story has only one unit for it), :clock, :nth, :day (its number), :date ("Monday", "May", "yesterday", "evening" as a name), :each ("a day", "every 3 hours"), :unit,
 #   {A:who} a person, {A:thing} a person or thing, {K:kind} things without an article, :period ("day", "week"), {X:phrase} up to five words that come back,
 #   {_:thing} somebody or something that has no part in the sums.
-# Acts: x = SUM it is so; x := SUM from now on; test (a number that is tested did its part), new, known, still (told and not changed), moved, differ, kin (K F: K are F, as roses are flowers), male, female, never K WORDS (K is none of these), then W and then at W (when it changed last, and whether that is asked),
+# Acts: x = SUM it is so; x := SUM from now on; test (a number that is tested did its part), new, known, still (told and not changed), moved, differ, kin (K F: K are F, as roses are flowers), male, female, never K WORDS (K is none of these), just K WORDS (K is one of these), then W and then at W (when it changed last, and whether that is asked),
 #   by A, self A (the owner or a taker, the owner only), some K, all F (of what is counted), role, mark and marked (a mark has to be asked for; one with _too need not), without (no such mark), assume TEXT, aside (needed for nothing).
 #   x[A] is a quantity of A, x[^A] of its opposite (boy, girl). Functions: old first value, sum only count of all x[..], among(x, F) the sum where all are F, pow, up, down, root, max, min, abs, or, lcm,
 #   gap (between two times of day), in(a, b) how many b are in a. A unit by its name (litre, square_metre) is one of it.

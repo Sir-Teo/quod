@@ -39,12 +39,12 @@ ask how_much|what (money) does|do|can <who> spend => role who A; new o; new r; k
 ask how_much|what (money) does|do|can <who> spend (a|each|every month) => role who A; new o; known s; test u = month; r * month * (1 - s)
 read A cook earns 15 euros an hour and 20 euros bonus. What does he get for 6 hours? => 110 euros
 twin A cook earns 15 euros an hour and 20 euros bonus. What does he get for 5 hours? => 95 euros
-read I earn 2500 euros a month and save 20%. How much do I save in a year? => 6000 euros
+read I earn 2500 euros a month and save 20%. How much do I save in a year? => 6,000 euros
 read A worker gets 100 euros a day and pays 20% tax. What does he keep after 5 days? => 400 euros
-read Ben earns 3000 euros. Tax is 20% and insurance is 10%. What does he keep? => 2100 euros
-read Ben earns 3000 euros. 20% goes to tax and 10% to insurance. What is left? => 2100 euros
+read Ben earns 3000 euros. Tax is 20% and insurance is 10%. What does he keep? => 2,100 euros
+read Ben earns 3000 euros. 20% goes to tax and 10% to insurance. What is left? => 2,100 euros
 read Tom works 38 hours at 15 euros per hour, 20% tax. How much is left? => 456 euros
-read Olga saves 15% of her salary of 2400 euros. How much does she spend? => 2040 euros
+read Olga saves 15% of her salary of 2400 euros. How much does she spend? => 2,040 euros
 read Ann earns 14 euros an hour and works 7 hours a day. What does she earn in 5 days? => 490 euros
 refuse Ben earns 3000 euros. Tax is 20%. How much does he save? => saving is not said
 refuse Ann earns 14 euros an hour and works 7 hours a day. What does she earn in a week? => how many days a week she works

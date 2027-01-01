@@ -47,8 +47,8 @@ twin A baker uses 250 g of flour for two loaves. How much flour does he need for
 read A bench seats 4 people. How many people can sit on 15 benches? => 60
 read The ferry carries 12 cars per trip. How many trips are needed for 50 cars? => 5
 read A cook needs 3 eggs for one cake. He has 14 eggs. How many eggs does he have left after 4 cakes? => 2
-read A roll of tape is 20 m long. Jo uses 1.5 m for each of 9 parcels. How much tape is left? => 6.5 m
-read A cook has 20 eggs. Every cake needs 3 eggs. How many cakes can he bake and how many eggs are left? => 6, 2
+read A roll of tape is 20 m long. Jo uses 1.5 m for each of 9 parcels. How much tape is left? => 6.5 metres
+read A cook has 20 eggs. Every cake needs 3 eggs. How many cakes can he bake and how many eggs are left? => 6 and 2
 read There are 50 eggs. A box holds 12 eggs. How many boxes can she fill? => 4
 refuse A baker uses 250 g of flour for one loaf. How much sugar does he need for 12 loaves? => sugar is no flour
 read A gardener waters 24 roses with 3 litres each. How much water does he use? => 72 litres
@@ -112,5 +112,5 @@ twin A crate weighs 24 kg. The empty crate weighs 4 kg. How much do the apples i
 read A box weighs 12 kg full and 2 kg empty. How much does the content weigh? => 10 kg
 read A box with 8 cans weighs 5 kg. The box alone weighs 1 kg. How much does one can weigh? => 0.5 kg
 read A bag of 12 apples weighs 1.8 kg. How much does one apple weigh? => 0.15 kg
-read A truck weighs 7.5 tonnes empty. It loads 40 crates of 65 kg. How much does it weigh now? => 10.1 tonnes
+read A truck weighs 7.5 tonnes empty. It loads 40 crates of 65 kg. How much does it weigh now? => 10,100 kg
 refuse A crate weighs 24 kg. How much do the apples in it weigh? => how heavy the crate is

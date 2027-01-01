@@ -266,6 +266,7 @@ impl State {
                 if *at { if self.roles.get("last time") != Some(&w) { return Err(Off) } } else { self.roles.insert("last time".into(), w); }
             }
             Act::Never(n, v) => if let Some((_, Got::K(k))) = env.iter().find(|x| x.0 == *n) { if v.iter().any(|w| k.rsplit(' ').next() == Some(w)) { return Err(Off) } },
+            Act::Only(n, v) => if let Some((_, Got::K(k))) = env.iter().find(|x| x.0 == *n) { if !v.contains(k) { return Err(Off) } },
             Act::Sex(sex, a) => match env.iter().find(|x| x.0 == *a) { Some((_, Got::K(k))) if find::sex(k) == *sex => {} _ => return Err(Off) },
             Act::Kin(a, b) => { let (a, b) = (State::key("", &Some(a.clone()), env)?, State::key("", &Some(b.clone()), env)?); if !kin(a.trim_matches(['[', ']']), b.trim_matches(['[', ']'])) { return Err(Off) } }
             Act::Differ(a, b) => if State::key("", &Some(a.clone()), env)? == State::key("", &Some(b.clone()), env)? { return Err(Off) },
@@ -443,6 +444,8 @@ fn all(text: &str, free: &dyn Fn(&Scene) -> bool, mut ends: Option<&mut Vec<Stri
         // "pounds" of money and of weight: both, and then a bare number has none of them
         if (i > 0 && (v[i - 1].num().is_some() || ["a", "an", "per"].contains(&v[i - 1].w.as_str())) || ["how"].contains(&v[i.saturating_sub(2)].w.as_str())) && !units.contains(u) { units.push(u.clone()) }
     } } }
+    // Seven euros and three dollars: nobody says what one is worth in the other
+    if units.iter().filter(|u| u.dims == dim("money") && u.size >= int(1)).count() > 1 { return out }
     let clocks = toks().any(|t| matches!(t.k, Kind::Time(_, false)));
     // Lengths in cm: the area in square cm
     let mut shown = units.clone();
