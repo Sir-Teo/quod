@@ -56,6 +56,13 @@ pub fn turn(sentences: &[&str]) -> Option<(String, String)> {
         let hit = |w: &[String]| (0..w.len()).any(|k| fits(row, &w[k..]));
         if *q { hit(&asked.1).then_some(asked.0) } else { all.iter().find(|s| hit(&s.1)).map(|s| s.0) }
     };
+    // A note of 10 does not pay for 13.60
+    let short = |w: &[String]| {
+        let n = |x: &String| x.parse::<f64>().ok();
+        let note = (0..w.len()).find_map(|k| { let v = n(w.get(k + 2)?)?; (w[k] == "with" && w[k + 1] == "a" && w[k + 3..].iter().take(2).any(|x| matches!(x.as_str(), "note" | "bill" | "coin"))).then_some((k, v)) })?;
+        w[..note.0].iter().filter_map(n).any(|p| p > note.1).then_some(())
+    };
+    if let Some(s) = all.iter().find(|s| short(&s.1).is_some()) { return Some((s.0.trim().to_string(), "What is given is less than the price, so there is no change".into())) }
     turns().iter().find_map(|t| {
         let first = find(t.needs.first()?)?;
         (t.needs.iter().all(|n| find(n).is_some()) && !t.but.iter().any(|n| find(n).is_some())).then(|| (first.trim().to_string(), t.why.clone()))
@@ -75,6 +82,9 @@ mod tests {
         assert!(hit(&["Tom and his 3 friends share 24 sweets.", "How many does each child get?"]));
         assert!(hit(&["A mug costs 4 euros.", "Ann buys 5 mugs and gives 2 back.", "How much does she pay?"]));
         assert!(hit(&["A mug costs 4 euros and Ann buys 5 mugs instead of 3, how much does she pay"]));
+        for t in [&["A tank is half full.", "20 litres are added.", "How much is in it?"][..], &["A tank loses 1.5 litres an hour.", "How much is in it after a day?"], &["A train goes at 100 km/h.", "How far does it go?"], &["Each of 5 children has 2 friends.", "How many friends are there?"],
+            &["A worker earns 2400 euros a month.", "How much does he save in a year?"], &["Mia pays 13.60 euros with a 10 euro note.", "How much change does she get?"], &["A shirt costs 35 euros after it was reduced.", "What was the price before?"]] { assert!(hit(t), "{t:?}") }
+        for t in [&["A tank holds 60 litres.", "It is half full.", "20 litres are added.", "How much is in it?"][..], &["A train goes at 100 km/h for 3 hours.", "How far does it go?"], &["A train goes at 100 km/h.", "How far does it go in 2 hours?"], &["A shirt costs 35 euros after it was reduced by 20%.", "What was the price before?"]] { assert!(!hit(t), "{t:?}") }
         assert!(!hit(&["Three friends share 24 sweets.", "How many does each child get?"]));
         assert!(!hit(&["Ann pays 4 euros with a 10 euro note.", "How much does she get back?"]));
     }

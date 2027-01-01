@@ -29,7 +29,7 @@ fn a_guess_has_no_grade() {
         let mut brain = s.kernel();
         // The cards that come later do not bring the grade back
         let p = open(&s, q, &context(), &mut brain).0.finish(&mut brain);
-        if let Some(a) = &p.answer { assert!(p.reading.corrected.is_empty() || a.grade == Grade::NO_CLAIM, "{q}: {:?}", a.grade) }
+        if let Some(a) = &p.answer { assert!(p.reading.corrected.iter().all(|(a, b)| quod_ask::sure(a, b)) || a.grade == Grade::NO_CLAIM, "{q}: {:?}", a.grade) }
     }
 }
 /// What a wording left out hangs on the sentence and the question made from it, and on nothing that was asked before.

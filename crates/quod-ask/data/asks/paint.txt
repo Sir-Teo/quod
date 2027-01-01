@@ -1,0 +1,40 @@
+# Paint, plaster or varnish for an area, or for the walls of a room, in so many coats.
+frame Paint for an area
+key paint varnish primer plaster stain lacquer
+q area in:m^2 area
+q coats number number of coats
+q spread in:m^2 area that a litre covers
+q paint in:l paint
+q length in:m length of the room
+q width in:m width of the room
+q height in:m height of the room
+q tin in:l paint in a tin
+q tins count number of tins
+rule area = 2*(length + width)*height
+rule paint = area*coats/spread
+rule area = paint*spread/coats
+rule tins = paint/tin
+unless coats = 1 | One coat. For two, say "with two coats"
+check area > 0 | The area has to be more than 0
+check spread > 0 | A litre has to cover something
+note area | These are the four walls, with no door or window taken off and without the ceiling.
+note paint | With a room, the four walls are meant: no door or window is taken off, and the ceiling is not counted.
+tell (for|covering|to cover|to paint|on) [a|an|the] [wall|area|ceiling|fence|floor|walls|surface] [of] {area} [of] [wall|walls|ceiling|fence|floor|surface]
+tell (a|an|the|my) (wall|area|ceiling|fence|floor|surface) [is|of|has] {area}
+tell [for|to paint] [a|an|the|my] [room|bedroom|kitchen|living room|office] [of|measuring|is] {length} (by|x|×) {width} (by|x|×) {height} [room|bedroom]
+tell [for|to paint] [a|an|the|my] [room|bedroom|kitchen|living room|office] [of|measuring|is] {length} (by|x|×) {width} [and|with] {height} (high|tall) [room|bedroom]
+tell [with|in|needs|needing|at] {coats} (coats|coat|layers|layer) [of paint]
+tell (painted|painting [it]) twice => coats = 2
+tell [at|if|when|where] [a|one|each|1|the] [litre|liter|l] [of paint] [paint|it] [covers|does|is enough for] {spread} [(per|a|each) (litre|liter|l)]
+tell [with|in] (tins|cans|buckets|pots) of {tin}
+tell [with|in] {tin} (tins|cans|buckets|pots)
+ask paint: how (much|many) [(litres|liters) of] (paint|varnish|primer|plaster|stain|lacquer) [(do|will|would) (i|we|you) need|is needed|does it need]
+ask paint: how many (litres|liters) [of (paint|varnish|primer|plaster|stain|lacquer)] [(do|will|would) (i|we|you) need|are needed|does it need]
+ask paint: paint [needed]
+ask tins: how many (tins|cans|buckets|pots) [of (paint|varnish|primer|stain|lacquer)] [(do|will|would) (i|we|you) need|are needed]
+= how much paint for 48 m^2 with two coats at 8 m^2 per litre | 12 litres
+= paint for a room 4 by 5 by 2.5 m at 10 m2 per litre | 4.5 litres
+= How many litres of paint do I need for a wall of 30 m2 if a litre covers 12 m2? | 2.5 litres
+= how many tins of paint for 90 m2 in 3 coats at 10 m2 per litre with 2.5 l tins | 11
+! how much paint for a room 4 x 5 m
+! who painted the night watch

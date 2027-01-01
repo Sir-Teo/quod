@@ -4,7 +4,7 @@
 //!
 //! `honest` and `lettered` keep the other half of the promise for all readers: a sentence of which a word was replaced or left out gets
 //! an answer without a grade, and one of which a word was taken for a letter gets none.
-use crate::page::{Grade, Page};
+use crate::page::{Grade, Page, Problem};
 use crate::teller::{Pair, Turn};
 use crate::words::fits;
 use quod_area::unit::{self, Unit};
@@ -482,10 +482,28 @@ pub fn left(from: &str, made: &str) -> Vec<String> {
     let near = [crate::plainly::polite(from), from].into_iter().find_map(words);
     near.or_else(|| crate::plainly::others(from).iter().find_map(|t| words(t))).unwrap_or_default()
 }
+/// "How many litres" is answered in litres, or in something else that holds water, and never in metres.
+fn crossed(p: &Page) -> Option<String> {
+    let a = p.answer.as_ref().filter(|a| a.lines.len() == 1)?;
+    let low = p.query.to_lowercase();
+    let w: Vec<&str> = low.strip_prefix("how many ")?.split(' ').map(|w| w.trim_end_matches(['?', ',', '.'])).collect();
+    let asked = (1..=w.len().min(3)).rev().find_map(|n| unit::unit(&w[..n].join(" ")).filter(|u| u.coin.is_none() && u.dim.iter().any(|d| *d != 0)).map(|u| (n, u)))?;
+    // "How many pounds" is about money as well, and "how many litres per 100 km" about a rate
+    if matches!(w[0], "pound" | "pounds" | "points" | "point" | "stone" | "a" | "in" | "times" | "cup" | "cups" | "feet" | "hands") || w.get(asked.0).is_some_and(|w| matches!(*w, "per" | "a" | "an" | "each" | "every" | "of") || w.starts_with('/')) { return None }
+    let text = &a.lines[0].text;
+    let shown = a.unit.clone().or_else(|| text.trim_start_matches(['≈', ' ']).split_once(' ').filter(|(n, _)| Rat::parse(&n.replace(',', "")).is_some()).map(|x| x.1.to_string()))?;
+    let u = unit::unit(&shown).filter(|u| u.dim.iter().any(|d| *d != 0) && u.coin.is_none())?;
+    let name = w[..asked.0].join(" ");
+    (u.dim != asked.1.dim && !shown.contains(w[0].trim_end_matches('s'))).then(|| format!("The question is how many {name}, and what was worked out from it is in {shown}: {text}. That is an answer to something else. What is missing here, or said in a way that was not understood, is how the two go together"))
+}
 /// The grade is about the arithmetic. Where a word was replaced by another one or not used at all, nobody knows whether this was the
 /// question, so the answer stays without a grade and the page says why.
 pub fn honest(p: &mut Page) {
-    let guess = !p.reading.corrected.is_empty() || !p.reading.left.is_empty();
+    if let Some(m) = crossed(p) {
+        *p = Page { problem: Some(Problem { message: m, word: None, nearest: vec![] }), ..Page::of(&p.query) };
+        return;
+    }
+    let guess = p.reading.corrected.iter().any(|(a, b)| !crate::words::sure(a, b)) || !p.reading.left.is_empty();
     // That only one of two readers understood a story says more about it
     let Some(a) = p.answer.as_mut().filter(|a| guess && a.reason != crate::told::ONE) else { return };
     const WHY: &str = "The question was guessed, so its answer has no grade";
@@ -605,6 +623,12 @@ mod tests {
         ] {
             assert_eq!(asked(t), q, "{t}");
         }
+    }
+    #[test]
+    fn the_answer_has_the_unit_of_the_question() {
+        let page = |q: &str, l: &str| { let mut p = crate::read::page(q, crate::found::Found::new("x", "x").answer("x", vec![l.into()], Grade::EXACT, "x")).0; honest(&mut p); p.answer.is_some() };
+        for (q, a) in [("how many litres for 300 miles", "10 m"), ("how many hours to fill a tank", "12 kg"), ("how many square metres is that", "4 m")] { assert!(!page(q, a), "{q}") }
+        for (q, a) in [("how many litres for 300 miles", "10 gallons"), ("how many minutes is that", "2 hours"), ("how many litres per 100 km", "3 km"), ("how many apples", "3 kg"), ("how many pounds", "3 m"), ("litres for 300 miles", "10 m"), ("how many km", "12")] { assert!(page(q, a), "{q}") }
     }
     #[test]
     fn asked_back() {

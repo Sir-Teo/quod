@@ -1,0 +1,118 @@
+# Sentences that ask the same as a shorter one which is understood. Read from the top; the first that fits is taken.
+# pattern => the other sentence | what the page says about it
+# The patterns are those of words.rs (`fits`): # a number, * words, (a) may be missing, a|b one of them.
+# {$1-1} is worked out, in whole numbers; "where $1 < 367" has to hold. Under each stand sentences that it is for, and after ! some that it leaves alone.
+
+# ---------- one number from another ----------
+(what|which) (number) (must|should|do|can|shall|would|has) (i|you|we|be) (have|need) (to) (be) add|added to * to get|obtain|reach|make|have|give|be|is (a) (total) (of) # => $2 - ($1)
+= what must I add to 37 to get 100 => 100 - (37)
+= What should be added to 2/3 to get 1? => 1 - (2/3)
+= what do I need to add to 2.5 to make 7 => 7 - (2.5)
+= what number do you add to -5 to get 8 => 8 - (-5)
+(what|which) (number) (must|should|do|can|shall|would|has) (i|you|we|be) (have|need) (to) (be) subtract|subtracted from * to get|obtain|reach|make|have|give|be|is # => $1 - ($2)
+= what must be subtracted from 100 to get 37 => 100 - (37)
+(what|which) (number) (must|should|do|can|shall|would|has) (i|you|we|be) (have|need) (to) (be) multiply|multiplied * by to get|obtain|reach|make|have|give|be|is # => ($2) / ($1)
+by what|which (number) must|should|do|can|shall|has (i|you|we) (have|need) (to) multiply * to get|obtain|reach|make|have|give|be|is # => ($2) / ($1)
+by what|which (number) must|should|has # (to) be multiplied to get|obtain|reach|make|have|give|be|is # => ($2) / ($1)
+= what do I multiply 8 by to get 100 => (100) / (8)
+= by what number must 12 be multiplied to get 300 => (300) / (12)
+(what|which) (number) (must|should|do|can|shall|would|has) (i|you|we|be) (have|need) (to) (be) divide|divided * by to get|obtain|reach|make|have|give|be|is # => ($1) / ($2)
+by what|which (number) must|should|do|can|shall|has (i|you|we) (have|need) (to) divide * to get|obtain|reach|make|have|give|be|is # => ($1) / ($2)
+by what|which (number) must|should|has # (to) be divided to get|obtain|reach|make|have|give|be|is # => ($1) / ($2)
+= by what must 84 be divided to get 7 => (84) / (7)
+how many times can|could (you|i|we|one) (subtract) # (be) (subtracted) from # => $2 divided by $1 with remainder | After the first time it is no longer $2, as a joke has it. Meant is how many times until nothing is left to take it from
+= how many times can you subtract 5 from 25 => 25 divided by 5 with remainder
+how often|many (times) does|do|can|will # fit|go|fits (into|in) # => $2 divided by $1 with remainder
+= how often does 6 fit into 45 => 45 divided by 6 with remainder
+(by) how much (more|greater|larger|bigger|higher) is * greater|larger|bigger|more|higher than * => ($1) - ($2)
+= by how much is 75 greater than 48 => (75) - (48)
+(by) how much (less|smaller|lower) is * less|smaller|lower|fewer than * => ($2) - ($1)
+= by how much is 3/4 less than 7/8 => (7/8) - (3/4)
+# less # => $1 - $2
+= 20 less 7 => 20 - 7
+# less than x|n is|equals|= # => solve x - $1 = $2
+# more than x|n is|equals|= # => solve x + $1 = $2
+= 5 less than x is 12 => solve x - 5 = 12
+(what|which) (number) (is|lies) (exactly) halfway|half-way|midway|exactly between # and # => average of $1 and $2
+= which number is exactly between 3/4 and 7/8 => average of 3/4 and 7/8
+= what is halfway between 3 and 10 => average of 3 and 10
+! numbers between 3 and 10
+! between 3 and 10
+increase # by # => $1 + $2 | By a number it is added. For a share write the sign: increase $1 by $2%
+raise # by # => $1 + $2 | By a number it is added. For a share write the sign: increase $1 by $2%
+decrease|reduce|lower # by # => $1 - $2 | By a number it is taken away. For a share write the sign: decrease $1 by $2%
+= increase 50 by 10 => 50 + 10
+= decrease 80 by 15 => 80 - 15
+! increase 50 by 10%
+divide # by # and|then (then) add # => $1/$2 + $3
+divide # by # and|then (then) subtract # => $1/$2 - $3
+multiply # by # and|then (then) add # => $1*$2 + $3
+multiply # by # and|then (then) subtract # => $1*$2 - $3
+add # and # and|then (then) multiply (it|the) (sum|result) (by) # => ($1 + $2)*$3
+add # and # and|then (then) divide (it|the) (sum|result) (by) # => ($1 + $2)/$3
+subtract # from # and|then (then) multiply (it|the) (result|difference) (by) # => ($2 - $1)*$3
+= divide 84 by 7 and add 3 => 84/7 + 3
+= multiply 6 by 7 then subtract 2 => 6*7 - 2
+= add 3 and 4 and multiply by 5 => (3 + 4)*5
+(what) number|amount added to # makes|gives|is|equals # => $2 - ($1)
+= what number added to 15 makes 42 => 42 - (15)
+(what) (is) # increased by # => $1 + $2 | By a number it is added. For a share write the sign: $1 increased by $2%
+(what) (is) # decreased|reduced by # => $1 - $2 | By a number it is taken away. For a share write the sign: $1 decreased by $2%
+= what is 40 increased by 15 => 40 + 15
+! 40 increased by 15%
+
+# ---------- whole numbers ----------
+(what) (is) (find) (the) number of distinct|different|unique prime factors|divisors (of|in) # => PrimeNu[$1] | Each prime counts once. Counted as often as it occurs, ask for the number of prime factors of $1
+how many distinct|different|unique prime factors|divisors (does|do|has|are) (there) (of|in) # (have|has) => PrimeNu[$1] | Each prime counts once. Counted as often as it occurs, ask for the number of prime factors of $1
+(what) (is) (find) (the) (total) number of prime factors (of|in) # => PrimeOmega[$1] | Each prime counts as often as it occurs in the product. Counted once each, ask for the number of different prime factors of $1
+how many prime factors (does|do|has|are) (there) (of|in) # (have|has) => PrimeOmega[$1] | Each prime counts as often as it occurs in the product. Counted once each, ask for the number of different prime factors of $1
+= number of prime factors of 360 => PrimeOmega[360]
+= how many prime factors does 360 have? => PrimeOmega[360]
+= how many different prime factors has 360 => PrimeNu[360]
+= number of distinct prime factors of 84 => PrimeNu[84]
+! prime factors of 360
+(what) (is) (the) (find) (number) (how) (many) (of) (integer) partitions (are) (there) (of) # into (exactly) # (positive) parts|summands|pieces|addends where $2 <= 60 => Length[IntegerPartitions[$1, {$2}]] | The order of the parts does not matter. Where it does, they are compositions
+= how many partitions of 10 into 3 parts => Length[IntegerPartitions[10, {3}]]
+= number of partitions of 10 into exactly 3 parts => Length[IntegerPartitions[10, {3}]]
+(what) (is) (the) (find) (number) (how) (many) (of) compositions (are) (there) (of) # into (exactly) # (positive) parts|summands|pieces|addends => Binomial[$1 - 1, $2 - 1] | The order of the parts matters, and each part is 1 or more. $2 parts need $2 - 1 cuts among the $1 - 1 gaps between $1 ones
+= how many compositions of 10 into 3 parts => Binomial[10 - 1, 3 - 1]
+! how many partitions of a set of 5 into 3 parts
+(what|which|find) (is) (a|the) (smallest|least|lowest|number) (positive|whole|natural) (number|integer) (is|that) (is) divisible by|by-all|by-both (of) # and # => lcm of $1 and $2 | Every multiple of it is divisible by them as well, and it is the smallest above 0
+(what|which|find) (is) (a|the) (smallest|least|lowest|number) (positive|whole|natural) (number|integer) (is|that) (is) divisible by|by-all|by-both (of) # # and # => lcm of $1, $2, $3 | Every multiple of it is divisible by them as well, and it is the smallest above 0
+(what|which|find) (is) (a|the) (smallest|least|lowest|number) (positive|whole|natural) (number|integer) (is|that) (is) divisible by|by-all|by-both (of) # # # and # => lcm of $1, $2, $3, $4 | Every multiple of it is divisible by them as well, and it is the smallest above 0
+= what number is divisible by 2, 3, 5 and 7 => lcm of 2, 3, 5, 7
+= which number is divisible by 6 and 8 => lcm of 6 and 8
+! which of 12, 15, 20 is divisible by 2 and 3
+! is 36 divisible by 4 and 9
+
+# ---------- days ----------
+(what) (date) (is) (the) day (number) # of|in (the) (year) # where $1 < 366 => January 1, $2 + {$1-1} days
+(what) (date) (is) (the) # day of|in (the) (year) # where $1 < 366 => January 1, $2 + {$1-1} days
+= day 200 of 2027 => January 1, 2027 + 199 days
+= what date is the 60th day of 2026 => January 1, 2026 + 59 days
+= what date is day 100 of 2026 => January 1, 2026 + 99 days
+
+# ---------- things of a size ----------
+ratio (of|between) # * to|and|: # * => ($1 $2) / ($3 $4)
+= ratio of 1 mile to 1 km => (1 mile) / (1 km)
+= ratio 3 m to 50 cm => (3 m) / (50 cm)
+! ratio of 3 apples to 5 pears
+how many decibels|db (is|are) (a) twice|double|doubling|doubled (of) (the) sound|acoustic (power|intensity|energy) => 10*Log[10, 2.0] | Twice the power or intensity. Twice the sound pressure is 6.02 dB
+= how many decibels is twice the sound power => 10*Log[10, 2.0]
+(how) (many) # person|seat|seater tables|buses|cars|boats|vans|taxis|tents (are) (needed) (do) (i|we) (need) (for) # people|guests|persons|pupils|students|passengers|children => Ceiling[$2/$1] | Everybody has a place, so the last one may not be full
+how many tables|buses|cars|boats|vans|taxis|tents|coaches|minibuses (of|with|for|that-seat|seating) # (seats|people|persons|places|passengers|each) (are) (needed) (do) (i|we) (need) (for) # people|guests|persons|pupils|students|passengers|children => Ceiling[$2/$1] | Everybody has a place, so the last one may not be full
+= 4-person tables for 30 people => Ceiling[30/4]
+= how many buses of 50 seats for 320 pupils => Ceiling[320/50]
+average|mean (cost|price) (per) (share|piece|unit|item) (of|for) (i|bought) (bought) # * at # (each) and # * at # (each) => average of $3 and $6 weighted $1 and $4
+= average cost of 10 shares at 20 and 30 shares at 28 => average of 20 and 28 weighted 10 and 30
+= average price for 5 kg at 2 and 15 kg at 4 => average of 2 and 4 weighted 5 and 15
+
+how many payments|instalments|installments|rates (of) # (each) (do) (i) (need) (are) (needed) (to) (pay|repay|clear|cover|reach|pay-off) (a|the) (debt|loan|bill|price) (of) # => Ceiling[$2/$1] | Without interest. The last one may be smaller
+= how many payments of 75 to pay 900 => Ceiling[900/75]
+(what) (is) (the) depreciation|value of a|the|my # car|van|bike|boat|machine|laptop|phone|computer at|with|losing # (a|per|each|every) (year) after|over|in # years => $1 * (1 - $2)^$3 | It loses the same share of what it is still worth every year
+= value of a 20000 car at 15% a year after 5 years => 20000 * (1 - 15/100)^5
+
+# ---------- formulas ----------
+(find) (what) (are) (is) (the) (all) (real) fixed points|point of (the) (function|map) (f(x)) (=) * => solve $1 = x | A fixed point is a number that the function gives back as it is
+= fixed points of x^2 - 2 => solve x^2 - 2 = x
+= fixed point of cos x => solve cos x = x

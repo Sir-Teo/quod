@@ -70,7 +70,7 @@ The order is fixed and the first reader that understands the whole text answers.
 4. Wordings that would be misread are put into a form that means the same, and the page says so if the meaning was chosen: `6x^2/2x` is `6x^2/(2x)` because the letter stands above and below the line, and `E` and `I` are quantities in `solve V = IR for I`.
 5. Texts that mean two things are settled by a list with one rule each: Mercury is the planet, `12/3/2024` is a date, `2, 5, 8, 11` is a sequence, `ln x^2` is `ln(x^2)`. The page names the rule and links to the other reading.
 6. Phrases of this crate; then money, dates and chance (`quod-life`); then facts (`quod-facts`); then school notation. If another reader gets a different number from the same text, the page links to it.
-7. The same with the words in another order ("x^2 - 9 factor") or in the words of `claims`, `wording`, `everyday` and `school`, then with misspelt words corrected. A correction is always shown.
+7. The same with the words in another order ("x^2 - 9 factor") or in the words of `claims`, `wording`, `everyday` and `school`, then with misspelt words corrected. A correction is always shown. It costs the answer its grade unless what was typed is no word at all and only one known word is near it: "derivitive" can be nothing else, "friction" is no misspelt "fraction" (`data/slips.txt`, made by `scripts/ask/slips.py`).
 8. Otherwise the page says why there is no answer, or names the word that was not understood and offers up to three questions that do work. Each was tried before it is offered.
 
 No reader may skip a word. A phrase has to fit the text from beginning to end, and only words that carry no meaning ("please", "the") may be optional in it.
@@ -79,6 +79,9 @@ The phrases are sorted by subject, one file each in `crates/quod-ask/src`:
 
 | File | Reads |
 |---|---|
+| `asks/frames` | situations with several quantities: bought and sold, a change in percent, growth, loans, saving, fuel, break-even, paint. Each is a file in `data/asks/` with its quantities, rules, sentences and examples; the word of the question names the quantity, every word and every number needs a place, and two readings that differ give no answer |
+| `asks/roots` | what stands under a root: a unit (`square root of 50 m^2`), or a sum whose end was not said, which is asked back |
+| `asks/same` | `data/asks/same.txt`: sentences that ask the same as a shorter one (`what must I add to 37 to get 100`), limits in which n counts, and a word of school before a formula in the language |
 | `claims` | somebody's own result: "is 3/4 + 1/2 = 4/6 right" |
 | `wording` | other ways to ask the same, small questions, and reasons for questions that nobody can answer |
 | `graph` | pictures |

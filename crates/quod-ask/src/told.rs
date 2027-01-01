@@ -25,6 +25,8 @@ use quod_story::{Outcome, Reading as Account};
 /// calculator. So is whatever has the signs of a formula.
 pub(crate) fn story(t: &str) -> bool {
     if t.len() < 2000 && quod_story::ranked(t) { return true }
+    // The power of a unit belongs to a story, any other one to a formula
+    let t = &measured(t);
     if t.len() > 2000 || t.contains(['=', '^', '[', ']', '{', '}', '<', '>', '\\', '"', '|', '\n', '≤', '≥']) || !roles::tells(t) { return false }
     if data(t) { return false }
     let low = t.to_lowercase();
@@ -33,6 +35,13 @@ pub(crate) fn story(t: &str) -> bool {
     if sentences(t).len() < 2 && told.first().is_some_and(|s| !s.contains(|c: char| c.is_ascii_digit())) { return false }
     // To be tells nothing by itself, and "30 is what percent of 120" need not wait for the list of verbs
     sentences(t).len() > 1 || told.iter().any(|s| s.split(|c: char| !c.is_alphabetic() && c != '\'').any(|w| !BE.contains(&w) && quod_story::verb(w)))
+}
+/// "84 m^2" without the sign of a power
+fn measured(t: &str) -> String {
+    if !t.contains('^') { return t.into() }
+    let unit = |w: &str| ["^2", "^3"].iter().any(|p| w.trim_end_matches(['.', ',', '?', ';']).strip_suffix(p).is_some_and(|u| unit::unit(u).zip(unit::unit("m")).is_some_and(|(u, m)| u.dim == m.dim)));
+    let w: Vec<&str> = t.split(' ').collect();
+    w.iter().enumerate().map(|(k, x)| if k > 0 && number(w[k - 1]).is_some() && unit(x) { x.replace('^', "") } else { x.to_string() }).collect::<Vec<_>>().join(" ")
 }
 const BE: [&str; 6] = ["", "is", "are", "was", "were", "be"];
 /// Points, tables, rows of values and the moves of a game are given, not told
@@ -60,10 +69,29 @@ fn heard(text: &str) -> Outcome {
 /// What the page of a story says, after both kinds of readers were asked. `others` asks all those that have no part in the tally:
 /// the areas, and the older readers of this crate. None: this is no story, and nobody but them is to be asked.
 pub fn told(text: &str, others: impl FnOnce() -> Asked) -> Option<Asked> {
-    let mine = if roles::plain(text) { None } else { counted(text) };
+    // What a question of a known shape asks for is read from its own words. In a story it is one of the two readers
+    let mut others = Some(others);
+    let mut others = || others.take().map_or_else(|| Asked::done(Page::of(text)), |f| f());
+    if !story(text) {
+        if let Ok(a) | Err(Some(a)) = crate::asks::asked(text, &mut others) { return Some(a) }
+    }
+    // A question that is the same as a shorter one is asked as that one, and not read as a story of things
+    let mine = if roles::plain(text) || !story(text) && crate::asks::same::known(text) { None } else { counted(text) };
     if !story(text) { return mine.map(Asked::done) }
-    let new = heard(text);
-    let mut a = mine.map_or_else(others, Asked::done);
+    // Who knows the shape of the question has a place for each word and each number in it, and needs nobody who confirms the reading, as
+    // long as nobody comes to something else
+    let shaped = crate::asks::shaped(text);
+    if let (Some(x), Some(y)) = (shaped.as_ref().and_then(|p| p.answer.as_ref()), mine.as_ref().and_then(|p| p.answer.as_ref())) {
+        let first = |a: &Answer| amounts(&headline(a)).into_iter().next();
+        if !first(x).zip(first(y)).is_some_and(|(a, b)| equal(&a, &b)) {
+            let message = format!("This can be read in two ways, and they come to different results: {} is {}, and the count of what is told ends at {}. Say in other words what is wanted.", x.title.to_lowercase(), headline(x), headline(y));
+            return Some(Asked::done(Page { problem: Some(Problem { message, word: None, nearest: vec![] }), ..Page::of(text) }));
+        }
+    }
+    let new = stops(heard(text));
+    let sure = match &new { Outcome::NotRead { why, .. } => !quod_story::doubt(why), Outcome::NotStory => true, _ => false };
+    if sure && shaped.is_some() { return shaped.map(Asked::done) }
+    let mut a = shaped.or(mine).map_or_else(others, Asked::done);
     settle(text, &mut a, new);
     Some(a)
 }
@@ -77,12 +105,14 @@ fn counted(text: &str) -> Option<Page> {
     f = t.notes.into_iter().fold(f, |f, n| f.note(n));
     Some(read::page(text, f).0)
 }
-fn settle(text: &str, a: &mut Asked, new: Outcome) {
-    // Whoever stops in the middle has not found that the story is open, only that it goes on in a way he cannot follow
-    let new = match new {
+/// Whoever stops in the middle has not found that the story is open, only that it goes on in a way he cannot follow
+fn stops(new: Outcome) -> Outcome {
+    match new {
         Outcome::Open(why, before) => match before.lines.iter().find(|l| l.read.is_empty()).map(|l| l.sentence.clone()) { Some(sentence) => Outcome::NotRead { sentence, why, before }, None => Outcome::Open(why, before) },
         o => o,
-    };
+    }
+}
+fn settle(text: &str, a: &mut Asked, new: Outcome) {
     let said = a.page.answer.as_ref().filter(|x| !x.lines.is_empty()).map(headline);
     let refuse = |a: &mut Asked, message: String, cards: Vec<Card>| *a = Asked::done(Page { problem: Some(Problem { message, word: None, nearest: vec![] }), cards, ..Page::of(text) });
     match (said, new) {
@@ -319,6 +349,8 @@ fn agree(old: &Answer, r: &Account) -> bool {
     // The value behind a rounded line
     if let ([x], Some(v)) = (&mut a[..], old.value.as_ref().and_then(Expr::as_rat)) { if equal(x, &Amount { n: v.clone(), unit: x.unit.clone(), round: Rat::zero() }) { (x.n, x.round) = (v, Rat::zero()) } }
     let b: Vec<Amount> = f.text.iter().flat_map(|t| amounts(t)).collect();
+    // "2 hours 24 minutes" and "12/5 hours" under each other are one value in two forms
+    if old.lines.len() == a.len() && b.len() == 1 && a[1..].iter().all(|x| x.unit != Of::Number && equal(x, &a[0])) { a.truncate(1) }
     if b.is_empty() {
         // "the red rope" and "red rope (3 m)"
         let name = |t: &str| t.to_lowercase().trim_start_matches("the ").trim_start_matches("a ").trim().to_string();
@@ -343,7 +375,7 @@ mod tests {
     }
     #[test]
     fn what_a_story_is() {
-        for t in ["Tom has 5 pens. He buys 3 more. How many does he have?", "If a pack holds 6 eggs and I buy 4 packs, how many eggs do I have?", "A shirt costs 20 euros. It is 10% off. What do I pay?"] { assert!(story(t), "{t}") }
+        for t in ["Tom has 5 pens. He buys 3 more. How many does he have?", "If a pack holds 6 eggs and I buy 4 packs, how many eggs do I have?", "A shirt costs 20 euros. It is 10% off. What do I pay?", "A garden is 5 m longer than wide and has an area of 84 m^2. How long is the fence around it?"] { assert!(story(t), "{t}") }
         for w in BE { assert!(!quod_story::verb(w), "{w}") }
         for t in ["15% of 80", "loan 200000 at 4% for 30 years", "3 kg in pounds", "what is 15% of 80?", "loan 200000 at 4% for 30 years, what is the monthly payment", "f(x) = x^2. What is f(3)?", "how many days until christmas", "What is 12 times 12?", "what opening is 1. e4 c5", "fen after 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O", "corners of my land are (0,0), (100,0), (100,50). how big is it", "our sales were 5, 7, 6, 9, 11. what comes next", "work when power is 60 W and time is 10 s", "table size,price: 50,200; 70,260; 100,330. what would 85 cost", "population of France in 1990", "triangle with sides 3, 4 and 5, what is the area", "30 is what percent of 120"] { assert!(!story(t), "{t}") }
     }

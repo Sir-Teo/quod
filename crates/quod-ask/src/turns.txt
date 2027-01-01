@@ -123,3 +123,11 @@ q must * buy/rent ; t has/have | q to/left | what is there already
 t the _ temperature | q the _ temperature | which temperature changes
 t # * and # brown/red/blue/green/black/white/yellow cows/sheep/horses/dogs/cats ; q how many cows/sheep/horses/dogs/cats | t # brown/red/blue/green/black/white/yellow * and # | whether these are among the others
 t is # m/cm/metres/meters deep ; t water rises/rose | | how deep the water was before
+# ---------- what was not told ----------
+t is/was half/quarter full/empty ; q how much is/was in | t holds/hold/holding/fits/capacity/litre/liter # ; t a # litre/liter/gallon | How much fits into it is not told, so nobody knows what half of it is
+t loses/leaks/lost # * an/a/per/every hour/day/minute ; q how much is/was in/left | t holds/hold/contains/full/has/had/starts | What was in it at the beginning is not told
+t goes/travels/drives/runs/rides/moves/flies at # ; q how far | t for/in/after/takes # ; q for/in/after # ; q in/after a/an | For how long it goes is not told
+t earns/makes/gets # ; q how much does * save/keep | t spends/saves/pays/costs/rent/needs/keeps | What is spent is not told
+t each of # * has/have # friends/sisters/brothers/cousins/neighbours/teachers ; q how many friends/sisters/brothers/cousins/neighbours/teachers |  | The same person can belong to several of them
+t after it was reduced/discounted/lowered ; q before | t % ; t by # | By how much it was reduced is not told
+t half of them/the are ; t eats/takes/gives/loses/sells # ; q how many red/blue/green/white/black/yellow/brown |  | How many of them were of that kind is not told

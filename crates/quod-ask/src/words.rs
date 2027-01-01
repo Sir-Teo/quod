@@ -499,6 +499,16 @@ pub fn respell(t: &str) -> Option<(String, Vec<(String, String)>)> {
     }
     (!fixed.is_empty() && !doubtful(t, &fixed)).then_some((out, fixed))
 }
+/// A slip that leaves no doubt: what was typed is no word and no name, and a single known word is near it. Then the page says how the
+/// word was read, and the answer is as good as for the word itself. "Friction" is a word, and as "fraction" it would be a guess.
+pub fn sure(w: &str, m: &str) -> bool {
+    static REAL: std::sync::OnceLock<std::collections::HashSet<&'static str>> = std::sync::OnceLock::new();
+    let (w, m) = (w.to_lowercase(), m.to_lowercase());
+    let usual = USUAL.iter().any(|u| u.0 == w && u.1 == m);
+    (usual || w.len() > 4 && meant(&w) == Some(m.as_str())) && !REAL.get_or_init(|| SLIPS.split_whitespace().collect()).contains(w.as_str())
+}
+/// `scripts/ask/slips.py` makes it from KNOWN and the words of areas/words
+const SLIPS: &str = include_str!("../data/slips.txt");
 /// Is a correction no more than a guess? `file` is as near to `five` as `fine` is, and where a word stands alone nothing
 /// around it says which was meant. A letter too many, one that is missing and two that changed places are slips all the same.
 pub fn doubtful(t: &str, fixed: &[(String, String)]) -> bool {
@@ -536,6 +546,13 @@ mod tests {
         assert_eq!(t("\\int_{0}^{\\pi} \\sin x \\, dx"), "∫_(0)^( pi ) sin x dx");
         assert_eq!(t("\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}"), "{{1, 2}, {3, 4}}");
         assert_eq!(t("$5 + $3"), "$5 + $3");
+    }
+    #[test]
+    fn slips_without_a_doubt() {
+        // Made for other words than those that stand above: python3 scripts/ask/slips.py
+        assert_eq!(SLIPS.lines().next(), Some(KNOWN.bytes().fold(0u64, |h, c| (h * 31 + c as u64) % 1_000_003).to_string().as_str()));
+        for (a, b) in [("derivitive", "derivative"), ("squar", "square"), ("sovle", "solve"), ("factorizaton", "factorization"), ("probabilty", "probability"), ("Frnace", "france"), ("simplfy", "simplify")] { assert!(sure(a, b), "{a}") }
+        for (a, b) in [("friction", "fraction"), ("relation", "rotation"), ("form", "from"), ("inverter", "inverse"), ("angel", "angle"), ("capitol", "capital"), ("minuet", "minute")] { assert!(!sure(a, b), "{a}") }
     }
     #[test]
     fn spelling() {

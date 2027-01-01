@@ -306,6 +306,7 @@ pub(crate) const BEFORE: &[Teller] = &[
 ];
 /// One after the other, for a text on one line that is no story of many sentences.
 pub(crate) const TURNED: &[Teller] = &[
+    Teller { name: "asked", specimen: "what must I add to 37 to get 100", read: crate::asks::same::read },
     Teller { name: "roles", specimen: "average of 80 and 90 weighted 2 and 3", read: crate::roles::read },
     Teller { name: "abroad", specimen: "845 : 7 schriftlich", read: |t| crate::abroad::read(t).into() },
     Teller { name: "aloud", specimen: "twice the sum of 3 and 4", read: |t| crate::aloud::read(t).into() },

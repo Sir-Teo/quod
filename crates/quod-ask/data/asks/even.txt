@@ -1,0 +1,30 @@
+# How many have to be sold until the fixed costs are earned.
+frame Break-even
+key break-even break breakeven
+q fixed money fixed costs
+q price money price of one
+q variable money cost of one
+q each money earned with one
+q pieces count number that has to be sold
+q sales money sales at that point
+rule each = price - variable
+rule pieces = fixed/each
+rule sales = pieces*price
+check each > 0 | Each one costs as much as it brings in, or more, so the fixed costs are never earned
+check fixed >= 0 | Fixed costs are not negative
+else pieces
+tell fixed (cost|costs) [is|are|of|:] {fixed}
+tell {fixed} [of|in] fixed (cost|costs)
+tell [selling|unit|sale|sales] price [per (unit|piece|item)] [is|of|:] {price} [each|per (unit|piece|item)|apiece|a piece]
+tell [i|we|you|they] (sell|sold|selling) [it|them|[a|an|the] <thing>] (at|for) {price} [each|per (unit|piece|item)|apiece|a piece]
+tell [sells|sold] (at|for) {price} [each|per (unit|piece|item)|apiece|a piece]
+tell [variable|unit|production|variable unit] (cost|costs) [per (unit|piece|item)] [is|are|of|:] {variable} [each|per (unit|piece|item)|apiece|a piece]
+tell (making|to make|producing|each costs|one costs|each one costs) [one|each] [costs|cost] {variable} [to make|to produce]
+tell [the] (profit|margin|contribution|contribution margin) [per (unit|piece|item)|each|on each] [is|of|:] {each} [each|per (unit|piece|item)|apiece|a piece]
+ask pieces: (break even|break-even|breakeven) [point|analysis|quantity|volume] [in (units|pieces)] [for|of|with|at]
+ask pieces: how many [pieces|units|items|<thing>] (must|do|should|have to|need to) (i|we|you) [have to|need to] (sell|make) (to break even|to break-even|until (i|we|you) break even|for break even|for break-even)
+ask pieces: how many [pieces|units|items|<thing>] to [sell to] (break even|break-even)
+= break even with fixed costs 1200, price 25, cost 15 each | 120
+= break even point fixed costs 5000 price 20 variable cost 12 | 625
+= how many must I sell to break even: fixed costs 900, profit per piece 3 | 300
+= fixed costs of 2000, I sell at 9 and each costs 4. How many units do I have to sell to break even? | 400

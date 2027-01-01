@@ -1,0 +1,53 @@
+# Money, or anything else, that grows by the same share every year.
+frame Steady growth
+key double doubles doubled doubling triple triples tripled quadruple turn turns become becomes grow grows reach reaches interest rate growth
+q start money amount at the start
+q end money amount at the end
+q factor number factor by which it grows
+q rate percent rate a year
+q years time time
+q n number times a year at which interest is added
+rule factor = end/start
+rule end = start*factor
+rule start = end/factor
+rule factor = (1 + rate/n)^(n*years)
+rule years = Log[factor]/(n*Log[1 + rate/n])
+rule rate = n*(factor^(1/(n*years)) - 1)
+unless n = 1 | The interest is added once a year and earns interest itself
+check factor > 0 | The amounts have to be more than 0
+check start > 0 | The amount at the start has to be more than 0
+check years > 0 | At this rate it never gets there
+check rate > 0 | A rate above 0 is needed
+tell [to] (turn|turns|grow|grows|bring|brings|get|gets|make|makes) {start} (into|to) {end}
+tell [until|for|from|does it take|does|will|would] {start} [to] (become|becomes|grow into|grows into|grow to|grows to|turn into|turns into|reach|reaches|to become|to grow to|to reach|to turn into) {end}
+tell [from] {start} to {end}
+tell [to|for] (double|doubles|doubling) [my|your|our|the|an|any|a] [<thing>] => factor = 2
+tell [my|your|our|the|an|any|a] <thing> (doubles|to double|double) => factor = 2
+tell [to|for] (triple|triples|tripling) [my|your|our|the|an|any|a] [<thing>] => factor = 3
+tell [my|your|our|the|an|any|a] <thing> (triples|to triple|triple) => factor = 3
+tell [to|for] (quadruple|quadruples) [my|your|our|the|an|any|a] [<thing>] => factor = 4
+tell [my|your|our|the|an|any|a] <thing> (quadruples|to quadruple|quadruple) => factor = 4
+tell (at|with|earning|growing at|growing by|growing) [an|a] [annual|yearly] [interest|growth] [rate] [of] {rate} [interest|growth|annual interest|yearly interest|compound interest|annual growth] [a year|per year|each year|every year|yearly|annually|per annum|annual|pa]
+tell (in|within|over|after|for) {years}
+tell compounded (yearly|annually|once a year) => n = 1
+tell compounded (monthly|every month) => n = 12
+tell compounded (quarterly|every quarter) => n = 4
+tell compounded (daily|every day) => n = 365
+ask years: how long [does it take|will it take|would it take|until|before|must i wait|do i wait]
+ask years: how many years [does it take|will it take|would it take|until|before]
+ask years: (time|years) [needed]
+ask years: when (does|will|do)
+ask rate: [annual|yearly|average|average annual] [interest|growth|return] rate [is|do i need|do we need|must i get|i need|needed|required|is needed|is required|that|which|would|will] [to]
+ask rate: at (what|which) [interest|growth|annual|yearly] [interest] rate (does|will|would|do)
+ask rate: [annual|yearly] (interest|growth|return) [is needed|do i need] to
+= what interest rate turns 5000 into 8000 in 10 years | 4.8122%
+= interest rate to double money in 9 years | 8.006%
+= what rate doubles my money in 10 years | 7.1773%
+= how long to turn 1000 into 1500 at 5% | 8.3104 years
+= how long until 2000 becomes 3000 at 4% | 10.338 years
+= At what interest rate does 500 grow to 800 in 6 years? | 8.1484%
+= how long does it take to triple an investment at 7% a year | 16.238 years
+= how many years to double at 6% compounded monthly | 11.581 years
+= annual growth rate from 200 to 450 in 5 years | 17.608%
+! how long until 2000 becomes 3000 at 4% simple interest
+! how long to double 12 at 5% after 3 years
