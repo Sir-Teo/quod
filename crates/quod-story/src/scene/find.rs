@@ -249,7 +249,7 @@ impl Finder<'_> {
         let b = book();
         let last = key.rsplit(' ').next().unwrap_or(key);
         let name = b.is(key, "name") || !b.known_noun(last) && self.t.iter().any(|t| t.w == *key && t.cap);
-        let person = name || self::person(last) || ["mr", "mrs", "ms", "dr"].iter().any(|t| key.starts_with(&format!("{t} ")));
+        let person = name || self::person(key) || ["mr", "mrs", "ms", "dr"].iter().any(|t| key.starts_with(&format!("{t} ")));
         // "A caterer" and "a tower": words of no list, and either can be meant
         let either = !name && !b.known_noun(last) && self::person(last);
         Topic { key: key.into(), person, either, sex: sex(key), many: self.t.iter().any(|t| b.noun(&t.w).iter().any(|n| n.many && n.one == last)) }
@@ -259,7 +259,7 @@ impl Finder<'_> {
 pub fn person(key: &str) -> bool {
     let noun = key.rsplit(' ').next().unwrap_or(key);
     if book().is(key, "name") { return true }
-    book().person(noun) || !book().known_noun(noun) && ["er", "or", "ist"].iter().any(|e| noun.ends_with(e))
+    book().person(noun) && !(noun != key && book().known_noun(noun) && book().is(noun, "name")) || !book().known_noun(noun) && ["er", "or", "ist"].iter().any(|e| noun.ends_with(e))
 }
 pub fn sex(key: &str) -> &'static str {
     let b = book();

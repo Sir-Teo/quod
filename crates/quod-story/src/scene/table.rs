@@ -61,7 +61,9 @@ pub enum Act {
     Aside,
 }
 #[derive(Clone, Debug, Default)]
-pub struct Rule { pub nodes: Vec<Node>, pub acts: Vec<Act>, pub out: Vec<Expr>, pub form: String, pub line: String, pub slots: Vec<String> }
+pub struct Rule { pub nodes: Vec<Node>, pub acts: Vec<Act>, pub out: Vec<Expr>, pub form: String, pub line: String, pub slots: Vec<String>,
+    /// A sentence without one word of each of these cannot be read by it
+    pub must: Vec<HashSet<String>> }
 #[derive(Clone, Debug, Default)]
 pub struct Scene {
     pub name: String,
@@ -240,7 +242,16 @@ fn rules(line: &str, sets: &Lists, say: bool) -> Vec<Rule> {
         assert!(l.i == l.t.len(), "too much in {line}");
     }
     r.acts = parts.into_iter().map(act).collect();
-    pattern(p, sets).into_iter().map(|nodes| { let mut v = vec![]; slots(&nodes, &mut v); Rule { slots: v.into_iter().map(|x| x.0).collect(), nodes, ..r.clone() } }).collect()
+    pattern(p, sets).into_iter().map(|nodes| { let mut v = vec![]; slots(&nodes, &mut v); Rule { slots: v.into_iter().map(|x| x.0).collect(), must: must(&nodes), nodes, ..r.clone() } }).collect()
+}
+/// The words of which a pattern needs one, for every place that cannot be left out
+fn must(n: &[Node]) -> Vec<HashSet<String>> {
+    let first = |n: &Node| match n { Node::Word(v) => Some(v.iter().flat_map(|x| if x == "a" { vec!["a".to_string(), "an".into()] } else { vec![x.clone()] }).collect::<HashSet<_>>()), Node::Verb(v) => Some(v.clone()), _ => None };
+    n.iter().filter_map(|x| match x {
+        // One of these ways: whichever it is, one of its words has to be there
+        Node::Choice(ways, false) => ways.iter().map(|w| w.iter().find_map(first)).collect::<Option<Vec<_>>>().map(|v| v.into_iter().flatten().collect()),
+        x => first(x),
+    }).collect()
 }
 /// The names of the slots, and those of the numbers among them
 pub fn slots(n: &[Node], v: &mut Vec<(String, String)>) {

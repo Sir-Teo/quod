@@ -215,7 +215,7 @@ impl State {
     fn act(&mut self, s: &Scene, a: &Act, env: &Env, from: usize) -> Res<()> {
         match a {
             // Somebody the sentence leaves out is no other one
-            Act::Role(_, of) if !env.iter().any(|x| x.0 == *of) => {}
+            Act::Role(_, of) if of.starts_with(|c: char| c.is_uppercase()) && !env.iter().any(|x| x.0 == *of) => {}
             Act::Role(n, of) => { let k = State::key("", &Some(of.clone()), env)?; if *self.roles.entry(n.clone()).or_insert(k.clone()) != k { return Err(Off) } }
             Act::Moved(n, of) => if self.vals.get(&State::key(n, of, env)?).is_none_or(|v| v.len() < 2) { return Err(Off) },
             Act::Still(n, of) => if self.vals.get(&State::key(n, of, env)?).is_none_or(|v| v.len() != 1) { return Err(Off) },
@@ -301,6 +301,7 @@ impl Told<'_> {
         let mut out = vec![];
         let f = self.finder(t, st);
         for r in rules {
+            if !r.must.iter().all(|v| t[i..].iter().any(|t| v.contains(&t.w))) { continue }
             for (k, env) in f.row(&r.nodes, i, &vec![]) {
                 if !self.ends(t, k) { continue }
                 let mut x = st.clone();

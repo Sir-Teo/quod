@@ -1,0 +1,100 @@
+scene late and with stops
+about late later early earlier stops stop break pause rests delay delayed
+name f = when it starts
+name g = when it is over
+name d = the delay
+name t = how long it takes
+name p = the time without going on
+set it = [ he|she|it|they|i|we|there / {_:thing} ]
+set at = ( at )
+set go = ~leave|start|depart|begin|set_off
+set come = ~arrive|come|end|finish|get_there
+say <it> should|must arrive|come|leave|start|be_there (at) {c:clock} => new f; f = c; mark plan_too
+say <it> is due|expected (to arrive) at {c:clock} => new f; f = c; mark plan_too
+say <it> [ is|was|comes|arrives|leaves|came|arrived ] {x:time} late => known f; new d; d = x
+say <it> [ is|was|comes|arrives|leaves|came|arrived ] {x:time} early|too_early => known f; new d; d = 0 - x
+say <it> <go> (at) {a:clock} and <come> (at) {b:clock} => new f; f = a; g = b
+say <it> ~stop|rest|pause|wait (for) {x:time} ( on the way / in between / there ) => new p; p = x
+say <it> has|makes|takes (a|one) break|stop|pause|rest of {x:time} ( on the way ) => new p; p = x
+say <it> lasts|takes {x:time} => new t; t = x
+say {_:who} [ arrives|comes|is|was ] {x:time} late => known t; new p; p = x
+ask when does|did|will|is <it> (arrive|come|leave|start|there) => known d; f + d as clock
+ask how_long does|did|is|was <it> drive|walk|ride|travel|move|work|cycle|moving|driving|walking|riding|travelling => known p; known g; gap(f, g) - p
+ask how_much of the {_:kind} does|did <it> see|hear|get|watch => known p; known t; test p < t; t - p
+read A bus should arrive at 8:10. It comes 12 minutes late. When does it arrive? => 8:22
+twin A bus should arrive at 8:10. It comes 15 minutes late. When does it arrive? => 8:25
+read A coach leaves at 7:50 and arrives at 11:20. It stops for 25 minutes on the way. How long does it drive? => 3 h 5 min
+read A film lasts 2 hours. Bea arrives 20 minutes late. How much of the film does she see? => 100 minutes
+
+scene there and back, some days a week
+about back way week days both times morning evening
+name s = how much it is on one day
+name k = how many days
+set does = does|do|did|will
+set do = ~walk|drive|ride|cycle|run|drink|eat|read|swim|take|travel|use|smoke|practise
+set at = ( on|in|at )
+q: {x:len} => x
+q: {x:time} => x
+q: {x:n} ({K:kind}) (of {_:kind}) => role good K; x
+say {A:thing} <do> {x:len} to {_:thing} and {y:len} back => role who A; new s; s = x + y
+say {A:thing} <do> {x:q} each|every|in_the morning and {y:q} (each|every|in_the) evening => role who A; new s; s = x + y; mark daily_too
+say {A:thing} <do> {x:q} {n:n} times a day => role who A; new s; s = x * n; mark daily_too
+say {A:thing} (works|goes|does_it|does_this|walks|does_so) {n:n} days a week => role who A; known s; new k; k = n
+ask how_far|how_much|how_many|how_long ({K:kind}) @does {A:thing} (<do>) in|each|every|a|per (a) week => role who A; role good K; known k; s * k as K
+ask how_far|how_much|how_many|how_long ({K:kind}) @does {A:thing} (<do>) in|each|every|a|per (a) week => role who A; role good K; marked daily; s * 7 as K
+ask how_far|how_much|how_many|how_long ({K:kind}) @does {A:thing} (<do>) in {n:n} days => role who A; role good K; marked daily; s * n as K
+read Ravi walks 4 km to work and 4 km back. He works 5 days a week. How far does he walk in a week? => 40 km
+twin Ravi walks 4 km to work and 4 km back. He works 4 days a week. How far does he walk in a week? => 32 km
+read Fay drinks 2 glasses of water each morning and 3 each evening. How many glasses does she drink in a week? => 35
+refuse Ravi walks 4 km to work and 4 km back. How far does he walk in a week? => how many days
+
+scene so much for so long
+about for month months year week weeks day days
+name r = the price for the time
+set is = is|costs|was|comes_to
+d: {t:time} => t
+d: {t:year} => t
+say {A:thing} @is {m:money} for {t:d} => role what A; new r; r = m / t
+say {A:thing} for {t:d} @is {m:money} => role what A; new r; r = m / t
+ask how_much|what is|does {A:thing} (cost) for {t:d} => role what A; assume It is the same all the time.; r * t
+read A water bill is 45 euros for 3 months. How much is it for a year? => 180 euros
+twin A water bill is 60 euros for 3 months. How much is it for a year? => 240 euros
+
+scene with a deposit
+about deposit drink
+name p = the price of one without the deposit
+name d = the deposit for one
+name n = how many there are
+name t = what is paid in all
+set does = do|does|did
+say {_:kind} (of {_:kind}) costs {m:money} plus|and {x:money} deposit => new p; p = m; d = x
+say a|an|one {K:kind} (of {_:kind}) costs {m:money} plus|and {x:money} deposit => new p; role good K; p = m; d = x
+say {k:n} {K:kind} (of {_:kind}) cost {m:money} with|including (a) deposit of {x:money} each => new p; role good K; n = k; d = x; t = m; p = t / n - d
+say {_:who} pays {m:money} for {k:n} {K:kind} and a|an {L:kind} => new p; role good K; role extra L; n = k; t = m
+say the {L:kind} costs|is {x:money} => role extra L; known t; new p; p = (t - x) / n
+ask how_much|what @does {k:n} {K:kind} (of {_:kind}) cost (with (the) deposit) => role good K; new n; k * (p + d)
+ask how_much|what @does (the {_:kind} in) a|one|each|the {K:kind} cost => role good K; known t; test p > 0; p
+ask how_much|what @does (the {_:kind} in) a|one|each|the {K:kind} cost without (the) deposit => role good K; known t; test p > 0; p
+read A bottle of juice costs 2 euros plus 25 cents deposit. How much do 4 bottles cost? => 9 euros
+read Four bottles of juice cost 9 euros with a deposit of 25 cents each. How much does the juice in one bottle cost? => 2 euros
+read Dan pays 12 euros for 3 tickets and a drink. The drink costs 1.50 euros. How much does a ticket cost? => 3.50 euros
+twin Dan pays 12 euros for 3 tickets and a drink. The drink costs 3 euros. How much does a ticket cost? => 3 euros
+refuse Dan pays 12 euros for 3 tickets and a drink. How much does a ticket cost? => what the drink costs
+
+scene watts and hours
+about watt watts kw kilowatt kilowatts w kwh
+name p = the power in watts
+name t = how long it runs
+name k = the price for 1000 watt hours
+set it = [ it / {_:thing} ]
+set watt = watt|watts|w
+set kilo = kw|kilowatt|kilowatts
+say {A:thing} uses|has|needs|takes {x:n} @watt => role it A; new p; p = x
+say {A:thing} uses|has|needs|takes {x:n} @kilo => role it A; new p; p = x * 1000
+say {A:thing} runs|works|burns|is_on (for) {h:time} (a day) => role it A; known p; t = h
+say one kwh|kilowatt_hour costs {m:money} => k = m
+ask how_much energy does {A:thing} (use|need) in {h:time} => role it A; new t; test p > 0; p * in(h, hour) as watt_hours
+ask what|how_much does that|it cost at {m:money} per|a|for_one kwh|kilowatt_hour => known t; p * in(t, hour) / 1000 * m
+ask what|how_much does that|it cost => known t; known k; p * in(t, hour) / 1000 * k
+read A cooker uses 2 kW. It runs 3 hours. What does that cost at 0.30 euros per kWh? => 1.80 euros
+read A lamp uses 60 watts. How much energy does it use in 5 hours? => 300
