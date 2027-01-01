@@ -114,7 +114,18 @@ fn leap(q: &mut Q) -> Out {
         _ => format!("{y} is not divisible by 4, so it is not a leap year"),
     };
     let next = q.takes(&["next"]);
-    let list: Vec<i32> = std::iter::from_fn(|| year_num(q)).collect();
+    let said = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].iter().position(|w| next && q.takes(&[w])).map(|k| k as i32 + 2);
+    let mut list: Vec<i32> = std::iter::from_fn(|| year_num(q)).collect();
+    // "the next 5 leap years after 2030": five of them, and not one after the year 5
+    let many = said.or_else(|| (next && list.first().is_some_and(|n| (1..=50).contains(n))).then(|| list.remove(0)));
+    if let Some(n) = many {
+        return Some((|| {
+            let from = match list.as_slice() { [y] => good_year(*y)?, [] => need(q.today)?.year(), _ => return Err("Ask for leap years after one year".into()) };
+            let v: Vec<String> = (from + 1..=9999).filter(|y| is_leap(*y)).take(n as usize).map(|y| y.to_string()).collect();
+            if v.len() < n as usize { return Err("That is past the year 9999".into()) }
+            Ok(ans("Leap years", format!("the next {n} leap years after {from}")).words(crate::num::join(&v)).step("Every 4th year, except centuries not divisible by 400", format!("from {} on", from + 1)))
+        })());
+    }
     Some((|| {
         let y = match (list.as_slice(), next) {
             ([a, b], false) => {
@@ -653,6 +664,10 @@ fn when(q: &mut Q) -> Out {
 fn weekday(q: &mut Q) -> Out {
     let asks = q.takes(&["day of the week", "day of week", "weekday", "what day", "which day", "what dayof", "day"]) | q.has(&["was", "is", "will"]);
     let ds = q.dates();
+    // "31 april 2027" alone, or with the words around it in another question: no calendar has it
+    if let ([d], true) = (ds.as_slice(), !asks && q.len() < 5) {
+        return resolve(d, Side::Next, q.today).err().filter(|m| m.contains("so there is no")).map(Err);
+    }
     if !asks || ds.is_empty() || ds.len() > 2 {
         return None;
     }

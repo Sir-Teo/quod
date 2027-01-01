@@ -2,7 +2,8 @@
 //!
 //! A rule is `12-25`, `e-2` (two days before Easter), `o+0` (after the Easter of the eastern churches), `11/thu/4` (the fourth
 //! Thursday of November, -1 for the last), `6/sat>20` (the first Saturday from the 20th on), `5/mon<24` (the last one up to
-//! it), `h Kislev 25`, `i 9 1` (month and day of the Islamic tables), `c` (the Chinese year), `p` (the Persian one), `d` (Diwali), or
+//! it), `h Kislev 25`, `i 9 1` (month and day of the Islamic tables), `c` (the Chinese year), `c 8 15` (a day of its eighth month), `q` (the
+//! Sun at 15 degrees), `k 1` and `k 2` (the Coptic and the Ethiopian year), `s` (that of India), `j` (1 January of the Julian calendar), `p` (the Persian one), `d` (Diwali), or
 //! `=07-10 06-25` for days that a law names from 2023 on.
 //! Behind it stands what happens on a weekend: `~` the nearest working day, `+` the Monday after it, `*` two days later.
 use crate::calendar;
@@ -39,7 +40,15 @@ fn at(rule: &str, y: i64) -> Vec<i64> {
     match r.as_bytes()[0] {
         b'e' => vec![easter(y) + int(&r[1..])],
         b'o' => vec![orthodox(y) + int(&r[1..])],
+        b'c' if r.len() > 1 => {
+            let (m, d) = r[2..].split_once(' ').unwrap_or(("", ""));
+            if calendar::CHINESE.contains(&y) && y < 2099 { calendar::from_chinese(y, int(m), int(d)).into_iter().collect() } else { vec![] }
+        }
         b'c' => if calendar::CHINESE.contains(&y) { vec![calendar::chinese_year(y)] } else { vec![] },
+        b'q' => if calendar::CHINESE.contains(&y) { vec![calendar::qingming(y)] } else { vec![] },
+        b'k' => { let from = if int(&r[2..]) == 1 { calendar::COPTIC.1 } else { calendar::ETHIOPIAN.1 }; (1..=12000).contains(&y).then(|| number(y, 9, 1)).and_then(|a| (a..a + 200).find(|n| calendar::coptic(*n, from)[1..] == [1, 1])).filter(|n| date(*n)[0] == y).into_iter().collect() }
+        b's' => if y >= 1957 { vec![number(y, 3, 22 - crate::day::leap(y) as i64)] } else { vec![] },
+        b'j' => vec![calendar::from_julian(y, 1, 1)],
         b'p' => if (1800..2254).contains(&y) { vec![calendar::persian_year(y - 621)] } else { vec![] },
         b'd' => calendar::diwali(y).filter(|d| d.1.is_none()).map(|d| d.0).into_iter().collect(),
         b'h' => {
@@ -49,7 +58,9 @@ fn at(rule: &str, y: i64) -> Vec<i64> {
         b'i' => {
             let (m, d) = r[2..].split_once(' ').unwrap_or(("", ""));
             let h = calendar::islamic(number(y, 1, 1))[0];
-            (h..h + 3).flat_map(|h| own(calendar::from_islamic(h, int(m), int(d)))).collect()
+            // The 31st of a month is its last day, the one before the next month
+            let (m, d, back) = if d == "31" { (int(m) + 1, 1, 1) } else { (int(m), int(d), 0) };
+            (h..h + 3).flat_map(|h| own(calendar::from_islamic(h, m, d) - back)).collect()
         }
         b'=' => r[1..].split(' ').nth((y - 2023).max(-1) as usize).and_then(|t| t.split_once('-')).map(|(m, d)| number(y, int(m), int(d))).into_iter().collect(),
         _ => {
@@ -147,18 +158,34 @@ pub const FEASTS: &[Feast] = &[
     Feast("purim", "Purim", "h Adar 14", Evening),
     Feast("passover|pesach", "Passover", "h Nisan 15", Evening),
     Feast("shavuot", "Shavuot", "h Sivan 6", Evening),
-    Feast("rosh hashanah|rosh hashana|jewish new year", "Rosh Hashanah", "h Tishri 1", Evening),
+    Feast("rosh hashanah|rosh hashana|rosh ha-shanah|jewish new year|hebrew new year|new year of the jews", "Rosh Hashanah", "h Tishri 1", Evening),
     Feast("yom kippur", "Yom Kippur", "h Tishri 10", Evening),
     Feast("sukkot", "Sukkot", "h Tishri 15", Evening),
     Feast("hanukkah|chanukah|hanukah", "Hanukkah", "h Kislev 25", Evening),
-    Feast("ramadan", "the first day of Ramadan", "i 9 1", Moon),
+    Feast("ramadan|first day of ramadan|start of ramadan|beginning of ramadan", "the first day of Ramadan", "i 9 1", Moon),
     Feast("eid|eid al-fitr|eid al fitr|eid ul fitr|end of ramadan", "Eid al-Fitr", "i 10 1", Moon),
+    Feast("ramadan end|last day of ramadan|last day of fasting", "the last day of Ramadan", "i 9 31", Moon),
     Feast("eid al-adha|eid al adha|eid ul adha", "Eid al-Adha", "i 12 10", Moon),
-    Feast("islamic new year|muharram", "the Islamic new year", "i 1 1", Moon),
+    Feast("islamic new year|muslim new year|hijri new year|arabic new year|muharram", "the Islamic new year", "i 1 1", Moon),
     Feast("ashura", "Ashura", "i 1 10", Moon),
     Feast("mawlid|birthday of the prophet", "Mawlid", "i 3 12", Moon),
-    Feast("chinese new year|lunar new year", "the Chinese new year", "c", Plain),
-    Feast("nowruz|persian new year", "Nowruz", "p", Plain),
+    Feast("chinese new year|lunar new year|spring festival", "the Chinese new year", "c", Plain),
+    Feast("nowruz|norouz|persian new year|iranian new year", "Nowruz", "p", Plain),
+    Feast("ethiopian new year|enkutatash", "the Ethiopian new year", "k 2", Plain),
+    Feast("coptic new year|nayrouz|feast of nayrouz", "the Coptic new year", "k 1", Plain),
+    Feast("indian new year|indian national new year|saka new year", "the new year of the Indian national calendar", "s", Also("The first day of Chaitra in the calendar of the state. Many peoples of India begin their year on other days: Ugadi and Gudi Padwa go by the Moon, and Vaisakhi and Puthandu are about 14 April")),
+    Feast("thai new year|songkran", "Songkran", "4-13", Also("The feast goes on to 15 April. The year of the Thai calendar is counted from 1 January since 1941")),
+    Feast("julian new year|old new year|orthodox new year", "the new year of the Julian calendar", "j", Also("The first of January of the Julian calendar, as it is kept in Russia and Serbia")),
+    Feast("lantern festival", "the Lantern Festival", "c 1 15", Plain),
+    Feast("qingming|qingming festival|tomb sweeping day|tomb-sweeping day", "Qingming", "q", Plain),
+    Feast("dragon boat festival", "the Dragon Boat Festival", "c 5 5", Plain),
+    Feast("qixi|qixi festival", "Qixi", "c 7 7", Plain),
+    Feast("mid-autumn festival|mid autumn festival|moon festival|mooncake festival", "the Mid-Autumn Festival", "c 8 15", Plain),
+    Feast("double ninth festival|chongyang festival", "the Double Ninth Festival", "c 9 9", Plain),
+    Feast("tu bishvat|tu b'shevat|tu bshvat", "Tu BiShvat", "h Shevat 15", Evening),
+    Feast("lag baomer|lag b'omer|lag bomer", "Lag BaOmer", "h Iyar 18", Evening),
+    Feast("shemini atzeret", "Shemini Atzeret", "h Tishri 22", Evening),
+    Feast("simchat torah", "Simchat Torah", "h Tishri 23", Also("It begins on the evening before. In Israel it is one day earlier, together with Shemini Atzeret")),
     Feast("diwali|deepavali|divali", "Diwali", "d", Also("Worked out from the new Moon as seen from Delhi: the main day, that of Lakshmi. Parts of the south, such as Tamil Nadu, keep it a day earlier, and Singapore and other countries announce a day of their own")),
     Feast("cyber monday", "Cyber Monday", "11/mon>26", Usa),
     Feast("giving tuesday", "Giving Tuesday", "11/tue>27", Plain),

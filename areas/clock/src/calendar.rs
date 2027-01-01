@@ -185,6 +185,16 @@ fn chinese_months(y: i64) -> Vec<(i64, i64, bool)> {
 pub fn chinese_year(y: i64) -> i64 {
     chinese_months(y).iter().find(|m| m.1 == 1).map_or(0, |m| m.0)
 }
+/// A day of a month of the Chinese year that begins in `y`, in the first of two months with one number.
+pub fn from_chinese(y: i64, m: i64, d: i64) -> Option<i64> {
+    let begin = chinese_year(y);
+    let first = chinese_months(y).into_iter().chain(chinese_months(y + 1)).find(|x| x.0 >= begin && x.1 == m && !x.2)?;
+    Some(first.0 + d - 1)
+}
+/// The day on which the Sun reaches 15 degrees, in the time of China.
+pub fn qingming(y: i64) -> i64 {
+    (number(y, 4, 2)..).find(|n| { let x = sun((n + 1) as f64); (15.0..180.0).contains(&x) }).unwrap_or(0)
+}
 /// The day of Diwali, and the one after it if the calendars of India do not agree. It is the day on whose evening the Moon is
 /// new, in the first new Moon after the Sun has entered the Libra of the fixed stars, as seen from Delhi. If the new Moon
 /// comes shortly after sunset, the calendars part ways; then only what the government has listed is given.

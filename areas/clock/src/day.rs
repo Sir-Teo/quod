@@ -57,7 +57,7 @@ pub fn span(a: i64, b: i64) -> [i64; 3] {
 // ---------- as values ----------
 
 fn numbers(e: &Expr) -> Option<Vec<i64>> {
-    let [v] = e.args() else { return None };
+    let [v, ..] = e.args() else { return None };
     if v.is_list() { (0..v.len()).map(|k| v.at(k)?.as_i64()).collect() } else { None }
 }
 fn is_date(v: &[i64]) -> bool {
@@ -68,7 +68,33 @@ fn is_clock(v: &[i64]) -> bool {
 }
 /// By the calendar in force today, as far back as it is carried.
 pub fn is_day(e: &Expr) -> bool {
-    numbers(e).is_some_and(|v| is_date(&v)) || matches!(e.args(), [t] if t.as_str().is_some())
+    e.args().len() == 1 && numbers(e).is_some_and(|v| is_date(&v)) || matches!(e.args(), [t] if t.as_str().is_some())
+}
+/// Where the clock hangs that shows this moment: `DateObject[{2027, 7, 5, 10, 0, 0}, TimeZone -> "Europe/Paris"]`.
+pub fn zone(e: &Expr) -> Option<&str> {
+    let [_, r] = e.args_of("DateObject")? else { return None };
+    r.args_of("Rule").filter(|r| r[0].is_sym("TimeZone"))?[1].as_str()
+}
+/// A day as it is written in calls: a `DateObject`, {2027, 5, 4}, {2027, 5} for the first of May, {2027}, or a text that is one
+/// day and no other.
+pub fn is_written(e: &Expr) -> bool {
+    e.head_name() == Some("DateObject") && is_day(e) || made_of(e).is_some()
+}
+/// The same, or a moment on the clocks of a place.
+pub fn is_moment(e: &Expr) -> bool {
+    is_written(e) || zone(e).is_some() && numbers(e).is_some_and(|v| v.len() == 6 && is_date(&v))
+}
+/// The `DateObject` that a list or a text stands for.
+pub fn made_of(e: &Expr) -> Option<Expr> {
+    if let Some(t) = e.as_str() {
+        return read_day(t).filter(|d| numbers(d).is_some());
+    }
+    if !e.is_list() || !matches!(e.len(), 1 | 2 | 3 | 5 | 6) {
+        return None;
+    }
+    let mut v = (0..e.len()).map(|k| e.at(k)?.as_i64()).collect::<Option<Vec<_>>>()?;
+    match v.len() { 1 => v.extend([1, 1]), 2 => v.push(1), 5 => v.push(0), _ => {} }
+    is_date(&v).then(|| made("DateObject", v))
 }
 pub fn is_time(e: &Expr) -> bool {
     numbers(e).is_some_and(|v| is_clock(&v))
@@ -96,6 +122,11 @@ pub fn moment(t: i64) -> Expr {
 pub fn time(s: i64) -> Expr {
     let s = s.rem_euclid(DAY);
     Expr::call("TimeObject", vec![Expr::ints(vec![s / 3600, s / 60 % 60, s % 60])])
+}
+/// A moment on the clocks of a place, or without one.
+pub fn moment_in(t: i64, zone: Option<&str>) -> Expr {
+    let e = moment(t);
+    match zone { None => e, Some(z) => Expr::call("DateObject", vec![e.args()[0].clone(), Expr::call("Rule", vec![Expr::sym("TimeZone"), Expr::str(z)])]) }
 }
 /// A result that has to lie in the years that can be written.
 pub fn within(cx: &Cx, n: i64) -> R<i64> {
@@ -129,7 +160,7 @@ pub fn short_day(e: &Expr) -> String {
     }
     let (n, s) = get(e);
     let [y, m, d] = date(n);
-    format!("{}, {d} {} {y}{}", WEEKDAYS[weekday(n) as usize], MONTHS[m as usize - 1], s.map_or(String::new(), |s| format!(", {}", said(s))))
+    format!("{}, {d} {} {y}{}", WEEKDAYS[weekday(n) as usize], MONTHS[m as usize - 1], s.map_or(String::new(), |s| format!(", {}", said(s)))) + &zone(e).map_or(String::new(), |z| format!(", in {}", z.rsplit('/').next().unwrap_or(z).replace('_', " ")))
 }
 pub fn short_time(e: &Expr) -> String {
     said(clock(e))
@@ -201,6 +232,8 @@ pub fn read_day(t: &str) -> Option<Expr> {
     let day = match parts(head) {
         Some(Typed::Day(d)) => d,
         Some(Typed::Odd) => return Some(Expr::call("DateObject", vec![Expr::str(t.trim())])),
+        // "15 Nisan 5787", in a calendar of its own: what day that is, `DateObject` says with a note
+        None if tail.is_none() && crate::other::is(head) => return Some(Expr::call("DateObject", vec![Expr::str(t.trim())])),
         None => {
             // "christmas 2026"
             let (name, y) = head.rsplit_once(' ')?;
@@ -213,7 +246,7 @@ pub fn read_day(t: &str) -> Option<Expr> {
 pub fn read_time(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace("a.m.", "am").replace("p.m.", "pm").replace("a.m", "am").replace("p.m", "pm");
     let made = |v: Vec<i64>| Some(made("TimeObject", v)).filter(is_time);
-    match t.as_str() { "noon" | "midday" | "12 noon" | "12:00 noon" => return made(vec![12, 0, 0]), "midnight" | "12 midnight" | "12:00 midnight" => return made(vec![0, 0, 0]), _ => {} }
+    match t.as_str() { "noon" | "midday" | "12 noon" | "12:00 noon" => return made(vec![12, 0, 0]), "midnight" | "0 h" | "0h" | "12 midnight" | "12:00 midnight" => return made(vec![0, 0, 0]), _ => {} }
     const WORDS: [&str; 12] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
     let (body, half) = match (t.strip_suffix("am"), t.strip_suffix("pm")) { (Some(b), _) => (b, Some(0)), (_, Some(b)) => (b, Some(12)), _ => (&t[..], None) };
     let body = body.trim_end();
@@ -236,14 +269,25 @@ pub fn read_time(t: &str) -> Option<Expr> {
     made(vec![h, m, s])
 }
 /// Why a text is no day.
-fn fault(t: &str) -> Say {
+/// Is this written like a day: with a number, and a month or the signs of one?
+pub fn dated(t: &str) -> bool {
+    let low = fold(t.trim()).replace(',', " ");
+    let digits = |w: &str| w.bytes().any(|b| b.is_ascii_digit());
+    low.len() < 60 && digits(&low) && (low.split([' ', '-']).any(|w| month(w).is_some()) && low.split_whitespace().all(|w| digits(w) || month(w).is_some() || ["of", "the"].contains(&w) || WEEKDAYS.iter().any(|d| d.to_lowercase() == w))
+        || ['-', '/', '.'].iter().any(|c| low.matches(*c).count() == 2) && low.bytes().all(|b| b.is_ascii_digit() || b"-/.".contains(&b)))
+}
+pub fn fault(t: &str) -> Say {
     let low = fold(t).replace(',', " ");
     if ["today", "tomorrow", "yesterday", "now"].contains(&low.as_str()) {
         return "There is no clock here. Write the date, such as 24 December 2026".into();
     }
     let v: Vec<i64> = low.split(['/', '-']).filter_map(|p| whole(p.trim())).collect();
-    if let Some([a, b, _]) = <[i64; 3]>::try_from(v).ok().filter(|[a, b, y]| *y > 99 && (1..=12).contains(a) && (1..=12).contains(b)) {
+    if let Some([a, b, _]) = <[i64; 3]>::try_from(v.clone()).ok().filter(|[a, b, y]| *y > 99 && (1..=12).contains(a) && (1..=12).contains(b)) {
         return say!("{t} can be {a} {n} or {b} {m}. Write the name of the month", t, a, b, m = MONTHS[a as usize - 1], n = MONTHS[b as usize - 1]);
+    }
+    // 2027-06-31
+    if let (1..=9999, 1..=12, false) = (v.first().copied().unwrap_or(0), v.get(1).copied().unwrap_or(0), v.len() != 3 || v[0] < 100) {
+        return say!("There is no such day: {m} {y} has {n} days", m = MONTHS[v[1] as usize - 1], y = v[0], n = days(v[0], v[1]));
     }
     let words: Vec<&str> = low.split([' ', '/', '-', '.']).filter(|w| !w.is_empty()).collect();
     let (y, m) = (words.iter().find_map(|w| whole(w).filter(|y| *y > 99)), words.iter().find_map(|w| month(w)));
@@ -261,25 +305,53 @@ fn fault(t: &str) -> Say {
 pub const VALUE: Entry = Entry::value("DateObject", "a day, or a moment: DateObject[{2026, 12, 31}]").read(read_day).formed(is_day).short(short_day)
     .samples(&[("2026-12-31", "DateObject[{2026, 12, 31}]"), ("3 March 2027", "DateObject[{2027, 3, 3}]"), ("May 4, 1990", "DateObject[{1990, 5, 4}]"), ("2024-02-29 15:30", "DateObject[{2024, 2, 29, 15, 30, 0}]")]);
 pub fn object(cx: &mut Cx, a: &[Expr]) -> R {
-    let e = Expr::call("DateObject", a.to_vec());
-    match a[0].as_str() {
-        None if is_day(&e) => Ok(Out::Same),
-        None => match numbers(&e).as_deref() {
+    // `DateObject[{2027, 5, 4}, TimeObject[{15, 30, 0}]]`, and the same with a list for the time
+    let mut first = a[0].clone();
+    if !a[1].is_sym("Automatic") {
+        let t = Some(&a[1]).filter(|t| t.head_name() == Some("TimeObject") && is_time(t)).cloned().or_else(|| {
+            let v = (0..a[1].len()).map(|k| a[1].at(k)?.as_i64()).collect::<Option<Vec<_>>>().filter(|v| a[1].is_list() && (1..4).contains(&v.len()))?;
+            Some(made("TimeObject", v.into_iter().chain([0, 0]).take(3).collect())).filter(is_time)
+        });
+        let (Some(t), Some(d)) = (t, made_of(&a[0]).filter(|d| get(d).1.is_none())) else {
+            return cx.refuse(No::Input, "A day and a time of day are written DateObject[{2026, 12, 31}, TimeObject[{15, 30, 0}]]");
+        };
+        first = moment(get(&d).0 * DAY + clock(&t)).args()[0].clone();
+    }
+    let e = Expr::call("DateObject", vec![first.clone()]);
+    let day = match first.as_str() {
+        None if is_day(&e) => e,
+        None => return match numbers(&e).as_deref() {
             Some([y, m, d, ..]) if (1..=9999).contains(y) && (1..=12).contains(m) && !(1..=days(*y, *m)).contains(d) => cx.refuse(No::Input, say!("There is no such day: {m} {y} has {n} days", m = MONTHS[*m as usize - 1], y, n = days(*y, *m))),
             _ => cx.refuse(No::Input, "A day is written DateObject[{2026, 12, 31}], with a time DateObject[{2026, 12, 31, 15, 30, 0}], in the years 1 to 9999"),
         },
         Some(t) => match read_day(t) {
-            Some(d) if numbers(&d).is_some() => Ok(Out::Done(d)),
-            Some(d) => match d.args()[0].as_str() {
-                Some("Now") => named(cx, "$Now", 0, t),
-                Some("Today") => named(cx, "$Today", 0, t),
-                Some("Tomorrow") => named(cx, "$Today", 1, t),
-                Some("Yesterday") => named(cx, "$Today", -1, t),
-                _ => match yearless(t) { Some((m, d)) => coming(cx, m, d, t), None => cx.refuse(No::Input, fault(t)) },
-            },
-            _ => cx.refuse(No::Input, fault(t)),
+            Some(d) if numbers(&d).is_some() => d,
+            Some(d) => {
+                let r = match d.args()[0].as_str() {
+                    Some("Now") => named(cx, "$Now", 0, t),
+                    Some("Today") => named(cx, "$Today", 0, t),
+                    Some("Tomorrow") => named(cx, "$Today", 1, t),
+                    Some("Yesterday") => named(cx, "$Today", -1, t),
+                    _ => match yearless(t) { Some((m, d)) => coming(cx, m, d, t), None => crate::other::object(cx, t).unwrap_or_else(|| cx.refuse(No::Input, fault(t))) },
+                }?;
+                match r { Out::Done(d) => d, r => return Ok(r) }
+            }
+            _ => return cx.refuse(No::Input, fault(t)),
         },
+    };
+    if a[2].is_sym("Automatic") {
+        return Ok(if a[1].is_sym("Automatic") && day.args()[0] == a[0] { Out::Same } else { Out::Done(day) });
     }
+    // A number is a distance from universal time in hours, as elsewhere
+    let place = match a[2].as_rat() { Some(h) => Expr::str(crate::zone::ahead((h.to_f64() * 3600.0).round() as i64)), None => a[2].clone() };
+    if place.as_str().is_none() {
+        return cx.refuse(No::Input, "A time zone is a place, such as TimeZone -> \"Europe/Paris\", or a number of hours ahead of universal time");
+    }
+    let (Some(s), p) = (get(&day).1, crate::zone::place(cx, &place)?) else {
+        return cx.refuse(No::Input, "A day alone has no time zone. Write the time as well: DateObject[{2026, 12, 31, 15, 30, 0}, TimeZone -> \"Europe/Paris\"]");
+    };
+    let out = moment_in(get(&day).0 * DAY + s, Some(p.key()));
+    Ok(if out.args()[0] == a[0] && zone(&out) == a[2].as_str() { Out::Same } else { Out::Done(out) })
 }
 /// Month and day of `21 june`.
 fn yearless(t: &str) -> Option<(i64, i64)> {

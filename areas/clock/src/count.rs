@@ -20,7 +20,7 @@ pub fn hours(cx: &mut Cx, s: i64) -> Expr {
     if s % 36 == 0 { quantity(Rat::frac(s, 3600), "h") } else { quantity(Rat::frac(s, 60), "min") }
 }
 /// A length of time in whole seconds.
-fn seconds(cx: &mut Cx, q: &Expr) -> R<i64> {
+pub fn seconds(cx: &mut Cx, q: &Expr) -> R<i64> {
     let v = cx.value(&Expr::call("ConvertTo", vec![q.clone(), Expr::str("s")]))?;
     let n = v.args_of("Quantity").and_then(|a| a[0].as_rat().or_else(|| a[0].as_real().filter(|x| x.abs() < 1e15).and_then(|x| Some(Rat::from_f64(x)?)))).filter(|r| r.to_f64().abs() < 1e15);
     match n { Some(r) => Ok(r.to_f64().round() as i64), None => cx.refuse(No::Input, "This needs a length of time as a number, such as 90 minutes, and less than some million years") }
@@ -30,34 +30,6 @@ pub fn date_list(_: &mut Cx, a: &[Expr]) -> R {
     let (n, s) = get(&a[0]);
     let s = s.unwrap_or(0);
     done(Expr::ints([&date(n)[..], &[s / 3600, s / 60 % 60, s % 60]].concat()))
-}
-pub fn date_range(cx: &mut Cx, a: &[Expr]) -> R {
-    let (from, to) = (get(&a[0]).0, get(&a[1]).0);
-    // Days, or months
-    let (days, by) = match (&a[2], a[2].as_str().map(fold).as_deref()) {
-        (e, None) if e.as_i64().is_some() => (e.as_i64().unwrap_or(0), 0),
-        (e, None) if e.args_of("Quantity").is_some() => {
-            let s = seconds(cx, e)?;
-            (if s % DAY == 0 { s / DAY } else { 0 }, 0)
-        }
-        (_, Some("day")) => (1, 0),
-        (_, Some("week")) => (7, 0),
-        (_, Some("month")) => (0, 1),
-        (_, Some("quarter")) => (0, 3),
-        (_, Some("year")) => (0, 12),
-        _ => (0, 0),
-    };
-    if days == 0 && by == 0 || days.abs() > 4_000_000 {
-        return cx.refuse(No::Input, "The step is a number of whole days that is not 0, or \"Week\", \"Month\", \"Quarter\" or \"Year\"");
-    }
-    let step = if by > 0 { by * 28 } else { days };
-    let many = (to - from) / step;
-    if many > 5000 {
-        return cx.refuse(No::Unsupported, "These are more than 5000 days. Take a longer step");
-    }
-    cx.spend(100 * many.max(0) as u64)?;
-    let at = |k: i64| if by > 0 { months(from, by * k) } else { from + days * k };
-    done(Expr::list((0..).map(at).take_while(|n| if step > 0 { *n <= to } else { *n >= to }).map(day).collect()))
 }
 pub fn next_date(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(200_000)?;
@@ -154,20 +126,23 @@ pub fn current(cx: &mut Cx, a: &[Expr]) -> R {
     })
 }
 /// Seconds since day 0, taking a day without a time as its beginning.
-fn instant(cx: &mut Cx, e: &Expr) -> i64 {
+fn instant(cx: &mut Cx, e: &Expr) -> R<i64> {
+    if let Some(t) = crate::format::universal(cx, e)? {
+        return Ok(t);
+    }
     let (n, s) = get(e);
     if s.is_none() {
         cx.note("At the beginning of the day, midnight in universal time (UTC)");
     } else {
         cx.note("The time is taken as universal time (UTC)");
     }
-    n * DAY + s.unwrap_or(0)
+    Ok(n * DAY + s.unwrap_or(0))
 }
 pub fn unix_time(cx: &mut Cx, a: &[Expr]) -> R {
-    done(Expr::from(instant(cx, &a[0]) - number(1970, 1, 1) * DAY))
+    done(Expr::from(instant(cx, &a[0])? - number(1970, 1, 1) * DAY))
 }
 pub fn absolute_time(cx: &mut Cx, a: &[Expr]) -> R {
-    done(Expr::from(instant(cx, &a[0]) - number(1900, 1, 1) * DAY))
+    done(Expr::from(instant(cx, &a[0])? - number(1900, 1, 1) * DAY))
 }
 pub fn from_unix(cx: &mut Cx, a: &[Expr]) -> R {
     let t = a[0].as_i64().and_then(|t| t.checked_add(number(1970, 1, 1) * DAY)).filter(|t| (0..number(10000, 1, 1) * DAY).contains(t));
@@ -188,7 +163,7 @@ pub fn excel_date(cx: &mut Cx, a: &[Expr]) -> R {
     done(if s == 0 { day(n) } else { moment(n * DAY + s) })
 }
 pub fn julian_date(cx: &mut Cx, a: &[Expr]) -> R {
-    let t = instant(cx, &a[0]);
+    let t = instant(cx, &a[0])?;
     done(Expr::rat(&Rat::frac(t, DAY) + &Rat::frac(3_442_851, 2)))
 }
 /// The days from which clocks were one second further behind: IERS Bulletin C, up to number 72.
@@ -374,23 +349,6 @@ pub fn clock_hands(cx: &mut Cx, a: &[Expr]) -> R {
     let d = if d > Rat::from(180) { &Rat::from(360) - &d } else { d };
     cx.note("The smaller of the two angles. The hour hand moves on between the hours, half a degree every minute");
     done(quantity(d, "deg"))
-}
-/// Whole days of a step, which is a number of days or a length of time.
-pub fn date_plus(cx: &mut Cx, a: &[Expr]) -> R {
-    let (n, s) = get(&a[0]);
-    let by = match a[1].as_i64() {
-        Some(k) => k.checked_mul(DAY),
-        None if a[1].args_of("Quantity").is_some() => Some(seconds(cx, &a[1])?),
-        None => None,
-    };
-    let Some(by) = by.filter(|b| b.abs() < 1 << 50) else { return cx.refuse(No::Input, "Add a whole number of days, or a length of time such as 3 weeks") };
-    let t = n * DAY + s.unwrap_or(0) + by;
-    within(cx, t.div_euclid(DAY))?;
-    done(if s.is_none() && by % DAY == 0 { day(t / DAY) } else { moment(t) })
-}
-pub fn date_difference(_: &mut Cx, a: &[Expr]) -> R {
-    let t = |e: &Expr| { let (n, s) = get(e); n * DAY + s.unwrap_or(0) };
-    done(quantity(Rat::frac(t(&a[1]) - t(&a[0]), DAY), "d"))
 }
 pub fn day_name(_: &mut Cx, a: &[Expr]) -> R {
     done(Expr::str(WEEKDAYS[weekday(get(&a[0]).0) as usize]))
