@@ -548,9 +548,13 @@ pub fn minimal(cx: &mut Cx, a: &[Expr]) -> R {
     let l = c.iter().fold(Int::ONE, |l, x| l.lcm(x.den()));
     let whole: Vec<Int> = c.iter().map(|x| (x * &Rat::from(l.clone())).num().clone()).collect();
     let g = whole.iter().fold(Int::ZERO, |g, x| g.gcd(x));
-    let x = &a[1];
+    // Without a letter it is a function, which can be put before its argument
+    let bare = a[1].is_sym("Automatic");
+    let slot = call("Slot", vec![int(Int::ONE)]);
+    let x = if bare { &slot } else { &a[1] };
     let v: Vec<Expr> = whole.iter().enumerate().filter(|c| !c.1.is_zero()).map(|(k, c)| { let c = int(c.divrem(&g).0); if k == 0 { c } else { call("Times", vec![c, call("Power", vec![x.clone(), Expr::from(k as i64)])]) } }).collect();
-    cx.value(&call("Plus", v)).map(Out::Done)
+    let f = cx.value(&call("Plus", v))?;
+    Ok(Out::Done(if bare { call("Function", vec![f]) } else { f }))
 }
 /// Over the rationals, monic, the lowest power first.
 fn root_poly(cx: &mut Cx, e: &Expr) -> R<Q> {
