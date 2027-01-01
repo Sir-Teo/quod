@@ -66,6 +66,8 @@ pub fn beyond(lines: &[Line], open: &str) -> Option<(String, String)> {
     else if let Some(i) = any(&["shadow", "shadows"]) { Some((i, "how a shadow tells a height")) }
     else if all.iter().flat_map(|w| w.windows(3)).filter(|x| ["pack", "box", "bag"].contains(&x[0].as_str()) && x[1] == "of" && number(&x[2])).map(|x| &x[2]).collect::<std::collections::BTreeSet<_>>().len() > 1 { Some((all.len() - 1, "packs of different sizes side by side")) }
     else if has(asks, "missing") { Some((all.len() - 1, "what is \"missing\"")) }
+    // Time for each kilometre, which is no price
+    else if has(asks, "pace") { Some((all.len() - 1, "what a pace is")) }
     else if has(asks, "can still be") { Some((all.len() - 1, "what \"can still\" be done")) }
     else if has(asks, "fence") && has(asks, "around") { Some((all.len() - 1, "the way around something")) }
     else if let Some(i) = any(&["lengths", "laps"]) { Some((i, "a length that is swum or run several times")) }

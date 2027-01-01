@@ -197,6 +197,8 @@ fn tell(t: &str) -> Option<Worked> {
     const MORE: &str = "heavier lighter older younger taller shorter longer higher lower deeper wider thicker thinner bigger smaller larger warmer colder hotter cooler cheaper dearer faster slower";
     if s.ask.said.to_lowercase().split("how much ").skip(1).any(|r| r.split(|c: char| !c.is_alphabetic()).next().is_some_and(|w| lex::is(w, MORE))) { found.retain(|x| ["difference", "more", "less"].iter().any(|w| x.1.title.to_lowercase().contains(w))) }
     if found.iter().any(|x| x.0 == "times more") { found.retain(|x| x.0 == "times more") }
+    // What has arrived is a part of what was ordered, and does not come on top of it
+    if found.iter().any(|x| x.0 == "to come") { found.retain(|x| x.0 == "to come") }
     let ways: Vec<&'static str> = found.iter().map(|x| x.0).collect();
     let mut o = found.pop()?.1;
     let other = found.iter().find(|(_, x)| x.v != o.v || x.u != o.u).map(|x| x.1.clone());
@@ -362,6 +364,7 @@ mod tests {
             ("One third of a class of 27 wears glasses. How many pupils do not wear glasses?", "18 pupils"),
             ("A parking garage costs 2 euros for the first hour and 1.50 for every further hour. How much are 5 hours?", "8 euros"),
             ("Sam and Lily shared 35 marbles. Sam got 5 more than Lily. How many did Lily get?", "15 marbles"),
+            ("A school orders 350 pencils. 120 arrive on Monday and 95 on Tuesday. How many are still missing?", "135 pencils"),
             ("We need 45 chairs. There are 6 rows with 6 chairs. How many are missing?", "9 chairs"),
             ("A 250 g pack of butter costs 2.20. What does a kilo cost?", "8.8"),
             ("I bought 3 T-shirts at 12 euros and got 6 euros off. What did I pay?", "30 euros"),

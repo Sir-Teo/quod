@@ -36,6 +36,8 @@ mod laws;
 mod lines;
 mod matrix;
 mod methods;
+mod notation;
+pub use notation::{notation, Notation};
 mod numbers;
 mod page;
 mod labels;

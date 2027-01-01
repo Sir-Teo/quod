@@ -2,9 +2,9 @@
 # out by hand. The rules are those of the other files in this directory.
 #
 # --- The page says "declines" is no longer needed: these have answers, found by the specialised parts.
-Sum[(-1)^k,{k,0,Infinity}]	text	The series diverges, so it has no sum
-sum of (-1)^k for k = 0 to infinity	text	The series diverges, so it has no sum
-Sum[Cos[k], {k, 1, Infinity}]	text	The series diverges, so it has no sum
+Sum[(-1)^k,{k,0,Infinity}]	text	It diverges, so it has no value: what is added up does not come closer to any number
+sum of (-1)^k for k = 0 to infinity	text	It diverges, so it has no value: what is added up does not come closer to any number
+Sum[Cos[k], {k, 1, Infinity}]	text	It diverges, so it has no value: what is added up does not come closer to any number
 Sum[x^k,{k,0,Infinity}]	value	1/(1-x)
 sum of 1/sqrt(k) for k=1 to infinity	text	The series diverges to infinity
 Sum[1/(k Log[k]), {k, 2, Infinity}]	text	The series diverges to infinity

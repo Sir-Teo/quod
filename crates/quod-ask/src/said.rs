@@ -293,6 +293,8 @@ const PAIRS: [(&str, &str); 5] = [("boys", "girls"), ("men", "women"), ("male", 
 
 /// What a reader would take for something else, and what is meant.
 pub(crate) const MEANT: &[(&str, &str)] = &[
+    ("(in) how many ways (are) (there) (can|to) (i|we|you) (write|express) # (be) (written) as a|the sum of # (positive) (whole) numbers|integers", "number of partitions of $1 into exactly $2 parts"),
+    ("how many (of) (the) (whole) numbers|integers (from|between) # to|and # (are) (that) (are) divisible by # and #", "how many numbers from $1 to $2 are divisible by both $3 and $4"),
     ("(a|the|on|if) (a|the) (map) (scale) (of) (is) # (and|,) # on|in the|a map (is|are|means|,) (how) (far|long|much|many) (km|metres|meters) (is|are|in) (that|it) (in) (reality|real-life|really)", "scale $1 map distance $2 real distance"),
     ("how long does|will|would (it) (a|an|the) stone|ball|rock|coin|apple|brick|object|body take|need to fall|drop (from) (down) #", "time to fall $1"),
     // A price that went up is a change and no rate of exchange
@@ -300,9 +302,6 @@ pub(crate) const MEANT: &[(&str, &str)] = &[
     ("how many calories|kcal|kilocalories does|do|has|have # kg|kilogram|kilograms (of) * have|contain at|with # kcal|calories per|a gram|g", "$3 kcal/g * $1 kg in kcal"),
     ("how many calories|kcal|kilocalories does|do|has|have # g|gram|grams (of) * have|contain at|with # kcal|calories per|a gram|g", "$3 kcal/g * $1 g in kcal"),
     ("present value of # in # years with|at # (yearly|annual) inflation", "present value of $1 due in $2 years at $3"),
-    ("rafter length|size (for|with|of) (a) (run) (of) # (run) (and|,) (a) (pitch|angle|slope) (of) # (degrees|deg|°) (pitch|angle|slope)", "$1 / cos($2 degrees)"),
-    ("how old is|are (a|an|the) * with|that-has|which-has # of (its|the|their) carbon|c 14 left|remaining (*)", "carbon dating with $2 is left"),
-    ("how old is|are (a|an|the) * with|that-has|which-has # of (its|the|their) c14|c-14|carbon-14 left|remaining (*)", "carbon dating with $2 is left"),
     ("(*) half life (of) # days # (,) how much (is) (left) after #", "$3 with a half life of $2 days after $4"),
     ("(*) half life (of) # years # (,) how much (is) (left) after #", "$3 with a half life of $2 years after $4"),
     ("(*) half life (of) # hours # (,) how much (is) (left) after #", "$3 with a half life of $2 hours after $4"),
@@ -713,10 +712,56 @@ pub fn meant(t: &str) -> Option<Said> {
     let neat = |p: &str, c: &[&str]| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c).all(|(x, v)| !x.contains('#') || !v.starts_with(char::is_alphabetic));
     unlisted(t).map(Said::from).or_else(|| MEANT.iter().find_map(|(p, to)| { let v = fits(t, p); v.iter().find(|c| neat(p, c)).or(v.first()).map(|c| Said::from(filled(to, c)).by("meant", p)) }))
 }
+/// "sum of {{1, 2}, {3, 4}} and {{5, 6}, {7, 8}}" is taken entry by entry, and no row is added to the next one.
+fn matrices(t: &str) -> Option<String> {
+    let c = fits(t, "(what) (is) (the) sum|difference of|between (the) (two) (matrices) * and *").into_iter().find(|c| c.iter().all(|m| m.starts_with("{{") && m.ends_with("}}")))?;
+    Some(if t.to_lowercase().contains("sum of") { format!("{} + {}", c[0], c[1]) } else { format!("{} + (-1) * {}", c[0], c[1]) })
+}
+/// The age by carbon 14. A half-life that is told goes with it, also in round brackets.
+fn bone(t: &str) -> Option<String> {
+    ["carbon|c 14", "c14|c-14|carbon-14"].iter().find_map(|c| {
+        let c = fits(t, &format!("how old is|are (a|an|the) * with|that-has|which-has # of (its|the|their) {c} left|remaining (*)")).into_iter().next()?;
+        let rest = c.get(2).map_or("", |r| r.trim_matches(['(', ')', ',', ' ']));
+        Some(format!("carbon dating with {} is left {rest}", c[1]).trim_end().to_string())
+    })
+}
+/// A power, a square and a cube of numbers, and not of a circuit or a figure.
+fn power(t: &str) -> Option<String> {
+    let whole = |w: &str| !w.is_empty() && w.bytes().all(|c| c.is_ascii_digit() || c == b',' ) && w.split(',').skip(1).all(|p| p.len() == 3);
+    if let Some(c) = fits(t, "is # a|an (integer|whole|exact|perfect) power of #").into_iter().find(|c| whole(c[0]) && whole(c[1])) { return Some(format!("is {} an exact power of {}", c[0], c[1])) }
+    ["square", "cube"].iter().find_map(|k| fits(t, &format!("is # a {k}")).into_iter().find(|c| whole(c[0])).map(|c| format!("is {} a perfect {k}", c[0])))
+}
+/// Balls in boxes where the balls can be told apart and the boxes cannot, or neither of them.
+fn boxes(t: &str) -> Option<String> {
+    let c = fits(t, "(in) (how) (many) (number) (of) ways (are) (there) (can) (to) (you|i|we) (put|place|distribute|divide|sort|share) # * balls|objects|things|items|toys|marbles|books (be) (put|placed|distributed) (into|in|among|to) # * boxes|bins|bags|piles|boxes|groups|urns (*)").into_iter().next()?;
+    let same = |w: &str| ["identical", "indistinguishable", "equal", "alike", "same", "unlabelled", "unlabeled"].contains(&w);
+    let apart = ["distinct", "different", "distinguishable", "labelled", "labeled", "numbered"].contains(&c[1]);
+    let (n, k) = (c[0].parse::<u32>().ok()?, c[2].parse::<u32>().ok()?);
+    if !same(c[3]) || !(apart || same(c[1])) || n > 200 || k > 200 { return None }
+    let full = match c[4] { "" | "if boxes can be empty" | "if boxes may be empty" | "with empty boxes allowed" | "empty boxes allowed" => false, "if no box is empty" | "with no box empty" | "so that no box is empty" | "no box empty" | "no empty boxes" | "with no empty boxes" | "if no box may be empty" | "if no box can be empty" | "with at least one in each" | "with at least one in each box" => true, _ => return None };
+    Some(match (apart, full) {
+        (true, true) => format!("StirlingS2[{n}, {k}]"),
+        (true, false) => format!("Sum[StirlingS2[{n}, j], {{j, 0, {k}}}]"),
+        (false, true) => format!("Length[IntegerPartitions[{n}, {{{k}}}]]"),
+        (false, false) => format!("Length[IntegerPartitions[{n}, {k}]]"),
+    })
+}
+/// "how many 7s are in the numbers from 1 to 100": the digit is counted, and not the number 7. And one edge of a graph, "2-4".
+fn sevens(t: &str) -> Option<String> {
+    let range = |a: &str, b: &str| Some((a.parse::<u32>().ok()?, b.parse::<u32>().ok()?)).filter(|(a, b)| a <= b && *b <= 1_000_000);
+    let digit = |w: &str| w.trim_end_matches(['s', '\'', '\u{2019}']).parse::<u32>().ok().filter(|d| *d < 10);
+    for p in ["how many # (are) (there) (in) (the) (whole) (numbers) (from|between) # to|and #", "how often|many (times) (does|do|is) (the) (digit|number|figure) # (appear|occur|used|written|appears|occurs) (in) (the) (numbers) from|between # to|and #", "how many (times) (do) (you|i|we) (write|use) (the) digit # (when|in) (writing|counting) (the) (numbers) from # to #"] {
+        let plural = |w: &str| !p.starts_with("how many # (are)") || w.ends_with('s');
+        if let Some((d, (a, b))) = fits(t, p).iter().find_map(|c| Some((digit(c[0]).filter(|_| plural(c[0]))?, range(c[1], c[2])?))) { return Some(format!("Total[DigitCount[Range[{a}, {b}], 10, {d}]]")) }
+    }
+    let c = fits(t, "how many colours|colors (do) (i|we|you) (need) (are) (needed) for (the) (graph) #").into_iter().next()?;
+    let (a, b) = c[0].split_once('-')?;
+    (a != b && [a, b].iter().all(|x| !x.is_empty() && x.bytes().all(|c| c.is_ascii_digit()))).then(|| format!("ChromaticNumber[Graph[{{{a} <-> {b}}}]]"))
+}
 /// What no pattern can say
 fn unlisted(t: &str) -> Option<String> {
     let (low, w) = (t.to_lowercase(), t.split(' ').collect::<Vec<_>>());
-    if let Some(q) = noted(t).or_else(|| whole_list(&low)).or_else(|| shared(&low, &w)) {
+    if let Some(q) = noted(t).or_else(|| matrices(t)).or_else(|| boxes(&low)).or_else(|| sevens(t)).or_else(|| power(&low)).or_else(|| bone(t)).or_else(|| whole_list(&low)).or_else(|| shared(&low, &w)) {
         return Some(q);
     }
     let one = |x: &str| x.chars().count() == 1 && x.chars().all(char::is_alphabetic);
@@ -851,7 +896,6 @@ const HINTS: &[(&str, &str)] = &[
     ("(how) (hot) (is|temperature) (of) (the) (core|center|centre) of the sun|earth", "Quod knows the temperature at the surface only, as in \"temperature of the sun\"."),
     ("(how) (many) steps (are) (there) (in|per|to) (a|one) mile|kilometer|kilometre|km", "That depends on how long a step is. With its length it can be worked out: \"1 mile / 75 cm\"."),
     ("what time is it (now)", "Name a place, as in \"what time is it in london\"."),
-    ("rafter *", "Quod has no wording for rafters, but it is a right triangle: \"right triangle with legs 10 and 5\" gives the length for a run of 10 and a rise of 5."),
 ];
 /// Refusals that would speak of something else than what was asked, whatever reader they come from
 const OFF: &[(&str, &str)] = &[

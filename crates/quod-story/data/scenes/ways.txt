@@ -34,7 +34,7 @@ ask how_long does|did {A:thing} (@ride|take|need) (for {W:thing}) (in all|total 
 ask how_long does|did {A:thing} @ride (in all|total / altogether) => role who A; t
 ask how_long does|did {A:thing} [take|need / @ride] (in all|total / altogether) => role who A; new p; t
 ask how_long does|did the whole trip|journey|tour|ride|way take|last (in all) => t + or(p, 0)
-ask what is|was his|her|its|the average speed => new p; s / t
+ask what is|was my|his|her|its|the average speed => new p; s / t
 ask what is|was his|her|its|the average speed for|of|on the whole|entire|total trip|journey|tour|way|ride => s / (t + or(p, 0))
 ask how_long does|do|did|am {A:who} (@ride|on_the_way) (in_total|in_all|altogether) => role who A; marked back; t
 ask how_long does|will it take at {k:speed} => known s; aside; s / k

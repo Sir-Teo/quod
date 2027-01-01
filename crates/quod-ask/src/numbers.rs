@@ -932,6 +932,26 @@ fn factors(t: &str) -> Option<Found> {
     }) {
         return Some(f);
     }
+    if let Some(f) = try_fit(t, &["is * divisible|a-multiple by|of (both) * and *"], |c| {
+        let (n, a, b) = (natural_number(c[0])?, natural_number(c[1])?, natural_number(c[2])?);
+        if a.is_zero() || b.is_zero() { return None }
+        let says = |d: &Int| { let (q, r) = n.divrem(d); if r.is_zero() { format!("{n} = {d} * {q}") } else { format!("{n} = {d} * {q} + {r}") } };
+        let both = n.divrem(&a).1.is_zero() && n.divrem(&b).1.is_zero();
+        Some(words_answer(format!("is {n} divisible by {a} and by {b}?"), "Divisibility", yes(both, format!("{} and {}", says(&a), says(&b)), format!("{} and {}", says(&a), says(&b))), "Exact division with remainder"))
+    }) {
+        return Some(f);
+    }
+    if let Some(f) = try_fit(t, &["is * an exact power of *"], |c| {
+        let (n, b) = (natural_number(c[0])?, natural_number(c[1])?);
+        if n.is_zero() || n.bits() > 20_000 || b <= Int::from(1i64) { return None }
+        let (mut p, mut k) = (Int::from(1i64), 0);
+        while p < n { p = &p * &b; k += 1 }
+        let hit = p == n;
+        let no = if k > 0 && !hit { format!("{n} lies between {b}^{} = {} and {b}^{k} = {p}", k - 1, p.divrem(&b).0) } else { String::new() };
+        Some(words_answer(format!("is {n} a power of {b}?"), "Power", yes(hit, format!("{n} = {b}^{k}"), no), "The powers were multiplied out one after the other"))
+    }) {
+        return Some(f);
+    }
     if let Some(f) = try_fit(t, &["is * (an) even|odd (number)", "is * even or odd", "is * odd or even"], |c| {
         let n = natural_number(c[0])?;
         let even = n.is_even();

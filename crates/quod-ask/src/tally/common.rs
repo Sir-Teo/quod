@@ -6,7 +6,7 @@ use super::solve::{num, thing, Out, Show};
 use quod_num::Rat;
 
 type Steps = Vec<(String, String)>;
-pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("further", further), ("missing", missing), ("spent", spent), ("ratio", ratio), ("born", born), ("speed", speed), ("cheaper by", saving), ("week", week), ("lasts", lasts), ("out of", out_of), ("basket", basket), ("break even", even), ("tare", tare), ("lawn", lawn), ("two parts", parts), ("trips", trips), ("crew", crew), ("fewer", fewer), ("offer", offer), ("catch up", catch_up), ("absent", absent), ("per one", per_one), ("packs", packs), ("bought", bought), ("deed", deed), ("votes", votes), ("commission", commission), ("late", late), ("margin", margin), ("every so often", nth), ("lengths", lengths), ("before", before), ("path", path), ("still to pay", still), ("third piece", third), ("of them", of_them), ("times", times), ("ago", ago), ("pile", pile), ("both kinds", both_kinds), ("whole box", whole_box), ("fewer than", other_way), ("part asked", part_asked), ("shift", shift), ("trade", trade), ("window", window), ("second", second), ("gap", gap), ("rest of", rest_of), ("clocked", clocked), ("laps", laps), ("today", today), ("room for", room_for), ("part of pay", part_of_pay), ("whole number", whole_number), ("daily", daily)];
+pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("further", further), ("missing", missing), ("to come", to_come), ("spent", spent), ("ratio", ratio), ("born", born), ("speed", speed), ("cheaper by", saving), ("week", week), ("lasts", lasts), ("out of", out_of), ("basket", basket), ("break even", even), ("tare", tare), ("lawn", lawn), ("two parts", parts), ("trips", trips), ("crew", crew), ("fewer", fewer), ("offer", offer), ("catch up", catch_up), ("absent", absent), ("per one", per_one), ("packs", packs), ("bought", bought), ("deed", deed), ("votes", votes), ("commission", commission), ("late", late), ("margin", margin), ("every so often", nth), ("lengths", lengths), ("before", before), ("path", path), ("still to pay", still), ("third piece", third), ("of them", of_them), ("times", times), ("ago", ago), ("pile", pile), ("both kinds", both_kinds), ("whole box", whole_box), ("fewer than", other_way), ("part asked", part_asked), ("shift", shift), ("trade", trade), ("window", window), ("second", second), ("gap", gap), ("rest of", rest_of), ("clocked", clocked), ("laps", laps), ("today", today), ("room for", room_for), ("part of pay", part_of_pay), ("whole number", whole_number), ("daily", daily)];
 
 fn out(v: Rat, u: Units, title: &str, steps: Steps) -> Option<Out> {
     (!v.is_neg() && !v.is_zero()).then(|| Out { v, u, title: title.into(), steps, notes: vec![], round: 0 })
@@ -41,6 +41,19 @@ fn missing(s: &Story) -> Option<Out> {
     let line = |l: &[&Fact], t: &Rat| (l.iter().map(|f| f.said.clone()).collect::<Vec<_>>().join("; "), if l.len() > 1 { format!("{} = {}", l.iter().map(|f| num(&f.v)).collect::<Vec<_>>().join(" + "), show.text(t, &one("$"))) } else { show.text(t, &one("$")) });
     let v = &n - &h;
     out(v.clone(), one("$"), "Missing", vec![line(&need, &n), line(&have, &h), (String::new(), format!("{} − {} = {}", num(&n), num(&h), num(&v)))])
+}
+/// 350 are ordered, 120 arrive on Monday and 95 on Tuesday: what has arrived is a part of what was ordered
+fn to_come(s: &Story) -> Option<Out> {
+    let (a, came) = s.facts.split_first()?;
+    if !s.ask.has("missing") || !s.ask.has("many") || !plain(a) || thing(&a.u).is_none() || a.asks || !is(a.verb, "order expect need") || came.is_empty() || came.len() > 5 { return None }
+    if !came.iter().all(|f| plain(f) && !f.asks && f.line > a.line && is(f.verb, "arrive come") && (f.u.is_empty() || f.u == a.u)) || s.ask.u.as_ref().is_some_and(|u| *u != a.u && !u.is_empty()) { return None }
+    let all = came.iter().fold(Rat::zero(), |x, f| &x + &f.v);
+    let v = &a.v - &all;
+    let show = Show(s);
+    let mut said: Vec<String> = vec![];
+    came.iter().for_each(|f| if !said.contains(&f.said) { said.push(f.said.clone()) });
+    let sum = came.iter().map(|f| num(&f.v)).collect::<Vec<_>>().join(" + ");
+    out(v.clone(), a.u.clone(), "Missing", vec![(a.said.clone(), show.text(&a.v, &a.u)), (said.join("; "), if came.len() > 1 { format!("{sum} = {}", num(&all)) } else { sum }), (String::new(), format!("{} − {} = {}", num(&a.v), num(&all), show.text(&v, &a.u)))])
 }
 /// He had 85 and has 46.50 left: the rest is what was spent, eaten or given away
 fn spent(s: &Story) -> Option<Out> {

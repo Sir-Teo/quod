@@ -1,0 +1,1267 @@
+# What people type who know another program, and what it becomes: see tests.rs. Checked by hand line by line.
+A\b	! A = [2 1; 1 3]; b = [3; 5]; A\b
+A.*B	= A*B
+["a" "b"] + "c"	! Map[StringJoin[#, "c"] &, {"a", "b"}]
+a.*b	= a*b
+x.*y	= x*y
+A\B	! A = [2 1; 1 3]; B = [3; 5]; A\B
+x\y	! x = [4 7 9]; y = [3; 5]; x\y
+round(3.14159,2)	= Sign[314159/100000]*Floor[10^2*Abs[314159/100000] + 1/2]/10^2
+x = 3 % three	= x = 3
+[1,2,3]'	= matlab code\n[1,2,3]'
+[1,2;3,4]/[5,6;7,8]	= {{1, 2}, {3, 4}} . Inverse[{{5, 6}, {7, 8}}]
+A & B	! truth table of A and B
+[1 -2]	= {1, -2}
+std(1:10)	= StandardDeviation[Range[1, 10]]
+median(1:2:9)	= Median[Range[1, 9, 2]]
+var(1:5)	= Variance[Range[1, 5]]
+std([1 2 3 4],1)	= population standard deviation of 1, 2, 3, 4
+var([1 2 3 4],1)	= population variance of 1, 2, 3, 4
+max([1 5 3],4)	= matlab code\nmax([1 5 3],4)
+round(1234.567,-2)	= Sign[1234567/1000]*Floor[Abs[1234567/1000]/10^2 + 1/2]/(1/10^2)
+round(2.345,1)	= Sign[469/200]*Floor[10^1*Abs[469/200] + 1/2]/10^1
+[2 -1]*3	= 3*{2, -1}
+sin([0 pi/2])	= matlab code\nsin([0 pi/2])
+x = [1,2,3]; y = [4,5,6]; x*y	= matlab code\nx = [1,2,3]; y = [4,5,6]; x*y
+x = [1,2,3]; y = [4,5,6]; x/y	= matlab code\nx = [1,2,3]; y = [4,5,6]; x/y
+x = [1,2,3]; x^2	= matlab code\nx = [1,2,3]; x^2
+a = [1,2,3]; a(1)	= 1
+a = [1,2,3]; a(2)	= 2
+quantile([1 2 3 4 5],0.9)	= matlab code\nquantile([1 2 3 4 5],0.9)
+mean(1:3:10)	= Mean[Range[1, 10, 3]]
+surface plot of x^2 + y^2	= Plot3D[x^2 + y^2, {x, -3, 3}, {y, -3, 3}]
+plot 3d curve (cos t, sin t, t) for t from 0 to 10	= ParametricPlot3D[{Cos[t], Sin[t], t}, {t, 0, 10}]
+std(1:2:9)	= StandardDeviation[Range[1, 9, 2]]
+mean(0:0.5:2)	= Mean[Range[0, 2, 1/2]]
+y = 2x + 1 {0 < x < 3}	= Plot[2*x + 1, {x, 0, 3}]
+x^2+y^2+z^2=9	= ContourPlot3D[x^2 + y^2 + z^2 == 9, {x, -4, 4}, {y, -4, 4}, {z, -4, 4}]
+A=(1,2)	= scatter plot of (1, 2)
+solve 2x + y = 7, x - y = 2 by substitution	-
+solve(x**2 - 4, x)	= Solve[x^2 - 4 == 0, x]
+7//2	= Floor[7/2]
+Mod(3,7)^100	= PowerMod[3, 100, 7]
+x = Int(5) // 2	= x = Floor[5/2]
+lambda x: x**2	= f(x) = x^2
+f := x -> x^2: f(3)	= 3^2
+solve(x^2-4,x)	= Solve[x^2 - 4 == 0, x]
+solve(x**2 - 5*x + 6, x)	= Solve[x^2 - 5*x + 6 == 0, x]
+solve([x+y-3, x-y-1], [x, y])	= Solve[Thread[{x + y - 3, x - y - 1} == 0], {x, y}]
+B = (3,4)	= scatter plot of (3, 4)
+P = (0,0)	= scatter plot of (0, 0)
+y = x^2 {x > 0}	= Plot[x^2, {x, 0, 10}]
+y = 3 {x > 1}	= Plot[3, {x, 1, 11}]
+y = 2x + 5 {x < 2}	= Plot[2*x + 5, {x, -8, 2}]
+f(x) = x^2 {x > 0}	= Plot[x^2, {x, 0, 10}]
+y = sin(x) + 4 {0 <= x <= 6}	= Plot[Sin[x] + 4, {x, 0, 6}]
+3 // 2 + 1	= Floor[3/2] + 1
+10 // 3	= Floor[10/3]
+lambda x: x + 1	= f(x) = x + 1
+derivative(x^2, x)	= D[x^2, x]
+solve(2*x^2-3*x-2,x)	= Solve[2*x^2 - 3*x - 2 == 0, x]
+[1,2;3,4]/[1,1;1,2]	= {{1, 2}, {3, 4}} . Inverse[{{1, 1}, {1, 2}}]
+x = [5,6,7]; x(3)	= 7
+v = [2,4,6]; 2*v	= 2*{2, 4, 6}
+y = 4x + 3 {-1 < x < 2}	= Plot[4*x + 3, {x, -1, 2}]
+C = (2,-1)	= scatter plot of (2, -1)
+median(1:3:10)	= Median[Range[1, 10, 3]]
+round(2.71828,3)	= Sign[67957/25000]*Floor[10^3*Abs[67957/25000] + 1/2]/10^3
+A = [4 -2; 1 1]; b = [2; 3]; A\b	= matlab code\nA = [4 -2; 1 1]; b = [2; 3]; A\b
+[4 -2; 1 1] \ [2; 3]	= matlab code\n[4 -2; 1 1] \ [2; 3]
+x(1:3)	= matlab code\nx(1:3)
+x = [10 20 30 40]; x(2:3)	= matlab code\nx = [10 20 30 40]; x(2:3)
+[1 2 3].*[4 5 6]	= {1, 2, 3}*{4, 5, 6}
+[1 2; 3 4]'	= Transpose[{{1, 2}, {3, 4}}]
+[1 2; 3 4]^2	= {{1, 2}, {3, 4}}^2
+[1 2; 3 4].^2	= matlab code\n[1 2; 3 4].^2
+2.^[1 2 3]	= 2^{1, 2, 3}
+1:5	-
+0:0.25:1	= Range[0, 1, 1/4]
+10:-3:1	= Range[10, 1, -3]
+linspace(0,1,5)	-
+fft([1 2 3 4])	= Fourier[{1, 2, 3, 4}, FourierParameters -> {1, -1}]
+x = [1 2 3 4]; y = fft(x)	-
+ifft([10 -2+2i -2 -2-2i])	= InverseFourier[{10, 2*I - 2, -2, -2 - 2*I}, FourierParameters -> {1, -1}]
+z = 3 + 4i; abs(z)	-
+roots([1 -6 11 -6])	= Solve[Fold[x*# + #2 & , 0, {1, -6, 11, -6}] == 0, x]
+roots([1 0 1])	= Solve[Fold[x*# + #2 & , 0, {1, 0, 1}] == 0, x]
+polyfit([1 2 3 4],[2 4 5 8],1)	= matlab code\npolyfit([1 2 3 4],[2 4 5 8],1)
+p = polyfit([1 2 3 4],[2 4 5 8],1)	= matlab code\np = polyfit([1 2 3 4],[2 4 5 8],1)
+eig([2 0;0 3])	= matlab code\neig([2 0;0 3])
+[V,D] = eig([2 1;1 2])	= matlab code\n[V,D] = eig([2 1;1 2])
+eig([0 1;-1 0])	= matlab code\neig([0 1;-1 0])
+inv([1 2;3 4])	= Inverse[{{1, 2}, {3, 4}}]
+det([1 2;3 4])	= Det[{{1, 2}, {3, 4}}]
+rank(magic(4))	-
+norm([3 4])	= matlab code\nnorm([3 4])
+[t,y] = ode45(@(t,y) -2*y, [0 1], 1); y(end)	= matlab code\n[t,y] = ode45(@(t,y) -2*y, [0 1], 1); y(end)
+ode45(@(t,y) -2*y, [0 1], 1)	= matlab code\node45(@(t,y) -2*y, [0 1], 1)
+[t,y] = ode45(@(t,y)[y(2); (1-y(1)^2)*y(2)],[0 20],[2;0]); plot(t,y(:,1))	= matlab code\n[t,y] = ode45(@(t,y)[y(2); (1-y(1)^2)*y(2)],[0 20],[2;0]); plot(t,y(:,1))
+fzero(@cos,[1 2])	= matlab code\nfzero(@cos,[1 2])
+fzero(@(x) x^3-2*x-5, 2)	-
+fminsearch(@(x) (x(1)-1)^2+(x(2)-2)^2, [0 0])	= matlab code\nfminsearch(@(x) (x(1)-1)^2+(x(2)-2)^2, [0 0])
+fminbnd(@(x) (x-2)^2, 0, 5)	-
+fminunc(@(x) x^2+3*x, 0)	-
+x = fmincon(@(x) x(1)^2+x(2)^2,[1 1],[],[],[1 1],1)	= matlab code\nx = fmincon(@(x) x(1)^2+x(2)^2,[1 1],[],[],[1 1],1)
+linprog([-1 -2],[1 1],4,[],[],[0 0])	= matlab code\nlinprog([-1 -2],[1 1],4,[],[],[0 0])
+quadprog([2 0;0 2],[-2;-5],[1 2],3)	= matlab code\nquadprog([2 0;0 2],[-2;-5],[1 2],3)
+integral(@(x) exp(-x.^2),0,1)	= NIntegrate[Exp[-x^2], {x, 0, 1}]
+integral2(@(x,y) x.*y,0,1,0,2)	= matlab code\nintegral2(@(x,y) x.*y,0,1,0,2)
+quad(@(x) x.^2,0,3)	= NIntegrate[x^2, {x, 0, 3}]
+trapz([0 1 2],[0 1 4])	= matlab code\ntrapz([0 1 2],[0 1 4])
+cumsum([1 2 3 4])	= matlab code\ncumsum([1 2 3 4])
+diff([1 4 9 16])	= matlab code\ndiff([1 4 9 16])
+mean([1 2 3 4])	= mean of 1, 2, 3, 4
+std([2 4 4 4 5 5 7 9])	= sample standard deviation of 2, 4, 4, 4, 5, 5, 7, 9
+var([1 2 3 4])	= sample variance of 1, 2, 3, 4
+median([3 1 2])	= median of 3, 1, 2
+mode([1 2 2 3])	= mode of 1, 2, 2, 3
+mean([1 2;3 4])	= matlab code\nmean([1 2;3 4])
+sum([1 2;3 4],2)	= matlab code\nsum([1 2;3 4],2)
+max([3 9 2])	= Max[{3, 9, 2}]
+[m,i] = max([3 9 2])	= matlab code\n[m,i] = max([3 9 2])
+sort([3 1 2],'descend')	= matlab code\nsort([3 1 2],'descend')
+find([0 1 0 1])	= matlab code\nfind([0 1 0 1])
+x = -2:2; x(x>0)	= matlab code\nx = -2:2; x(x>0)
+A = magic(4); A(2,:) = []	= matlab code\nA = magic(4); A(2,:) = []
+A = eye(3); A(:)'	= matlab code\nA = eye(3); A(:)'
+A = reshape(1:6,2,3)	= matlab code\nA = reshape(1:6,2,3)
+mod(-7,3)	-
+rem(-7,3)	-
+round(2.5)	-
+bitand(12,10)	-
+log(10)	-
+log10(1000)	-
+atan2(1,-1)	= ArcTan[-1, 1]
+sind(30)	-
+5/0	-
+0/0	-
+1e3	-
+pi*2^2	-
+e^2	-
+exp(1)	-
+sin(pi)	-
+i^2	-
+3 == 3	-
+3 ~= 4	-
+~true	-
+true + true	-
+a = 5; a++	-
+x = 3; x += 2	-
+int8(127)+int8(1)	-
+int32(7)/int32(2)	-
+uint8(3.5)	-
+idivide(int32(7),int32(2))	-
+0.1+0.2==0.3	-
+eps	-
+num2str(pi,8)	-
+sprintf('%5.2f',pi)	-
+disp('hello')	-
+strrep('hello','l','L')	-
+s = 'abc'; s + 1	-
+regexprep('abc123','\d+','X')	-
+C = {1,'two',[3 4]}; C{3}	= matlab code\nC = {1,'two',[3 4]}; C{3}
+s.name = 'Bob'; s.age = 5; s	-
+syms x; diff(x^3*sin(x),x)	= D[x^3*Sin[x], x]
+syms x; int(x*exp(x),x)	= Integrate[x*Exp[x], x]
+syms x; int(exp(-x^2),x,-inf,inf)	= Integrate[Exp[-x^2], {x, -Infinity, Infinity}]
+syms x a; solve(x^2+a*x-1==0,x)	= Solve[x^2 + a*x - 1 == 0, x]
+solve(x^2-5*x+6==0,x)	= Solve[x^2 - 5*x + 6 == 0, x]
+syms y(t); dsolve(diff(y,t)==-2*y, y(0)==3)	-
+syms t s; laplace(t*exp(-3*t),t,s)	= LaplaceTransform[t*Exp[-3*t], t, s]
+syms s t; ilaplace(1/(s^2+4),s,t)	= InverseLaplaceTransform[1/(s^2 + 4), s, t]
+vpa(pi,30)	= N[Pi, 30]
+simplify(sin(x)^2+cos(x)^2)	-
+syms x; limit(sin(x)/x,x,0)	= Limit[Sin[x]/x, x -> 0]
+syms x; taylor(exp(x),x,'Order',4)	= Series[Exp[x], {x, 0, 4 - 1}]
+factor(x^3-1)	-
+expand((x+1)^3)	-
+subs(x^2+1,x,3)	= x^2 + 1 /. x -> 3
+syms k n; symsum(k^2,k,1,n)	= Sum[k^2, {k, 1, n}]
+sys = tf([1],[1 2 1]); step(sys)	= step response of (1)/(s^2+2s+1)
+tf([1 3],[1 2 5])	= transfer function (s+3)/(s^2+2s+5)
+bode(tf(10,[1 2 10]))	= bode plot of (10)/(s^2+2s+10)
+rlocus(tf(1,[1 6 8 0]))	= root locus of (1)/(s^3+6s^2+8s)
+[Gm,Pm] = margin(tf(4,[1 3 3 1]))	= phase margin of (4)/(s^3+3s^2+3s+1)
+pole(tf(1,[1 3 2]))	= poles of (1)/(s^2+3s+2)
+K = lqr([0 1;0 0],[0;1],eye(2),1)	= matlab code\nK = lqr([0 1;0 0],[0;1],eye(2),1)
+K = place([0 1;0 0],[0;1],[-1 -2])	= matlab code\nK = place([0 1;0 0],[0;1],[-1 -2])
+c2d(tf(1,[1 1]),0.1)	= matlab code\nc2d(tf(1,[1 1]),0.1)
+pidtune(tf(1,[1 3 3 1]),'PID')	= matlab code\npidtune(tf(1,[1 3 3 1]),'PID')
+[b,a] = butter(2,0.2)	= matlab code\n[b,a] = butter(2,0.2)
+y = filter([1 1]/2,1,[1 2 3 4])	= matlab code\ny = filter([1 1]/2,1,[1 2 3 4])
+conv([1 2 3],[1 1])	= matlab code\nconv([1 2 3],[1 1])
+freqz([1 1]/2,1)	= matlab code\nfreqz([1 1]/2,1)
+hamming(5)	-
+xcorr([1 2 3],[0 1 0.5])	= matlab code\nxcorr([1 2 3],[0 1 0.5])
+findpeaks([1 3 2 5 1])	= matlab code\nfindpeaks([1 3 2 5 1])
+spectrogram(x)	-
+fft(sin(2*pi*50*(0:0.001:0.999)))	= matlab code\nfft(sin(2*pi*50*(0:0.001:0.999)))
+normpdf(0)	= PDF[NormalDistribution[0, 1], 0]
+normcdf(1.96)	= CDF[NormalDistribution[0, 1], 49/25]
+norminv(0.975)	= Quantile[NormalDistribution[0, 1], 39/40]
+[h,p] = ttest([5.1 4.9 5.6 5.8 6.0],5)	= matlab code\n[h,p] = ttest([5.1 4.9 5.6 5.8 6.0],5)
+corrcoef([1 2 3 4],[2 4 5 8])	= matlab code\ncorrcoef([1 2 3 4],[2 4 5 8])
+prctile([1 2 3 4 5],90)	= matlab code\nprctile([1 2 3 4 5],90)
+fitlm([1 2 3 4]',[2 4 5 8]')	= matlab code\nfitlm([1 2 3 4]',[2 4 5 8]')
+anova1([1 2;2 3;3 5])	= matlab code\nanova1([1 2;2 3;3 5])
+kmeans([1;2;10;11],2)	= matlab code\nkmeans([1;2;10;11],2)
+binopdf(3,10,0.5)	= PDF[BinomialDistribution[10, 1/2], 3]
+f = fit([0;1;2;3],[1;2.7;7.4;20.1],'exp1')	= matlab code\nf = fit([0;1;2;3],[1;2.7;7.4;20.1],'exp1')
+lsqcurvefit(@(p,x) p(1)*exp(p(2)*x),[1 1],[0 1 2 3],[1 2.7 7.4 20.1])	= matlab code\nlsqcurvefit(@(p,x) p(1)*exp(p(2)*x),[1 1],[0 1 2 3],[1 2.7 7.4 20.1])
+interp1([1 2 3],[10 20 30],2.5)	= matlab code\ninterp1([1 2 3],[10 20 30],2.5)
+spline([0 1 2 3],[0 1 8 27],1.5)	= matlab code\nspline([0 1 2 3],[0 1 8 27],1.5)
+interp1([0 1 2 3],[0 1 8 27],1.5,'spline')	= matlab code\ninterp1([0 1 2 3],[0 1 8 27],1.5,'spline')
+plot([1 2 3],[4 5 6])	= ListLinePlot[Transpose[{{1, 2, 3}, {4, 5, 6}}]]
+x = 0:0.1:10; plot(x,sin(x),'r--'); xlabel('t'); title('Sine'); grid on	-
+[X,Y] = meshgrid(-2:0.5:2); Z = X.^2 + Y.^2; surf(X,Y,Z)	= matlab code\n[X,Y] = meshgrid(-2:0.5:2); Z = X.^2 + Y.^2; surf(X,Y,Z)
+contour(peaks)	-
+fplot(@(x) sin(x),[0 10])	= Plot[Sin[x], {x, 0, 10}]
+polarplot(0:0.1:6,1:61)	= matlab code\npolarplot(0:0.1:6,1:61)
+imagesc(magic(5)); colorbar	-
+t = 0:0.1:10; plot3(sin(t),cos(t),t)	= matlab code\nt = 0:0.1:10; plot3(sin(t),cos(t),t)
+quiver([0 1],[0 1],[1 0],[0 1])	= matlab code\nquiver([0 1],[0 1],[1 0],[0 1])
+x = randn(1,1000); histogram(x)	-
+T = readtable('data.csv')	-
+T = table([1;2],[3;4],'VariableNames',{'a','b'})	= matlab code\nT = table([1;2],[3;4],'VariableNames',{'a','b'})
+datetime(2026,12,31)	-
+load('data.mat')	-
+for i=1:3⏎disp(i^2)⏎end	-
+function y = f(x)⏎y = x^2;⏎end⏎f(4)	-
+f = @(x) x.^2 + 1; f([1 2 3])	= matlab code\nf = @(x) x.^2 + 1; f([1 2 3])
+a = 3;⏎if a > 2, disp('big'), else, disp('small'), end	-
+% solve a system⏎A = [2 1; 1 3];⏎b = [3; 5];⏎x = A\b	= matlab code\n% solve a system\nA = [2 1; 1 3];\nb = [3; 5];\nx = A\b
+s = 0; k = 1;⏎while s < 100⏎  s = s + k^2; k = k + 1;⏎end⏎k	-
+A = [1 2; 3 4]; A.*A'	= matlab code\nA = [1 2; 3 4]; A.*A'
+A = [1 2; 3 4]; A(end,1)	= matlab code\nA = [1 2; 3 4]; A(end,1)
+A = [1 2;3 4]; A(3,3)	= matlab code\nA = [1 2;3 4]; A(3,3)
+A = [1 2 3]; B = [1 2]; A + B	= matlab code\nA = [1 2 3]; B = [1 2]; A + B
+x = [1 2 3]; y = x*x	= matlab code\nx = [1 2 3]; y = x*x
+[Q,R] = qr([1 2;3 4])	= matlab code\n[Q,R] = qr([1 2;3 4])
+[U,S,V] = svd([1 2;3 4])	= matlab code\n[U,S,V] = svd([1 2;3 4])
+A = sparse([1 2],[1 2],[3 4]); full(A)	= matlab code\nA = sparse([1 2],[1 2],[3 4]); full(A)
+expm([0 1;0 0])	= matlab code\nexpm([0 1;0 0])
+null([1 1;1 1])	= matlab code\nnull([1 1;1 1])
+tic; A = rand(200); B = A*A; size(B)	-
+z = roots([1 2 5])	= Solve[Fold[x*# + #2 & , 0, {1, 2, 5}] == 0, x]
+x = 0.1; format long; x*3	-
+A = rand(3) > 2	-
+accumarray([1;2;1],[10;20;30])	= matlab code\naccumarray([1;2;1],[10;20;30])
+x.^2	= x^2
+exp(-x.^2)	= Exp[-x^2]
+sin(x).*cos(x)	= Sin[x]*Cos[x]
+x./y	= x/y
+2\6	= matlab code\n2\6
+A'	! A = [2 1; 1 3]; A'
+A'*A	! A = [2 1; 1 3]; A'*A
+A/B	-
+A.'	! A = [2 1; 1 3]; A.'
+2^3^2	-
+-2^2	-
+(-8)^(1/3)	-
+nthroot(-8,3)	= Surd[-8, 3]
+round(-2.5)	-
+fix(-2.5)	-
+5 % 3	-
+mod(5,0)	-
+mod(5.5,2)	-
+log2(8)	-
+2i*3i	-
+j^2	-
+inf - inf	-
+1/inf	-
+[1,2,3]*[4,5,6]	-
+[1,2,3]*2	= 2*{1, 2, 3}
+[1,2,3]+1	-
+[1,2;3,4]*[5;6]	= {{1, 2}, {3, 4}} . {{5}, {6}}
+[1,2;3,4].*[1,2;3,4]	= matlab code\n[1,2;3,4].*[1,2;3,4]
+[1,2,3].^2	= {1, 2, 3}^2
+1./[1 2 4]	= 1/{1, 2, 4}
+x(1)	-
+f(3)	-
+x(end)	= matlab code\nx(end)
+A(1,2)	-
+A(:,1)	= matlab code\nA(:,1)
+A | B	! truth table of A or B
+a:b	-
+1:10	-
+ones(3)	-
+zeros(2,2)	-
+rand	-
+rand(3)	-
+NaN	-
+who	-
+help fft	-
+doc plot	-
+ode45	-
+diff(x^2)	= D[x^2, x]
+int(x^2)	= Integrate[x^2, x]
+int(x^2,0,1)	= Integrate[x^2, {x, 0, 1}]
+int(x^2,x,0,1)	= Integrate[x^2, {x, 0, 1}]
+limit(sin(x)/x,x,0)	= Limit[Sin[x]/x, x -> 0]
+taylor(exp(x),x)	= Series[Exp[x], {x, 0, 5}]
+dsolve('Dy = -2*y')	= y' = -2*y
+laplace(exp(-3*t))	= LaplaceTransform[Exp[-3*t], t, s]
+erf(0.5)	-
+gamma(5)	-
+besselj(0,1)	-
+factorial(5)	-
+nchoosek(5,2)	-
+primes(20)	= primes up to 20
+gcd(12,18)	-
+cross([1 0 0],[0 1 0])	= matlab code\ncross([1 0 0],[0 1 0])
+dot([1 2 3],[4 5 6])	= {1, 2, 3} . {4, 5, 6}
+acosd(0.5)	-
+size([1 2;3 4])	= matlab code\nsize([1 2;3 4])
+length([1 2 3])	= Length[{1, 2, 3}]
+numel([1 2;3 4])	= matlab code\nnumel([1 2;3 4])
+any([0 0 1])	= matlab code\nany([0 0 1])
+x != 3	-
+[1 2 3] == [1 5 3]	-
+[1 2 3](2)	! {1, 2, 3}[[2]]
+1:3 + 1	= Range[1, 3 + 1]
+sum(1:100)	= Total[Range[1, 100]]
+prod(1:5)	= Apply[Times, Range[1, 5]]
+mean(1:10)	= Mean[Range[1, 10]]
+max(3,5)	-
+min([4 -2 7])	= Min[{4, -2, 7}]
+trace([1 2;3 4])	= Tr[{{1, 2}, {3, 4}}]
+kron([1 2],[1;1])	= matlab code\nkron([1 2],[1;1])
+A = [1 -2]	= matlab code\nA = [1 -2]
+[1 - 2]	-
+[a' b']	! a = [4 7 9]; b = [1 2 3]; [a' b']
+x = 1:3; x'	= matlab code\nx = 1:3; x'
+cov([1 2 3 4],[2 4 5 8])	= matlab code\ncov([1 2 3 4],[2 4 5 8])
+histogram([1 2 2 3 3 3])	= Histogram[{1, 2, 2, 3, 3, 3}]
+bar([3 5 2])	= BarChart[{3, 5, 2}]
+hist([1 2 2 3 3 3])	= matlab code\nhist([1 2 2 3 3 3])
+scatter([1 2 3],[2 4 5])	= matlab code\nscatter([1 2 3],[2 4 5])
+plot(sin(x))	= Plot[Sin[x], {x, -10, 10}]
+max([1 2;3 4],[],2)	= matlab code\nmax([1 2;3 4],[],2)
+mean([1,2;3,4])	= matlab code\nmean([1,2;3,4])
+sum([1,2,3])	= sum of 1, 2, 3
+sum([1 2 3].^2)	= Total[{1, 2, 3}^2]
+mean([1 2 3],2)	= matlab code\nmean([1 2 3],2)
+max([3 -5 1])	= Max[{3, -5, 1}]
+mean([1 -2 3])	= mean of 1, -2, 3
+inv([1,2;3,4])	= Inverse[{{1, 2}, {3, 4}}]
+[1,2;3,4]*[1,2;3,4]	= {{1, 2}, {3, 4}} . {{1, 2}, {3, 4}}
+[1,2;3,4]+[1,1;1,1]	= {{1, 2}, {3, 4}} + {{1, 1}, {1, 1}}
+[1,2;3,4]^2	= {{1, 2}, {3, 4}}^2
+[1,2;3,4]^-1	= {{1, 2}, {3, 4}}^-1
+x(2)	-
+x(2)+1	-
+y(2)	-
+sqrt([1 4 9])	= matlab code\nsqrt([1 4 9])
+abs([-1 2])	= matlab code\nabs([-1 2])
+exp([0 1])	= matlab code\nexp([0 1])
+10/[1,2]	-
+2^[1,2;3,4]	= matlab code\n2^[1,2;3,4]
+x = 5 % metres	= x = 5
+y = 2*x % double it	= y = 2*x
+3 + 4 % sum	-
+x = [1,2,3]; sum(x.^2)	= Total[{1, 2, 3}^2]
+x = [1,2,3]; y = [4,5,6]; x*y'	= matlab code\nx = [1,2,3]; y = [4,5,6]; x*y'
+A = [1,2;3,4]; A^2	= {{1, 2}, {3, 4}}^2
+A = [1,2;3,4]; A*A	= {{1, 2}, {3, 4}} . {{1, 2}, {3, 4}}
+A = [1,2;3,4]; A/2	= {{1, 2}, {3, 4}}/2
+A = [1,2;3,4]; exp(A)	= matlab code\nA = [1,2;3,4]; exp(A)
+A = [1,2;3,4]; 1/A	= matlab code\nA = [1,2;3,4]; 1/A
+x = [1,2,3]; mean(x)	= mean of 1, 2, 3
+x = [1,2,3]; std(x)	= sample standard deviation of 1, 2, 3
+x = 1:10; mean(x)	= Mean[Range[1, 10]]
+x = 0:3; x^2	= matlab code\nx = 0:3; x^2
+x = [1 2 3]; x(2) = 10	= matlab code\nx = [1 2 3]; x(2) = 10
+log(100)	-
+i = 3; i^2	-
+x = 3; x == 3	-
+x = 3; x^2;	-
+sort([3 1 2])	= matlab code\nsort([3 1 2])
+cumsum([1,2,3])	-
+norm([1,2;3,4])	= matlab code\nnorm([1,2;3,4])
+norm([3,4])	-
+det([1,2;3,4])	= Det[{{1, 2}, {3, 4}}]
+eig([2,1;1,2])	= matlab code\neig([2,1;1,2])
+rank([1,2;2,4])	= MatrixRank[{{1, 2}, {2, 4}}]
+1/3; ans*3	-
+sum([1 2;3 4])	= matlab code\nsum([1 2;3 4])
+range([1 5 3])	-
+10 \ 5	= matlab code\n10 \ 5
+max(1:10)	= Max[Range[1, 10]]
+min(-5:5)	= Min[Range[-5, 5]]
+x = pi; fprintf('%.3f',x)	-
+matlab sin([0 pi/2])	-
+matlab x = [1 2 3](2)	-
+matlab median([1 2 3 4;5 6 7 8],2)	-
+matlab std([1 2 3 4],1)	-
+matlab round(3.14159,2)	-
+matlab 2^3^2	-
+matlab -2^0.5	-
+matlab a = [1 -2]; b = [1 - 2]	-
+matlab 5/0, 0/0, mod(5,0), rem(5,0)	-
+matlab uint8(200)+100, uint8(5)-10, int32(10)/4	-
+matlab x = 1:5; x(x>2 & x<5) = 0	-
+matlab p = polyfit(0:4,[1 2 5 10 17],2); polyval(p,6)	-
+matlab roots([2 -4])	-
+matlab [q,r] = deconv([1 5 6],[1 2])	-
+matlab interp1([1 2 3],[10 20 30],4)	-
+matlab fzero(@(x) x^3-2*x-5, 2)	-
+matlab integral(@(x) exp(-x.^2),-Inf,Inf)	-
+matlab A = [1 2;3 4;5 6]; b = [1;2;2]; A\b	-
+matlab [L,U,P] = lu([1 2;3 4])	-
+matlab chol([4 2;2 3])	-
+matlab A = zeros(2); A(3,3) = 7	-
+matlab s.a = 1; s.b = [1 2]; fieldnames(s)	-
+matlab cellfun(@numel,{'ab','c','def'})	-
+matlab any(isnan([1 NaN 3])), nansum([1 NaN 3])	-
+matlab [u,i,j] = unique([3 1 1 2])	-
+matlab strsplit('a,b,c',',')	-
+matlab datestr(now)	-
+matlab x = 3; switch x, case 3, y = 1, otherwise, y = 2, end	-
+matlab try, error('no'), catch e, disp(e.message), end	-
+matlab x = 10; x(end+1) = 11	-
+matlab b = (1:3)'*(1:3)	-
+matlab 1e10, 1e-5, 123456.789, [1 1000000]	-
+matlab movmean([1 2 3 4 5],3)	-
+matlab normalize([1 2 3])	-
+matlab A = magic(4); sum(diag(A)), sum(A(:)), mean(A,'all')	-
+matlab cond(hilb(3))	-
+matlab z = 3+4i	-
+matlab sqrt(-1)	-
+matlab prctile([1 2 3 4 5],50)	-
+matlab x = linspace(0,2*pi,50); plot(x,sin(x),x,cos(x)); axis equal	-
+matlab r = rem(10,4); if r == 2 && true, disp('yes'); end	-
+matlab bar([1 2 3;4 5 6])	-
+matlab errorbar([1 2 3],[4 5 6],[0.1 0.2 0.3])	-
+matlab [xs,k] = sort([3 1 2])	-
+matlab nnz(primes(100))	-
+matlab A = [2 0;0 3]; A^0.5	-
+matlab cumprod(1:5)	-
+matlab str = "hello"; strlength(str)	-
+matlab f = @(x,y) x+y; f(1,2)	-
+matlab triu(magic(3)), circshift(1:4,1)	-
+matlab var([1 2;3 5])	-
+matlab gradient([1 4 9 16])	-
+matlab cross([1 0 0],[0 1 0]), dot([1 2 3],[4 5 6])	-
+matlab erf(0.5)	-
+matlab gamma(5)	-
+matlab [1 2 3]'	-
+solve y'' + 0.5 y' + 4 y = 0, y(0)=1, y'(0)=0 numerically from 0 to 10	-
+solve y' = -2y, y(0) = 1 and plot from 0 to 3	-
+van der pol oscillator y'' = (1-y^2) y' - y, y(0)=2, y'(0)=0, t from 0 to 20	-
+lotka volterra x' = x - x y, y' = x y - y, x(0) = 2, y(0) = 1, t from 0 to 10	-
+lorenz system x' = 10(y-x), y' = x(28-z)-y, z' = x y - 8/3 z, x(0)=1,y(0)=1,z(0)=1, t from 0 to 20	-
+stiff ode y' = -1000 y + 3000 - 2000 e^(-t), y(0) = 0, t from 0 to 1	-
+minimize (x-1)^2 + (y-2)^2 + x y	-
+minimize 100 (y - x^2)^2 + (1-x)^2	-
+minimize x^2 + y^2 subject to x + y = 1	-
+minimize x^2 + y^2 subject to x + 2y >= 3	-
+maximize x + 2y subject to x + y <= 4, x >= 0, y >= 0	-
+fit y = a exp(b x) to (0,1),(1,2.7),(2,7.4),(3,20.1)	-
+fit a sine to (0,0),(1,0.84),(2,0.91),(3,0.14),(4,-0.76),(5,-0.96),(6,-0.28)	-
+fit y = a/(1+exp(-b(x-c))) to (0,0.1),(1,0.3),(2,0.8),(3,1.6),(4,2.2),(5,2.45)	-
+step response of 1/(s^2+0.5s+1)	-
+bode plot of 10/(s(s+1)(s+5))	-
+gain margin of 4/(s+1)^3	-
+poles of (s+3)/(s^2+2s+5)	-
+lqr for A = {{0,1},{0,0}}, B = {{0},{1}}, Q = identity, R = 1	-
+controllability of A = {{0,1},{-2,-3}}, B = {{0},{1}}	-
+discretize 1/(s+1) with sample time 0.1	-
+root locus of 1/(s(s+2)(s+4))	-
+state space of (s+3)/(s^2+2s+5)	-
+pid tuning for 1/(s+1)^3	-
+butterworth low pass order 2 cutoff 100 Hz sampling 1000 Hz	-
+fft of 1,2,3,4	-
+convolution of 1,2,3 and 1,1	-
+cross correlation of 1,2,3 and 0,1,0.5	-
+peaks of 1,3,2,5,1	-
+hamming window of length 5	-
+spectrum of a 50 Hz sine sampled at 1 kHz	-
+power spectral density of 1,2,1,0,-1,-2,-1,0	-
+t test 5.1, 4.9, 5.6, 5.8, 6.0 against 5	-
+linear regression of (1,2),(2,4),(3,5),(4,8)	-
+anova {1,3,2}, {2,3,5}, {6,7,8}	-
+k-means 2 clusters of 1, 2, 10, 11	-
+pca of (2.5,2.4),(0.5,0.7),(2.2,2.9),(1.9,2.2),(3.1,3.0)	-
+90th percentile of 1,2,3,4,5	-
+eigenvalues of {{0,1},{-1,0}}	-
+singular values of {{1,2},{3,4}}	-
+contour plot of x^2 - y^2	-
+vector field of (y, -x)	-
+polar plot of r = 1 + cos(theta)	-
+heat map of {{1,2},{3,4}}	-
+least squares solution of {{1,2},{3,4},{5,6}} x = {1,2,2}	-
+spline through (0,0),(1,1),(2,8),(3,27) at 1.5	-
+roots of x^2 + 2x + 5	-
+double integral of x y for x from 0 to 1 and y from 0 to 2	-
+solve x^2 + y^2 = 4, y = e^x numerically	-
+matlab code for the integral of x^2	-
+simulate a spring mass damper m=1 c=0.5 k=4 with step force 1	-
+y'' = (1-y^2) y' - y, y(0)=2, y'(0)=0	-
+NDSolve[{y''[t] == (1-y[t]^2) y'[t] - y[t], y[0]==2, y'[0]==0}, y, {t,0,20}]	-
+x' = x - x y, y' = x y - y, x(0) = 2, y(0) = 1	-
+y'' + 0.5 y' + 4 y = 0, y(0)=1, y'(0)=0	-
+NDSolve[{x'[t] == 10 (y[t]-x[t]), y'[t] == x[t] (28-z[t]) - y[t], z'[t] == x[t] y[t] - 8/3 z[t], x[0]==1, y[0]==1, z[0]==1}, {x,y,z}, {t,0,20}]	-
+NDSolve[{y'[t] == -1000 y[t] + 3000 - 2000 Exp[-t], y[0]==0}, y, {t,0,1}]	-
+3d plot of x^2 + y^2	-
+Plot3D[x^2+y^2,{x,-2,2},{y,-2,2}]	-
+ParametricPlot3D[{Cos[t],Sin[t],t},{t,0,10}]	-
+LinearSolve[{{4,-2},{1,1}},{2,3}]	-
+Fourier[{1,2,3,4},FourierParameters->{1,-1}]	-
+OutputResponse[TransferFunctionModel[1/(s^2+s+1),s],UnitStep[t],t]	-
+LQRegulatorGains[{{{0,1},{0,0}},{{0},{1}}},{IdentityMatrix[2],{{1}}}]	-
+pole placement for A = {{0,1},{0,0}}, B = {{0},{1}} with poles -1, -2	-
+kalman filter	-
+convert 10/(s+1) to discrete time with 0.1 s	-
+nyquist plot of 1/(s+1)^3	-
+pid by ziegler nichols for 1/(s+1)^3	-
+low pass filter the signal 1,5,2,8,3 with moving average 3	-
+resample 1,2,3,4 to 8 points	-
+what is the matlab command for solving a differential equation	-
+matlab ode45	-
+convert this matlab to python: x = linspace(0,1,5)	-
+how do i write A.*B in quod	-
+round 3.14159 to 2 decimal places	-
+tf([1 3],[1 2 5]) step response	= (s+3)/(s^2+2s+5) step response
+step response of tf([1],[1 2 1])	= step response of (1)/(s^2+2s+1)
+x = linspace(0,10,100); y = sin(x); plot(x,y)	= matlab code\nx = linspace(0,10,100); y = sin(x); plot(x,y)
+plot(1:5,[2 4 1 5 3])	= ListLinePlot[Transpose[{Range[1, 5], {2, 4, 1, 5, 3}}]]
+x = [1 2 3]; y = [2 4 5]; p = polyfit(x,y,1); plot(x,polyval(p,x)); disp(p)	= matlab code\nx = [1 2 3]; y = [2 4 5]; p = polyfit(x,y,1); plot(x,polyval(p,x)); disp(p)
+A = [1 2; 3 4]; [V,D] = eig(A)	= matlab code\nA = [1 2; 3 4]; [V,D] = eig(A)
+A = [1 2; 3 4]; B = A'	-
+x = 0:0.1:1; y = x.^2; trapz(x,y)	= matlab code\nx = 0:0.1:1; y = x.^2; trapz(x,y)
+x = 3; y = 4; z = sqrt(x^2 + y^2)	-
+t = linspace(0,1,1000); y = sin(2*pi*5*t); Y = fft(y); plot(abs(Y))	-
+x = [3 1 2]; sort(x)	= matlab code\nx = [3 1 2]; sort(x)
+for k = 1:3, x(k) = k^2; end, x	-
+sum(1:3)	= Total[Range[1, 3]]
+y > x^2	-
+x^2 + y^2 <= 9 {x > 0}	= RegionPlot[x^2 + y^2 <= 9 && x > 0, {x, -10, 10}, {y, -10, 10}]
+y = a x^2 with slider a	-
+y = a sin(b x) , a = 2, b = 3	= y = 2*Sin[3*x]
+y1 ~ m x1 + b	-
+(1,2),(3,4),(5,1)	= scatter plot of (1, 2), (3, 4), (5, 1)
+(cos t, sin t)	-
+r = 2 sin(3θ)	-
+f(x) = x^2; f'(3)	-
+f(x)=x^2-4x, g(x)=2x+1, intersection of f and g	-
+y = |x-2| + 1	-
+y = floor(x)	-
+y = x^2, y = 2x	-
+x = 3	-
+{x<0: -x, x>=0: x^2}	= Plot[Piecewise[{{-x, x < 0}, {x^2, x >= 0}}, Indeterminate], {x, -10, 10}]
+y = tan(x) and its asymptotes	-
+total([1,2,3])	= Total[{1, 2, 3}]
+mean([1,2,3]) 	= mean of 1, 2, 3
+[1...5]	= Range[1, 5]
+histogram([1,2,2,3])	= Histogram[{1, 2, 2, 3}]
+nCr(5,2)	= Binomial[5, 2]
+z = sin(x) cos(y)	= Plot3D[Sin[x]*Cos[y], {x, -3, 3}, {y, -3, 3}]
+Circle((0,0),3)	= circle with centre (0, 0) and radius 3
+Intersect(x^2+y^2=25, y=x+1)	= intersection of x^2 + y^2 = 25 and y = x + 1
+circle through (0,0), (4,0), (0,3)	-
+Tangent(2, x^2)	= tangent to x^2 at x = 2
+tangent to y = x^2 at x = 2	-
+perpendicular bisector of (0,0) and (4,2)	-
+angle between (1,0), (0,0), (1,1)	-
+Integral(x^2, 0, 3)	= Integrate[x^2, {x, 0, 3}]
+Derivative(x^3)	= D[x^3, x]
+Polygon((0,0),(4,0),(4,3))	= polygon (0, 0), (4, 0), (4, 3)
+reflect (1,2) in the line y = x	-
+rotate (1,0) by 90 degrees about the origin	-
+midpoint of (1,2) and (5,6)	-
+Solve(x^2=2x)	-
+triangle with sides 3, 4, 5	-
+2x + 3 = 11 step by step	-
+solve x^2 - 5x + 6 = 0 by factoring steps	-
+solve x^2 + 4x - 1 = 0 by completing the square	-
+3/4 + 5/6 step by step	-
+(x+2)(x-5) expand steps	-
+solve 2x + y = 7, x - y = 2 by elimination	-
+derivative of x^2 sin(x) step by step	-
+integrate x e^x by parts step by step	-
+integrate 1/(x^2-1) by partial fractions steps	-
+integrate sqrt(1-x^2) by trig substitution	-
+limit of (x^2-1)/(x-1) as x->1 step by step	-
+limit sin(3x)/x x->0 lhopital steps	-
+solve |2x-1| < 5 steps	-
+solve log(x) + log(x-3) = 1	-
+log_2(x) + log_2(x-2) = 3	-
+simplify (x^2-9)/(x^2-x-6) steps	-
+long division of x^3-2x^2+4 by x-3	-
+factor 6x^2+11x-35 steps	-
+solve sin(x) = 1/2 for 0 <= x <= 2pi	-
+prove sin(2x) = 2 sin x cos x	-
+rationalize 1/(sqrt(3)-1)	-
+inverse of {{2,1},{5,3}} step by step	-
+rref {{1,2,3},{4,5,6},{7,8,10}} steps	-
+domain and range of sqrt(4-x^2)	-
+inverse function of f(x) = (2x+1)/(x-3)	-
+implicit derivative of x^2+y^2=25	-
+area between y=x^2 and y=x+2	-
+volume of y=sqrt(x) from 0 to 4 rotated about the x axis	-
+taylor series of ln(1+x) to order 5	-
+is sum 1/n^2 convergent	-
+solve dy/dx = x y step by step	-
+solve x^4 - 5x^2 + 4 > 0	-
+convert 0.1(6) to fraction	-
+120 is what percent of 150	-
+int(x^2, x = 0..1)	= Integrate[x^2, {x, 0, 1}]
+dsolve(diff(y(x),x) = y(x), y(x))	= y' = y
+solve({x+y=3, x-y=1},{x,y})	= Solve[{x + y == 3, x - y == 1}, {x, y}]
+plot(sin(x), x=0..10)	= Plot[Sin[x], {x, 0, 10}]
+with(LinearAlgebra): Determinant(<<1,2>|<3,4>>)	-
+sum(1/k^2, k=1..infinity)	= Sum[1/k^2, {k, 1, Infinity}]
+evalf(Pi, 30)	= N[Pi, 30]
+limit(sin(x)/x, x=0)	= Limit[Sin[x]/x, x -> 0]
+diff(sin(x)^2, x)	= D[Sin[x]^2, x]
+factor(x^4+4)	-
+ifactor(360)	= FactorInteger[360]
+from sympy import *; x = symbols('x'); integrate(x**2, x)	= Integrate[x^2, x]
+integrate(x**2, x)	= Integrate[x^2, x]
+integrate(x**2, (x, 0, 1))	= Integrate[x^2, {x, 0, 1}]
+2**10	-
+7 % 3	-
+Matrix([[1,2],[3,4]]).det()	= Det[{{1, 2}, {3, 4}}]
+limit(sin(x)/x, x, 0)	= Limit[Sin[x]/x, x -> 0]
+series(exp(x), x, 0, 5)	= Series[Exp[x], {x, 0, 5 - 1}]
+diff(x^3, x, 2)	= D[x^3, {x, 2}]
+integrate(x^2, x, 0, 1)	= Integrate[x^2, {x, 0, 1}]
+factor(x^8-1)	-
+factor(2^67-1)	-
+isprime(2^61-1)	= PrimeQ[2^61 - 1]
+znprimroot(23)	= PrimitiveRoot[23]
+polroots(x^3-x-1)	= Solve[x^3 - x - 1 == 0, x]
+bnfinit(x^2+23).no	-
+ellinit([0,0,1,-1,0])	-
+elliptic curve y^2 + y = x^3 - x rank	-
+class number of Q(sqrt(-23))	-
+nextprime(10^20)	= NextPrime[10^20]
+sum(k=1,100,k^2)	= Sum[k^2, {k, 1, 100}]
+contfrac(Pi)	= ContinuedFraction[Pi, 20]
+[i^2 for i in 1:5]	= Table[k^2, {k, 1, 5}]
+[i**2 for i in range(5)]	= Table[k^2, {k, 0, 4}]
+sqrt.([1,4,9])	-
+A = [1 2; 3 4]; A * A	= {{1, 2}, {3, 4}} . {{1, 2}, {3, 4}}
+var('x y'); solve([x+y==3, x-y==1], x, y)	= Solve[{x + y == 3, x - y == 1}, {x, y}]
+EllipticCurve([0,0,1,-1,0]).rank()	-
+graphs.PetersenGraph().chromatic_number()	-
+chromatic number of the petersen graph	-
+galois group of x^4 - 2	-
+ode2('diff(y,x) = y, y, x)	-
+trigsimp(sin(x)^2+cos(x)^2)	= Simplify[Sin[x]^2 + Cos[x]^2]
+ratsimp((x^2-1)/(x-1))	= Simplify[(x^2 - 1)/(x - 1)]
+float(%pi)	= N[Pi]
+1/2 + 1/3	-
+sum(1..10)	= Total[Range[1, 10]]
+piecewise(x<0, -x, x^2)	= Piecewise[{{-x, x < 0}}, x^2]
+np.array([1,2,3]) * 2	= 2*{1, 2, 3}
+groebner([x^2+y, x*y-1])	= GroebnerBasis[{x^2 + y, x*y - 1}, {x, y}]
+groebner basis of x^2 + y, x y - 1	-
+latex(x^2/3)	= TeXForm[x^2/3]
+a := 5; a^2	-
+solve(x^2-4)	-
+solve(cos(x)-x, x)	= Solve[Cos[x] - x == 0, x]
+expand((x+1)**2)	-
+diff(x**2)	= D[x^2, x]
+factor(x**2-1)	-
+simplify((x**2-1)/(x-1))	-
+10 % 3	-
+x**2	-
+integrate(sin(x), (x, 0, pi))	= Integrate[Sin[x], {x, 0, Pi}]
+integrate(x^2, 0, 1)	= Integrate[x^2, {x, 0, 1}]
+limit(1/x, x, 0)	= Limit[1/x, x -> 0]
+x^3+3x^2+3x+1	-
+plot (x+1)^3	-
+3x+1=10 show steps	-
+what is the vertex of y = x^2 - 4x + 1	-
+graph y = x^2 and y = 2x + 3 and find the intersection	-
+slider a from 0 to 5: y = sin(a x)	-
+regression line for (1,2),(2,3),(3,5)	-
+unit circle	-
+sine and cosine of 30 degrees	-
+distance from (1,2) to the line 3x+4y=5	-
+point on y = x^2 closest to (3, 0)	-
+intersection of x^2 + y^2 = 25 and y = x + 1	-
+parabola with focus (0,1) and directrix y=-1	-
+bode of tf(10,[1 2 10])	= bode plot of (10)/(s^2+2s+10)
+check my work: 2x+3=11, 2x=14, x=7	-
+make 5 practice questions on quadratic equations	-
+matrix multiplication {{1,2},{3,4}} . {{5,6},{7,8}} step by step	-
+determinant of {{2,1,3},{0,4,1},{5,2,1}} step by step	-
+solve 3^x = 20	-
+y = 1/x	-
+mean([3 -1 2]*2)	= Mean[2*{3, -1, 2}]
+x = 4 % volts	= x = 4
+k = 7 % gain	= k = 7
+sphere x^2 + y^2 + z^2 = 9 3d plot	-
+plot y = 2x+1 for 0 < x < 3	-
+A=(1,2), B=(3,4), distance AB	-
+solve x^2-4 = 0 for x	-
+Solve[x^2 - 4 == 0, x]	-
+derivative of x^3 with respect to x	-
+D[x^3, x]	-
+integrate x^2 from 0 to 1	-
+integrate x^2 dx from 0 to 1	-
+Integrate[x^2, {x, 0, 1}]	-
+integrate(x^2, x)	= Integrate[x^2, x]
+integrate(x^2, (x, 0, 1))	= Integrate[x^2, {x, 0, 1}]
+int(x^2, x, 0, 1)	= Integrate[x^2, {x, 0, 1}]
+int(x^2, x=0..1)	= Integrate[x^2, {x, 0, 1}]
+diff(x^3, x)	= D[x^3, x]
+lim x->0 sin(x)/x	-
+Limit[Sin[x]/x, x -> 0]	-
+factor(x^2-4)	-
+expand((x+1)^2)	-
+simplify((x^2-1)/(x-1))	-
+taylor(exp(x), x, 0, 5)	= Series[Exp[x], {x, 0, 5}]
+sum(k^2, k, 1, 10)	= Sum[k^2, {k, 1, 10}]
+sum(k^2, k=1..10)	= Sum[k^2, {k, 1, 10}]
+summation(k**2, (k, 1, n))	= Sum[k^2, {k, 1, n}]
+(1,2)	-
+point (1,2)	-
+plot 2x+1 from 0 to 3	-
+Plot[2x+1, {x, 0, 3}]	-
+plot x^2 for x > 0	-
+Plot[Piecewise[{{x^2, x > 0}}, Indeterminate], {x, -5, 5}]	-
+f(x) = {x^2 if x>0, -x otherwise}	-
+{1,2;3,4}	! {{1, 2}, {3, 4}}
+[1,2;3,4]	= {{1, 2}, {3, 4}}
+[1 2; 3 4]	= {{1, 2}, {3, 4}}
+inverse of [1,2;3,4]	= inverse of {{1, 2}, {3, 4}}
+mean([1,2,3,4])	= mean of 1, 2, 3, 4
+mean(1,2,3,4)	-
+round(3.7)	-
+log(x)	-
+derivative of log(x)	-
+ln(x)	-
+sphere x^2+y^2+z^2=9	-
+Plot3D[x^2+y^2, {x,-2,2},{y,-2,2}]	-
+plot z = x^2 + y^2	= Plot3D[x^2 + y^2, {x, -3, 3}, {y, -3, 3}]
+surface z = x^2 + y^2	-
+[1,2,3]	-
+a = [1,2,3]; b = [4,5,6]; a + b	= {1, 2, 3} + {4, 5, 6}
+a = 3; a^2	-
+floor(7/2)	-
+7 mod 2	-
+mod(7,2)	-
+max(1,5,3)	-
+A = [1 2; 3 4]; inv(A)	= Inverse[{{1, 2}, {3, 4}}]
+matlab a = [1,2,3]; a(2)	-
+matlab std(1:10)	-
+solve(x^2=4)	-
+solve(x+y=3, x-y=1)	= Solve[{x + y == 3, x - y == 1}]
+Mean[Range[1, 10]]	-
+StandardDeviation[Range[1, 10]]	-
+Variance[{1,2,3}]	-
+Median[Range[1, 9, 2]]	-
+Total[Range[1, 100]]	-
+Max[{1,5,3}]	-
+mean of 1, 2, 3	-
+max of 1, 5, 3	-
+Fourier[{1,2,3,4}, FourierParameters -> {1, -1}]	-
+InverseFourier[{10,-2+2 I,-2,-2-2 I}, FourierParameters -> {1, -1}]	-
+Eigenvalues[{{0,1},{-1,0}}]	-
+Solve[x^2 + 1 == 0, x]	-
+roots of x^2+1	-
+NSolve[x^3 - 6 x^2 + 11 x - 6 == 0, x]	-
+DSolve[y'[x] == y[x], y[x], x]	-
+LaplaceTransform[t Exp[-3 t], t, s]	-
+InverseLaplaceTransform[1/(s^2+4), s, t]	-
+N[Pi, 30]	-
+Limit[1/x, x -> 0]	-
+Sum[k^2, {k, 1, n}]	-
+Sum[1/k^2, {k, 1, Infinity}]	-
+Series[Exp[x], {x, 0, 5}]	-
+Series[Exp[x], {x, 0, 4}]	-
+taylor series of exp(x) up to order 4	-
+x^2 + 1 /. x -> 3	-
+x^2+1 at x=3	-
+ReplaceAll[x^2+1, x -> 3]	-
+CDF[NormalDistribution[0, 1], 1.96]	-
+PDF[NormalDistribution[0, 1], 0]	-
+PDF[BinomialDistribution[10, 1/2], 3]	-
+Quantile[{1,2,3,4,5}, 0.9]	-
+step response of 1/(s^2+2s+1)	-
+bode plot of 10/(s^2+2s+10)	-
+root locus of 1/(s^3+6s^2+8s)	-
+gain and phase margin of 4/(s^3+3s^2+3s+1)	-
+poles of 1/(s^2+3s+2)	-
+TransferFunctionModel[(s+3)/(s^2+2s+5), s]	-
+NMinimize[(x-2)^2, {x, 0, 5}]	-
+FindRoot[x^3-2x-5, {x, 2}]	-
+FindMinimum[x^2+3x, {x, 0}]	-
+Dot[{1,2,3},{4,5,6}]	-
+Cross[{1,0,0},{0,1,0}]	-
+{{3,4},{1,2}} . Inverse[{{1,2},{3,4}}]	-
+LinearSolve[{{4,-2},{1,1}}, {2,3}]	-
+Det[{{1,2},{3,4}}]	-
+PrimeQ[2^61-1]	-
+FactorInteger[360]	-
+factor 360	-
+prime factorization of 360	-
+NextPrime[10^20]	-
+ContinuedFraction[Pi, 10]	-
+GroebnerBasis[{x^2+y, x*y-1}, {x, y}]	-
+PowerMod[3, 100, 7]	-
+3^100 mod 7	-
+Circle[{0,0}, 3]	-
+circle with centre (0,0) and radius 3	-
+intersection of x^2+y^2=25 and y=x+1	-
+intersection of y = x^2 and y = 2x+3	-
+tangent to x^2 at x = 2	-
+polygon (0,0), (4,0), (4,3)	-
+area of the polygon (0,0), (4,0), (4,3)	-
+scatter plot of (1,2), (3,4), (5,1)	-
+TeXForm[x^2/3]	-
+x^2/3 in latex	-
+Table[i^2, {i, 1, 5}]	-
+Range[1, 5]	-
+Histogram[{1,2,2,3}]	-
+histogram of 1,2,2,3	-
+Piecewise[{{-x, x<0}, {x^2, x>=0}}]	-
+Plot[Piecewise[{{-x, x<0}, {x^2, x>=0}}], {x, -10, 10}]	-
+y = 2x+1	-
+f(x) = x^2	-
+f(x) = x^2; f(3)	= 3^2
+Solve[{x + y == 3, x - y == 1}, {x, y}]	-
+x+y=3, x-y=1	-
+Round[3.14159, 0.01]	-
+Round[1234.567, 100]	-
+FindFit[{{1,2},{2,4}}, m x + b, {m,b}, x]	-
+ListPlot[{{1,2},{3,4}}]	-
+ContourPlot3D[x^2+y^2+z^2==9,{x,-3,3},{y,-3,3},{z,-3,3}]	-
+parametric plot (cos t, sin t) for t from 0 to 2pi	-
+region y > x^2	-
+RegionPlot[y > x^2, {x,-3,3},{y,-3,3}]	-
+linear fit of (1,2),(2,4),(3,5)	-
+solve 2x+y=7, x-y=2 by elimination	-
+z = x^2 + y^2	= Plot3D[x^2 + y^2, {x, -3, 3}, {y, -3, 3}]
+z = x*y	= Plot3D[x*y, {x, -3, 3}, {y, -3, 3}]
+x^2 + y^2 - z^2 = 1	= ContourPlot3D[x^2 + y^2 - z^2 == 1, {x, -2, 2}, {y, -2, 2}, {z, -2, 2}]
+x + y + z = 6	-
+2x+3y+z=12	-
+ContourPlot3D[x^2+y^2+z^2 == 9, {x,-4,4},{y,-4,4},{z,-4,4}]	-
+Plot3D[x^2+y^2,{x,-3,3},{y,-3,3}]	-
+3d plot of x^2 - y^2	-
+plot z = x^2 - y^2	= Plot3D[x^2 - y^2, {x, -3, 3}, {y, -3, 3}]
+plot3d x^2 - y^2	= Plot3D[x^2 - y^2, {x, -3, 3}, {y, -3, 3}]
+plot x^2+y^2+z^2=9	= ContourPlot3D[x^2 + y^2 + z^2 == 9, {x, -4, 4}, {y, -4, 4}, {z, -4, 4}]
+nyquist plot of 1/(s^2+2s+1)	-
+zeros of (s+1)/(s^2+3s+2)	-
+phase margin of 4/(s^3+3s^2+3s+1)	-
+gain margin of 4/(s^3+3s^2+3s+1)	-
+transfer function (s+3)/(s^2+2s+5)	-
+is 1/(s^2+3s+2) stable	-
+17 % 5	-
+x = 7//2	= x = Floor[7/2]
+4:30	-
+2:3	-
+x'*x	-
+# Ordinary questions
+15% of 80	-
+20% off 50	-
+what is 5% tax on 40	-
+ratio of 3:5	-
+divide 60 in the ratio 1:5	-
+4:30 pm to 6:15 pm	-
+3:45 + 1:20	-
+mean of 2, 4, 9	-
+median of 3, 5, 1	-
+solve x^2 - 4 = 0	-
+solve x + y = 5, x - y = 1	-
+f(x) = x^2 - 4	-
+f(3) where f(x) = x^2	-
+sin(x)^2 + cos(x)^2	-
+(x+1)(x-1)	-
+{1, 2, 3} union {3, 4}	-
+{1, 2, 3}	-
+(3, 4)	-
+distance between (1,2) and (4,6)	-
+line through (1,2) and (3,4)	-
+|x - 3| < 5	-
+|-5|	-
+y' = 2y	-
+y'' + y = 0	-
+f'(x) = 2x	-
+5'10" in cm	-
+3/4 + 1/8	-
+7!	-
+10 mod 3	-
+{{1,2},{3,4}}	-
+[[1,2],[3,4]]	-
+det [[1,2],[3,4]]	-
+Solve[x^2 == 4, x]	-
+Plot[Sin[x], {x, 0, 10}]	-
+truth table of p & q	-
+p | q & ~r	-
+A ∪ B	-
+P(A|B) with P(A)=0.3	-
+http://example.com	-
+12:30 in Tokyo	-
+1:50000 map 4 cm	-
+10 // N	-
+x^2 // Factor	-
+vitamin c in 100 g of oranges	-
+E = mc^2	-
+H2O + CO2 -> H2CO3	-
+what is the capital of France?	-
+[3, 5)	-
+(0, 1]	-
+n(n+1)/2	-
+3(4+5)	-
+2(3)	-
+a(b+c)	-
+P(X > 3) for X ~ N(0, 1)	-
+log_2(8)	-
+max(3, 5)	-
+gcd(12, 18)	-
+(1+2i)(3-i)	-
+5 apples: 3 red, 2 green	-
+1, 2, 4, 8, ...	-
+#ff0000	-
+x = 5	-
+x = 3, y = 4	-
+mean: 3, 4, 5	-
+time 14:25	-
+psalm 23:4	-
+[1, 2, 3] + [4, 5, 6]	= {1, 2, 3} + {4, 5, 6}
+n(n-1)/2	-
+N(N-1)/2	-
+10:30:15	-
+7:15 - 6:50	-
+sum of {1,2};{3,4}	-
+A \ (B \ C) = (A \ B) \ C	-
+A \ B = B \ A	-
+Abs'[-3]	-
+Sin'[x]	-
+P(A) = 0.01, P(B|A) = 0.9, P(B|not A) = 0.05	-
+explain =IFERROR(VLOOKUP(A2, D:E, 2, FALSE), 0)	-
+=SUM(A1:A9)	-
+flatten {1, {2, {3, 4}}}	-
+in matlab A = [4 -2; 1 1]; b = [2; 3]; A\b	-
+A = {1,2,3}, B = {2,4}: union	-
+rota: anna: mon, tue, wed; ben: wed	-
+x*(y + z) = x*y + z	-
+(x+y)/(x+z) = y/z	-
+factor(x^2-5x+6)	-
+diff(sin(x)*x, x)	= D[x*Sin[x], x]
+diff(x^4, x, 2)	= D[x^4, {x, 2}]
+integrate(exp(-x^2), (x, -oo, oo))	= Integrate[Exp[-x^2], {x, -Infinity, Infinity}]
+solveset(x**2 - 4, x)	= Solve[x^2 - 4 == 0, x]
+linspace(0,1,3)	-
+[1:3] + 1	= Range[1, 3] + 1
+[1 2 3]'	= matlab code\n[1 2 3]'
+A = [1 2; 3 4]; det(A)	= Det[{{1, 2}, {3, 4}}]
+A = [1 2; 3 4]; A(2,1)	= matlab code\nA = [1 2; 3 4]; A(2,1)
+A = [1 2; 3 4]; A(:,1)	= matlab code\nA = [1 2; 3 4]; A(:,1)
+x = [3 1 2]; max(x)	= Max[{3, 1, 2}]
+v = [1,2,3]; v[0]	= 1
+v = [1,2,3]; v[1]	! {1, 2, 3}[[1]]
+sum([1,2,3])/len([1,2,3])	= Total[{1, 2, 3}]/Length[{1, 2, 3}]
+np.mean([1,2,3,4])	= mean of 1, 2, 3, 4
+np.linalg.inv([[1,2],[3,4]])	= Inverse[{{1, 2}, {3, 4}}]
+np.dot([1,2],[3,4])	= {1, 2} . {3, 4}
+np.linspace(0,1,5)	= Subdivide[0, 1, 5 - 1]
+sympy.factor(x**2-1)	= factor(x**2-1)
+math.sqrt(16)	= sqrt(16)
+math.factorial(5)	= factorial(5)
+pow(2,10,1000)	= PowerMod[2, 10, 1000]
+17 // 5	= Floor[17/5]
+abs(-3)	-
+range(5)	= Range[0, 4]
+list(range(1,4))	= Range[1, 3]
+sum(range(1,11))	= Total[Range[1, 10]]
+round(2.567, 1)	= Sign[2567/1000]*Floor[10^1*Abs[2567/1000] + 1/2]/10^1
+f(x)=x^2 {-1<=x<=2}	= Plot[x^2, {x, -1, 2}]
+y=x^2 {x>1}	= Plot[x^2, {x, 1, 11}]
+(1,2),(3,4)	= scatter plot of (1, 2), (3, 4)
+B=(3,-1)	= scatter plot of (3, -1)
+Line((0,0),(1,1))	= line through (0, 0) and (1, 1)
+Distance((0,0),(3,4))	= distance between (0, 0) and (3, 4)
+Midpoint((0,0),(4,6))	= midpoint of (0, 0) and (4, 6)
+Integral(x^2,0,1)	= Integrate[x^2, {x, 0, 1}]
+Root(x^2-4)	= Solve[x^2 - 4 == 0, x]
+mean([2,4,9])	= mean of 2, 4, 9
+median([3,1,2])	= median of 3, 1, 2
+stdev([2,4,4,4,5,5,7,9])	= sample standard deviation of 2, 4, 4, 4, 5, 5, 7, 9
+nPr(5,2)	= 5!/(5 - 2)!
+\frac{1}{2}+\frac{1}{3}	-
+\sqrt{2}	-
+\int_0^1 x^2 dx	-
+5!	-
+mod(17,5)	-
+polyfit([1 2 3],[2 4 6],1)	= matlab code\npolyfit([1 2 3],[2 4 6],1)
+roots([1 -3 2])	= Solve[Fold[x*# + #2 & , 0, {1, -3, 2}] == 0, x]
+A = [2 0; 0 3]; eig(A)	= matlab code\nA = [2 0; 0 3]; eig(A)
+ones(2,3)	-
+zeros(2)	-
+eye(3)	-
+1e3*2	-
+3.5e-2	-
+x = 5; y = x^2	-
+a = 2; b = 3; a*b	-
+f = @(x) x.^2; f(3)	= 3^2
+fzero(@cos, 1)	= matlab code\nfzero(@cos, 1)
+quad(@(x) x.^2, 0, 1)	= NIntegrate[x^2, {x, 0, 1}]
+integral(@(x) x.^2, 0, 1)	= NIntegrate[x^2, {x, 0, 1}]
+ode45(@(t,y) -y, [0 1], 1)	= matlab code\node45(@(t,y) -y, [0 1], 1)
+plot(0:0.1:1, sin(0:0.1:1))	= matlab code\nplot(0:0.1:1, sin(0:0.1:1))
+plot(x, x^2)	= Plot[x^2, {x, -10, 10}]
+plot(sin(x), x, 0, 10)	= Plot[Sin[x], {x, 0, 10}]
+plot([1,2,3],[4,5,6])	= ListLinePlot[Transpose[{{1, 2, 3}, {4, 5, 6}}]]
+fsolve(x^2-2=0, x)	= NSolve[x^2 - 2 == 0, x]
+evalf(Pi, 20)	= N[Pi, 20]
+subs(x=2, x^2+1)	= x^2 + 1 /. x -> 2
+isprime(97)	= PrimeQ[97]
+nextprime(100)	= NextPrime[100]
+rref([1 2; 3 4])	= RowReduce[{{1, 2}, {3, 4}}]
+std([1 2 3 4])	= sample standard deviation of 1, 2, 3, 4
+cumsum([1 2 3])	= matlab code\ncumsum([1 2 3])
+mean([1 2; 3 4])	= matlab code\nmean([1 2; 3 4])
+5:-1:1	= Range[5, 1, -1]
+[1,2,3](2)	! {1, 2, 3}[[2]]
+[1,2,3][1]	! {1, 2, 3}[[1]]
+{1,2,3}[1]	-
+"abc"[1]	-
+x^2 | x=3	-
+x^2, x=3	-
+x^2 where x = 3	-
+(x^2)(3)	-
+true && false	-
+5 == 5	-
+3 != 4	-
+1 < 2 < 3	-
+bin(10)	= BaseForm[10, 2]
+hex(255)	= BaseForm[255, 16]
+int("101", 2)	! integrate "101"
+sum(range(10))	= Total[Range[0, 9]]
+range(10,0,-1)	= Range[10, 1, -1]
+range(1,11)	= Range[1, 10]
+range([1 4 9])	-
+sum(len([1,2]))	-
+math.cos(math.pi)	= cos(pi)
+np.linalg.det([[1,2],[3,4]])	= Det[{{1, 2}, {3, 4}}]
+sum(i**2 for i in range(5))	= Total[Table[k^2, {k, 0, 4}]]
+I like math. sqrt(4)	-
+range(1,n)	= Range[1, n - 1]
+sum([i**2 for i in range(5)])	= Total[Table[k^2, {k, 0, 4}]]
+2*mean([1,2,4])	= 2*Mean[{1, 2, 4}]
+max(x**2 for x in range(5))	= Max[Table[x^2, {x, 0, 4}]]
+c(1,2,3)	= {1,2,3}
+x <- c(1,2,3)	= {1, 2, 3}
+mean(c(1,2,3))	= mean of 1, 2, 3
+x <- c(2,4,9); mean(x)	= mean of 2, 4, 9
+sum(1:10)	= Total[Range[1, 10]]
+pnorm(1.96)	= CDF[NormalDistribution[0, 1], 49/25]
+qnorm(0.975)	= Quantile[NormalDistribution[0, 1], 39/40]
+dbinom(3, 10, 0.5)	= PDF[BinomialDistribution[10, 1/2], 3]
+pbinom(3, 10, 0.5)	= CDF[BinomialDistribution[10, 1/2], 3]
+seq(1, 10, by = 2)	= Range[1, 10, 2]
+rep(1, 5)	= ConstantArray[1, 5]
+binompdf(10, 0.5, 3)	= PDF[BinomialDistribution[10, 1/2], 3]
+normalcdf(-1, 1, 0, 1)	= CDF[NormalDistribution[0, 1], 1] - CDF[NormalDistribution[0, 1], -1]
+invNorm(0.975)	= Quantile[NormalDistribution[0, 1], 39/40]
+binopdf(3, 10, 0.5)	= PDF[BinomialDistribution[10, 1/2], 3]
+sin(30°)	-
+sin^2(x)	-
+\left(\frac{1}{2}\right)^3	-
+\begin{pmatrix}1&2\\3&4\end{pmatrix}	-
+\binom{5}{2}	-
+\sum_{n=1}^{10} n^2	-
+\lim_{x\to 0} \frac{\sin x}{x}	-
+x_1 = 3	-
+x_{1}+x_{2}	= x1+x2
+y_1 = 2x+1	-
+[1,2,3]+[4,5,6]	= {1, 2, 3} + {4, 5, 6}
+[1,2,3]^2	-
+L=[1,2,3]	= {1, 2, 3}
+L=[1,2,3]; L[2]	! {1, 2, 3}[[2]]
+L = [1,2,3], mean(L)	= mean of 1, 2, 3
+[1,3,...,11]	= Range[1, 11, 2]
+[n^2 for n=[1...5]]	= Table[n^2, {n, Range[1, 5]}]
+f(x)=x^2; f(3)	= 3^2
+f(x)=x^2, f(3)	-
+f(x) := x^2; f(3)	= 3^2
+f := x -> x^2; f(3);	= 3^2
+a := 5; a^2;	= a := 5; a^2
+int(x^2, x=0..1);	= Integrate[x^2, {x, 0, 1}]
+diff(sin(x), x$2)	= D[Sin[x], {x, 2}]
+solve({x+y=3, x-y=1}, {x,y})	= Solve[{x + y == 3, x - y == 1}, {x, y}]
+dsolve(diff(y(x),x)=y(x), y(x))	= y' = y
+seq(i^2, i=1..5)	= Table[k^2, {k, 1, 5}]
+subs(x=3, x^2)	= x^2 /. x -> 3
+evalf(sqrt(2))	= N[Sqrt[2]]
+convert(0.75, rational)	-
+with(linalg); det([[1,2],[3,4]])	= Det[{{1, 2}, {3, 4}}]
+Matrix(2,2,[1,2,3,4])	= Partition[{1, 2, 3, 4}, 2]
+<1,2,3>	-
+<1,2> . <3,4>	-
+{x | x > 2}	= x > 2
+{x^2 : x in 1..5}	-
+x = {1,2,3}	= {1, 2, 3}
+y > 2x + 1	-
+y = x^2 + 1 for x > 0	= Plot[x^2 + 1, {x, 0, 10}]
+r = 2cos(theta) {0 < theta < pi}	= PolarPlot[2*Cos[theta], {theta, 0, Pi}]
+(t, t^2) for 0<t<2	= ParametricPlot[{t, t^2}, {t, 0, 2}]
+polygon((0,0),(1,0),(0,1))	= polygon (0, 0), (1, 0), (0, 1)
+distance((1,2),(4,6))	= distance between (1, 2) and (4, 6)
+Curve(cos(t), sin(t), t, 0, 2pi)	= ParametricPlot[{Cos[t], Sin[t]}, {t, 0, 2*Pi}]
+Sequence(k^2, k, 1, 5)	= Table[k^2, {k, 1, 5}]
+If(x>0, x, -x)	= Piecewise[{{x, x > 0}}, -x]
+Function(x^2, 0, 3)	= Plot[x^2, {x, 0, 3}]
+Solve(x^2=4)	-
+Solve({x+y=3, x-y=1})	= Solve[{x + y == 3, x - y == 1}]
+NSolve(cos(x)=x)	-
+TangentLine(x^2, 1)	= tangent to x^2 at x = 1
+Tangent(1, x^2)	= tangent to x^2 at x = 1
+Mean({1,2,3})	-
+SD({1,2,3})	-
+FitLine((1,2),(2,3),(3,5))	= line of best fit through (1, 2), (2, 3), (3, 5)
+Vector((0,0),(3,4))	= vector from (0, 0) to (3, 4)
+Angle((1,0),(0,0),(0,1))	= angle at (0, 0) between (1, 0) and (0, 1)
+IF(3>2, 1, 0)	= Piecewise[{{1, 3 > 2}}, 0]
+=A1+B1	-
+=AVERAGE(1,2,3)	-
+SUM(1,2,3)	-
+AVERAGE(1;2;3)	= AVERAGE(1, 2, 3)
+ROUND(3.14159;2)	= Sign[314159/100000]*Floor[10^2*Abs[314159/100000] + 1/2]/10^2
+50%*80	-
+200+10%	-
+20%*50%	-
+5%3	-
+-7 % 3	-
+7 mod 3	-
+-7 // 2	= Floor[-7/2]
+7 / 2	-
+7 \ 2	= matlab code\n7 \ 2
+2 \ 8	= matlab code\n2 \ 8
+1 : 2 : 3	! divide 60 in the ratio 1:2:3
+12:30 - 11:45	-
+3,14 * 2	-
+3,5 + 1	-
+1,000,000 / 4	-
+1.000,50	-
+1;2;3	-
+1|2	-
+3 | 12	-
+6 & 3	= bitwise and of 6 and 3
+6 xor 3	-
+5 >> 1	-
+1 << 4	-
+~5	-
+!true	-
+i++	-
+x += 1	-
+a ? b : c	= If[a, b, c]
+5 > 3 ? 1 : 0	= If[5 > 3, 1, 0]
+print(2+3)	= 2 + 3
+disp(2+3)	-
+console.log(2+3)	= 2 + 3
+Math.sqrt(16)	= sqrt(16)
+Math.max(1,5,3)	= max(1,5,3)
+ROUND(3,14159;2)	= Sign[314159/100000]*Floor[10^2*Abs[314159/100000] + 1/2]/10^2
+x <- 5; x^2	= x = 5; x^2
+if x < -3	-
+dsolve({diff(y(x),x)=y(x), y(0)=1}, y(x))	= y' = y, y(0) = 1
+Math.PI * 2	= pi * 2
+C(5,2)	-
+c(5,2)	-
+{x : x < 3}	= x < 3
+{1, 2 | 3}	-
+dsolve('D2y = -y', 'y(0) = 1')	= y'' = -y, y(0) = 1
+x = [1,2,3], y = [2,4,7]	-
+A = [1 2; 3 4], B = [0 1; 1 0], A*B	= {{1, 2}, {3, 4}} . {{0, 1}, {1, 0}}
+sd(c(2,4,9))	= sample standard deviation of 2, 4, 9
+ROUND(3.14159,2)	= Sign[314159/100000]*Floor[10^2*Abs[314159/100000] + 1/2]/10^2
+Round(2.567, 1)	= Sign[2567/1000]*Floor[10^1*Abs[2567/1000] + 1/2]/10^1
+1.5 + ROUND(3.14159;2)	= 3/2 + Sign[314159/100000]*Floor[10^2*Abs[314159/100000] + 1/2]/10^2
+x = linspace(0, 2*pi, 5); y = sin(x)	-
+interp1([1 2 3],[4 5 6],2.5)	= matlab code\ninterp1([1 2 3],[4 5 6],2.5)
+A=[1,2;3,4]; B=[5,6;7,8]; A*B	= {{1, 2}, {3, 4}} . {{5, 6}, {7, 8}}
+A=[1,2;3,4]; B=[5,6;7,8]; A.*B	= matlab code\nA=[1,2;3,4]; B=[5,6;7,8]; A.*B
+A=[1,2;3,4]; A'	= Transpose[{{1, 2}, {3, 4}}]
+numel([1 2 3; 4 5 6])	= matlab code\nnumel([1 2 3; 4 5 6])
+size([1 2 3; 4 5 6])	= matlab code\nsize([1 2 3; 4 5 6])
+-7 mod 3	-
+floor(-2.5)	-
+sign(-3)	-
+atan2(1,1)	= ArcTan[1, 1]
+ln(e^2)	-
+sum(sum([1 2;3 4]))	= matlab code\nsum(sum([1 2;3 4]))
+prod([1 2 3 4])	= Apply[Times, {1, 2, 3, 4}]
+factor(12)	-
+isprime(7)	= PrimeQ[7]
+lcm(4,6)	-
+all([1 1 0])	= matlab code\nall([1 1 0])
+[1 2 3](end)	= matlab code\n[1 2 3](end)
+x = 1:5; x(end)	= matlab code\nx = 1:5; x(end)
+x = 1:5; x(2:3)	= matlab code\nx = 1:5; x(2:3)
+x = [1,2,3,4,5]; x[1:3]	! {1, 2, 3, 4, 5}[[2 ;; 3]]
+x = [1,2,3]; x[-1]	= 3
+x = [1,2,3]; x.append(4)	-
+len([1,2,3])	= Length[{1, 2, 3}]
+sorted([3,1,2])	= Sort[{3, 1, 2}]
+max([3,1,2])	= Max[{3, 1, 2}]
+{"a": 1, "b": 2}	! <|"a" -> 1, "b" -> 2|>
+d = {"a": 1}; d["a"]	! <|"a" -> 1|>
+"ab" + "cd"	! StringJoin["ab", "cd"]
+'ab' * 3	! 
+[1,2] + [3]	! 
+(1,2,3)	-
+(1+2j)*(3-4j)	-
+abs(3+4j)	-
+complex(1,2)	-
+1j**2	-
+3+4i	-
+x^2+y^2=1 {y>0}	= ContourPlot[x^2 + y^2 == 1, {x, -10, 10}, {y, -10, 10}, RegionFunction -> Function[{x, y}, y > 0]]
+y<2x+1 {x>0}	= RegionPlot[y < 2*x + 1 && x > 0, {x, -10, 10}, {y, -10, 10}]
+f(x)=sin(x){0<x<pi}	= Plot[Sin[x], {x, 0, Pi}]
+y=|x|	-
+|x-2|<3	-
+(x-1)^2+(y-2)^2=9	-
+x=y^2	-
+y=mx+b	-
+y=ax^2+bx+c {a=1,b=2,c=3}	= y = x^2 + 2*x + 3
+y-3=2(x-1)	-
+P=(2,3)	= scatter plot of (2, 3)
+P(2,3)	-
+A(1,2), B(3,4)	-
+A(1,2), B(3,4): distance	-
+a=(1,2), b=(3,4), a.b	-
+a=(1,2,3); b=(4,5,6); cross(a,b)	= cross product of (1, 2, 3) and (4, 5, 6)
+u=<1,2>, v=<3,4>, u.v	-
+||(3,4)||	-
+norm((3,4))	-
+dot((1,2),(3,4))	= dot product of (1, 2) and (3, 4)
+f'(x) for f(x)=x^3	-
+d/dx(x^3)	-
+d/dx x^3 at x=2	-
+∫x^2 dx	-
+∫_0^1 x^2 dx	-
+Σ_{k=1}^{5} k	= \sum_{k=1}^{5} k
+sum_(k=1)^5 k	= \sum_{k=1}^{5} k
+prod_(k=1)^5 k	= \prod_{k=1}^{5} k
+lim_(x->0) sin(x)/x	-
+x -> x^2	= f(x) = x^2
+f: x -> x^2	= f(x) = x^2
+\(x^2\)	-
+$x^2+1$	-
+x\cdot y	-
+3\times 4	-
+10\div 4	-
+5 \pm 2	-
+1/2x	-
+6/2(1+2)	-
+-3^2	-
+10e3	-
+0x1F	-
+0b101	-
+1_000_000 * 2	= 1000000 * 2
+∑_{i=1}^n i^2	= \sum_{i=1}^{n} i^2
+prod_(k=1)^5 k^2	= \prod_{k=1}^{5} k^2
+cross((1,2,3),(4,5,6))	= cross product of (1, 2, 3) and (4, 5, 6)
+A\beta	-
+x = [1 2 3]; cdot = [3; 5]; x\cdot	-
+prove that a(b-c) + b(c-a) + c(a-b) = 0	-
+c(a-b)	-
+convert x**2 + 1 from python	-

@@ -130,11 +130,13 @@ name w = the price at the start
 set does = do|does|did|will|must
 set who = i|we|you|he|she|they
 say {K:thing} (are|is|cost|costs) {m:money?} {g:meas} => role good K; new p; p = m / g
-say {g:meas} (of) {K:kind} costs {m:money?} => role good K; new p; p = m / g
+say {g:meas} (of) {K:kind} costs|is {m:money?} => role good K; new p; p = m / g
 say {_:thing} (uses|needs|burns|takes) {v:vol} (of {K:kind}) {s:len} => role good K; new q; q = v / s
 say {_:thing} (uses|needs|burns|takes) {v:vol} (of {K:kind}) on|for|per|every {s:len} => role good K; new q; q = v / s
 say {_:thing} (drives|goes|rides) {s:len} (with|on) {v:vol} => way = s; use = v; aside
 say petrol|diesel|fuel|gas (costs|is) {m:money?} ( (a|per litre) ) => new p; new k; p = m / litre
+say a|one kilo (of) {K:kind} costs|is {m:money?} => role good K; new p; p = m / kilogram
+say a|one kilo (of) {K:kind} costs|is {x:n} => role good K; new p; p = x / kilogram
 say a|one litre (of petrol|diesel|fuel) costs {m:money?} => new p; p = m / litre
 say {A:thing} costs {m:money?} (at the start|to start) (plus|and) (another) {k:money?} {s:meas} => role ride A; new w; w = m; p = k / s
 say {A:thing} costs {m:money?} and then {k:money?} {s:meas} => role ride A; new w; w = m; p = k / s
@@ -143,6 +145,7 @@ meas: {g:mass} => g
 meas: {g:len} => g
 meas: {g:vol} => g
 meas: {g:time} => g
+ask what|how_much is|are {x:meas} (of {K:kind}) => role good K; new q; new use; or(w, 0 * p * x) + p * x
 ask what|how_much @does {x:meas} (of {K:kind}) cost => role good K; new q; new use; or(w, 0 * p * x) + p * x
 ask what|how_much @does {x:len} cost => known q; q * x * p
 ask what|how_much @does {x:len} cost (in|for petrol|fuel) => known q; q * x * p
@@ -153,6 +156,9 @@ ask how_many km (@does|can) {_:who} (go|drive|ride|get) (for {m:money?}) => know
 ask how_much {K:kind} do|does|can {_:who} get|buy for {m:money?} => role good K; new q; new w; m / p
 ask how_many {U:unit} do|does|can (i|we|he|she|you) get|buy (of {K:kind}) for {m:money} => role good K; new q; new w; m / p as U
 read Apples are 1.50 per kilo. What do 800 g cost? => 1.20
+read A kilo of cheese is 14 euros. How much is 300 g? => 4.20
+twin A kilo of cheese is 14 euros. How much is 500 g? => 7
+read A kilo of cheese is 14. How much is 300 g? => 4.2
 twin Apples are 1.50 per kilo. What do 600 g cost? => 0.90
 read A car uses 7 l per 100 km. Petrol costs 1.80. What do 350 km cost? => 44.10
 read A taxi costs 4 euros and 2 euros per km. I paid 18 euros. How far did I go? => 7 km
