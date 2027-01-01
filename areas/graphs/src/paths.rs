@@ -677,3 +677,33 @@ pub fn spanning_length(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("With the edges {e}", e = t.edges(0..t.e.len())));
     done(g.sized(&all))
 }
+#[cfg(test)]
+mod tests {
+    use super::best;
+    /// All orders of the places between, one after the other.
+    fn least(n: usize, d: &[i64], ends: (usize, usize)) -> i64 {
+        fn go(at: usize, left: u32, n: usize, d: &[i64], t: usize) -> i64 {
+            if left == 0 { return d[at * n + t] }
+            (0..n).filter(|k| left >> k & 1 == 1).map(|k| d[at * n + k] + go(k, left & !(1 << k), n, d, t)).min().unwrap_or(i64::MAX)
+        }
+        let mid = (0..n).filter(|k| *k != ends.0 && *k != ends.1).fold(0, |m, k| m | 1 << k);
+        go(ends.0, mid, n, d, ends.1)
+    }
+    #[test]
+    fn tours_against_all_orders() {
+        let mut x = 12345u64;
+        let mut dice = || { x ^= x << 13; x ^= x >> 7; x ^= x << 17; (x % 97) as i64 + 1 };
+        for n in 2..=9 { for _ in 0..if n > 7 { 6 } else { 40 } {
+            // Also lengths that differ there and back, as in a graph with arrows
+            let d: Vec<i64> = (0..n * n).map(|k| if k % (n + 1) == 0 { 0 } else { dice() }).collect();
+            for ends in [None, Some((0, n - 1))] {
+                let (l, v) = best(n, &|a, b| d[a * n + b], ends).expect("there is a way");
+                assert_eq!(l, least(n, &d, ends.unwrap_or((0, 0))), "{n} {ends:?} {d:?}");
+                assert_eq!(l, v.windows(2).map(|w| d[w[0] * n + w[1]]).sum::<i64>());
+                let mut all = v[..v.len() - usize::from(ends.is_none())].to_vec();
+                all.sort_unstable();
+                assert_eq!(all, (0..n).collect::<Vec<_>>());
+            }
+        } }
+    }
+}

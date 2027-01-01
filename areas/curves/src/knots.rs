@@ -183,6 +183,27 @@ pub fn mirror(cx: &mut Cx, a: &[Expr]) -> R {
         _ => cx.refuse(No::Unsupported, "Its Jones polynomial is the same in the mirror, which says nothing: the knots can differ all the same"),
     }
 }
+pub fn chiral(cx: &mut Cx, a: &[Expr]) -> R {
+    match mirror(cx, a)? { quod_area::Out::Done(e) => done(Expr::bool(e.is_sym("False"))), r => Ok(r) }
+}
+pub fn determinant(cx: &mut Cx, a: &[Expr]) -> R {
+    let (_, x, j) = both(cx, &a[0])?;
+    cx.note("The size of the Alexander polynomial at -1, which is that of the Jones polynomial there");
+    let _ = j;
+    done(Expr::from(at_minus_one(&x)))
+}
+pub fn unknotting(cx: &mut Cx, a: &[Expr]) -> R {
+    match a[0].as_str().and_then(|t| KNOTS.iter().find(|k| k.name == t)) { Some(k) => done(Expr::from(k.least[1])), None => cx.refuse(No::Unsupported, "How many crossings have to be changed is known here only for knots with a name") }
+}
+/// The fewest handles of a surface that the knot bounds. Half the breadth of the Alexander polynomial is a lower bound for any
+/// knot, and for an alternating one it is the genus (R. Crowell and K. Murasugi, 1958 to 1959). All knots with a name here alternate.
+pub fn genus(cx: &mut Cx, a: &[Expr]) -> R {
+    let (_, x, _) = both(cx, &a[0])?;
+    if !a[0].as_str().is_some_and(|t| KNOTS.iter().any(|k| k.name == t)) { return cx.refuse(No::Unsupported, "For a braid only a lower bound comes from its Alexander polynomial, so its genus is not settled here") }
+    let wide = x.keys().next_back().copied().unwrap_or(0) - x.keys().next().copied().unwrap_or(0);
+    cx.note("Half the breadth of the Alexander polynomial, which is the genus because this knot can be drawn with crossings that go over and under in turn");
+    done(Expr::from(wide / 2))
+}
 pub fn facts(cx: &mut Cx, a: &[Expr]) -> R {
     let (w, x, j) = both(cx, &a[0])?;
     let mut v = vec![];

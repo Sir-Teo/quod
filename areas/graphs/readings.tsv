@@ -31,6 +31,7 @@ bridges in 1-2, 2-3, 3-1, 3-4	BridgeEdges[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}
 is a-b, b-c, b-d a tree	TreeGraphQ[Graph[{{a, b}, {b, c}, {b, d}}]]	
 minimum spanning tree of a-b 4, b-c 8, a-c 5	FindSpanningTree[Graph[{{a, b, 4}, {b, c, 8}, {a, c, 5}}]]	Average degree ; Diameter ; Edges ; In one piece ; Picture ; Vertices
 mst AB3 BC4 AC5	FindSpanningTree[Graph[{{A, B, 3}, {B, C, 4}, {A, C, 5}}]]	Average degree ; Diameter ; Edges ; In one piece ; Picture ; Vertices
+length of the minimum spanning tree of A-B 4, A-C 1, C-B 2, B-D 5, C-D 9	SpanningTreeLength[Graph[{{A, B, 4}, {A, C, 1}, {C, B, 2}, {B, D, 5}, {C, D, 9}}]]	Picture
 how many spanning trees does K5 have	SpanningTreeCount[Graph[{1, 2, 3, 4, 5}, {{1, 2}, {1, 3}, {1, 4}, {1, 5}, {2, 3}, {2, 4}, {2, 5}, {3, 4}, {3, 5}, {4, 5}}]]	
 order the tasks shop->cook, cook->eat, eat->wash, shop->bake, bake->eat	TopologicalSort[Graph[{shop -> cook, cook -> eat, eat -> wash, shop -> bake, bake -> eat}]]	
 find a cycle in 1-2, 2-3, 3-1, 3-4	FindCycle[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}]]	Picture
@@ -42,6 +43,7 @@ is 1-2, 2-3, 3-1, 3-4 eulerian	EulerianGraphQ[Graph[{{1, 2}, {2, 3}, {3, 1}, {3,
 does the graph AB CD have an euler circuit	EulerianGraphQ[Graph[{{A, B}, {C, D}}]]	
 is a-b, b-c, c-d hamiltonian	HamiltonianGraphQ[Graph[{{a, b}, {b, c}, {c, d}}]]	
 shortest round trip with a-b 10, a-c 15, a-d 20, b-c 35, b-d 25, c-d 30	FindShortestTour[Graph[{{a, b, 10}, {a, c, 15}, {a, d, 20}, {b, c, 35}, {b, d, 25}, {c, d, 30}}]]	Picture
+shortest round trip through Vienna, Rome, Paris, Berlin	ShortestRoundTrip[{"Vienna", "Rome", "Paris", "Berlin"}]	
 maximum flow from s to t in s->a 10, s->b 5, a->b 15, a->t 5, b->t 10	FindMaximumFlow[Graph[{{s -> a, 10}, {s -> b, 5}, {a -> b, 15}, {a -> t, 5}, {b -> t, 10}}], s, t]	
 is a-b, b-c, c-a bipartite	BipartiteGraphQ[Graph[{{a, b}, {b, c}, {c, a}}]]	
 is 1-2, 2-3, 3-4, 4-1 bipartite	BipartiteGraphQ[Graph[{{1, 2}, {2, 3}, {3, 4}, {4, 1}}]]	
@@ -71,6 +73,8 @@ how much dna do I share with my cousin	SharedDNA[{"cousin"}]
 how much dna do you share with your brother	SharedDNA[{"brother"}]	
 how many great-grandparents do I have	AncestorCount[{"great-grandparent"}]	
 how many ancestors did I have 10 generations ago	AncestorsBack[10]	
+in-degree of 2 in 1->2, 3->2	VertexInDegree[Graph[{1 -> 2, 3 -> 2}], 2]	
+out-degree of 2 in 1->2, 2->3, 2->4	VertexOutDegree[Graph[{1 -> 2, 2 -> 3, 2 -> 4}], 2]	
 dijkstra A-B 1, B-C 2, A-C 5 from A	GraphDistances[Graph[{{A, B, 1}, {B, C, 2}, {A, C, 5}}], A]	
 is there a graph with degree sequence 3 3 2 2 2	GraphicalSequenceQ[{3, 3, 2, 2, 2}]	One such graph
 is there a graph with degree sequence 3,3,3,1	GraphicalSequenceQ[{3, 3, 3, 1}]	

@@ -201,6 +201,27 @@ pub fn stable(cx: &mut Cx, a: &[Expr]) -> R {
         Err(Fault::Apart) => cx.refuse(No::Unsupported, "It is so close to moving that the numbers here cannot decide it"),
     }
 }
+/// Counted alone: joints, bars, and the forces that the supports can give.
+pub fn counted(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(j), Some(b), Some(r)) = (a[0].as_i64(), a[1].as_i64(), a[2].as_i64()) else { return cx.refuse(No::Input, "Joints, bars and supporting forces are whole numbers") };
+    if j < 2 || b < 1 || r < 1 || [j, b, r].iter().any(|x| *x > 1_000_000) { return cx.refuse(No::Input, "A truss has at least 2 joints, a bar and something that holds it") }
+    let more = b + r - 2 * j;
+    cx.note(say!("{b} bars and {r} supporting forces are {all} unknown forces. {j} joints give two equations each, which are {eq}", b = b, r = r, all = b + r, j = j, eq = 2 * j));
+    cx.note("Counted is each supporting force: a pin gives 2, a roller 1");
+    if more > 0 { cx.note(say!("It is {more} times more held than it needs, so the forces depend on how stiff the bars are", more = more)) } else if more < 0 { cx.note(say!("{less} bars or supports are missing, so it can move", less = -more)) } else { cx.note("The count is no proof that it is stable: bars in the wrong place can leave one part loose") }
+    Ok(Out::Done(Expr::bool(more == 0)))
+}
+/// The same for a system that is given, which can be tried.
+pub fn determinate(cx: &mut Cx, a: &[Expr]) -> R {
+    let o = open(cx, &a[0], false)?;
+    let more = spare(&o.sys, is_truss(&a[0]));
+    match o.sys.solve() {
+        Ok(_) if more == 0 => { cx.note("It is stable, and the balance of forces alone settles every force"); Ok(Out::Done(Expr::bool(true))) }
+        Ok(_) => { cx.note(say!("It has {n} more bars or supports than it needs, so the forces depend on how stiff the bars are", n = more)); Ok(Out::Done(Expr::bool(false))) }
+        Err(Fault::Moves(_)) => { cx.note("It can move, so no balance of forces holds it"); Ok(Out::Done(Expr::bool(false))) }
+        Err(Fault::Apart) => cx.refuse(No::Unsupported, "It is so close to moving that the numbers here cannot decide it"),
+    }
+}
 /// Places along a bar where something can be largest: its ends and where the shear force is 0.
 fn stations(s: &Sys, b: &Bar, e: &[f64; 3]) -> Vec<f64> {
     let l = b.way(s).0;
@@ -417,7 +438,19 @@ fn written(toks: &[T], head: &str) -> Option<Expr> {
             _ => return None,
         }
     }
-    // Points without a bar between them are points: "A=(0,0), B=(4,0)"
+    // "truss A(0,0) B(4,0) C(2,2) with 10 kN down at C": three joints leave only one truss, and it stands on the lower two
+    if head == "PlaneTruss" && joints.len() == 3 && bars.is_empty() && !loads.is_empty() && toks.iter().any(|t| word(Some(t)) == "truss") {
+        bars = vec![(0, 1), (1, 2), (0, 2)].into_iter().map(|(a, b): (usize, usize)| (joints[a].0.clone(), joints[b].0.clone())).collect();
+        if supports.is_empty() {
+            let mut low: Vec<&(String, Rat, Rat)> = joints.iter().collect();
+            low.sort_by(|a, b| a.2.to_f64().total_cmp(&b.2.to_f64()).then(a.1.to_f64().total_cmp(&b.1.to_f64())));
+            // The third has to lie higher, or nobody can say which two stand on the ground
+            if low[2].2 == low[1].2 { return None }
+            low.truncate(2);
+            low.sort_by(|a, b| a.1.to_f64().total_cmp(&b.1.to_f64()));
+            supports = vec![(low[0].0.clone(), "pin"), (low[1].0.clone(), "roller")];
+        }
+    }
     if !waiting.is_empty() || bars.is_empty() { return None }
     Some(system(head, joints, bars, supports, loads, more))
 }
