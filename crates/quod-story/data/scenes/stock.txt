@@ -198,11 +198,13 @@ about bad rotten broken good left
 settles this is about is open
 name n = how many there are
 name b = how many are bad
-say {_:thing} has|holds|contains {x:n} {K:kind} (, of_which {y:n} are bad|rotten|broken) => role good K; n = x; b = or(y, 0)
-say {y:n} of_them are bad|rotten|broken => known n; b := y
-say {_:who} throws the bad|rotten|broken (ones|{_:kind}) away|out => n := n - b; mark away_too
-say {_:who} throws the bad|rotten|broken (ones|{_:kind}) away|out and eats|sells|uses {x:n} (good) (ones|{_:kind}) => n := n - b - x; test n >= 0
+say {_:thing} has|holds|contains {x:n} {K:kind} => role good K; n = x
+say {_:thing} has|holds|contains {x:n} {K:kind} , of_which {y:n} are bad|rotten|broken => role good K; n = x; b = y
+say {y:n} of_them are bad|rotten|broken => known n; b = y
+say {_:who} throws the bad|rotten|broken (ones|{_:kind}) away|out => known b; n := n - b; mark away_too
+say {_:who} throws the bad|rotten|broken (ones|{_:kind}) away|out and eats|sells|uses {x:n} (good) (ones|{_:kind}) => known b; n := n - b - x; test n >= 0
 say {_:who} eats|sells|uses {x:n} (good) (ones|{_:kind}) => known n; n := n - x; test n >= 0
 ask how_many {K:kind} are|is left => role good K; moved n; n as K
+refuse A crate has 48 nuts. Leo throws the bad nuts away. He eats 7 good ones. How many nuts are left? => how many are bad
 read A crate has 48 nuts. 5 of them are bad. Leo throws the bad nuts away. He eats 7 good ones. How many nuts are left? => 36 nuts
 twin A crate has 48 nuts. 5 of them are bad. Leo throws the bad nuts away. He eats 8 good ones. How many nuts are left? => 35 nuts

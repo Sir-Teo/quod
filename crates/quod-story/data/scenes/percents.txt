@@ -111,3 +111,18 @@ ask what|how_much is his|her|the|their loss => test n * p < a; a - n * p
 ask how_much (profit|money) does he|she|{_:who} make|earn|gain => test n * p > a; n * p - a
 read A shopkeeper buys 50 mugs for 150 euros and sells each for 5 euros. What is his profit? => 100 euros
 twin A shopkeeper buys 50 mugs for 150 euros and sells each for 4 euros. What is his profit? => 50 euros
+
+scene up and then down, with the start told last
+about raised lowered reduced increased rises falls
+name f = by what it is multiplied
+name a = what it cost at first
+set up = raised|increased|put_up|lifted
+set down = lowered|reduced|cut|decreased
+say (the) (price of) {A:thing} is @up by {p:part} and (then|later) @down by {q:part} => role it A; f = (1 + p) * (1 - q)
+say (the) (price of) {A:thing} is @down by {p:part} and (then|later) @up by {q:part} => role it A; f = (1 - p) * (1 + q)
+say it|{A:thing} cost|costs|was {m:money} at_first|before|originally => role it A; known f; a = m
+say at_first it|{A:thing} cost|was {m:money} => role it A; known f; a = m
+ask what|how_much does|is it|{A:thing} (cost) now|then|in_the_end|at_the_end => role it A; known a; a * f
+ask by how_many percent does|did it|{A:thing} change => role it A; new a; abs(f - 1) as percent
+read The price of a phone is raised by 10 percent and then lowered by 10 percent. It cost 400 euros at first. What does it cost now? => 396 euros
+twin The price of a phone is raised by 10 percent and then lowered by 20 percent. It cost 400 euros at first. What does it cost now? => 352 euros

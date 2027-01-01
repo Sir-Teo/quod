@@ -26,12 +26,15 @@ say <who> ~read {x:n} pages {T:each} => new q; q = x / T
 say <who> has (already) read for {d:time} => known q; g := or(g, 0) + q * d
 say after {d:time} => known q; g := or(g, 0) + q * d
 set need = ( to ( finish|read (it|the_rest|the_book) ) )
+say {_:who} @do {p:part} of a|the|his|her book of|with {x:n} pages <when> => new n; n = x; r = p * x; g = p * x
 ask how_many (pages) are|is|does|do|has|have (there|<who>) (still|have) (left|to_go|to_read) <now> => known n; known g; test g <= n; n - g as page
 ask how_many pages did|does|has <who> read today|then|now|on_the_second_day|in_the_second_week => known r; r as page
 ask how_many hours does|do <who> (still) need|take <need> => known q; known n; (n - or(g, 0)) / q
 ask how_many days does|do <who> (still) need|take <need> => known q; known n; assume Days are counted whole, the last one as well.; up(in((n - or(g, 0)) / q, days)) * days
 ask how_many pages does <who> (still) have to read => known n; known g; test g <= n; n - g as page
 ask how_many pages are (there) left after {d:time} => known q; n - or(g, 0) - q * d as page
+ask in how_many days|evenings has|will|does|is <who> (have) ([read|finished / to read] the_book|it) (read|finished|through) => known q; known n; assume Days are counted whole, the last one as well.; up(in((n - or(g, 0)) / q, days)) * days
+ask after how_many days|evenings has|will|does|is <who> (have) ([read|finished / to read] the_book|it) (read|finished|through) => known q; known n; assume Days are counted whole, the last one as well.; up(in((n - or(g, 0)) / q, days)) * days
 read A book has 240 pages. Eva reads 30 pages a day. She has read for 5 days. How many pages are left? => 90 pages
 twin A book has 240 pages. Eva reads 30 pages a day. She has read for 6 days. How many pages are left? => 60 pages
 read Max reads 1/3 of a 240 page book on Saturday and 1/4 of it on Sunday. How many pages are left? => 100 pages
@@ -41,4 +44,6 @@ read A book has 120 pages. Mia reads 20 pages on Monday and twice as many on eac
 read Lara reads 25 pages an hour. The book has 300 pages and she has read 100. How many hours does she still need? => 8 hours
 read A book has 240 pages. Rita reads 50 pages a day. How many days does she need? => 5 days
 read Oliver reads 15 pages every day. He has read for 3 days. The book has 100 pages. How many pages are left? => 55 pages
+read Ella reads a third of a book of 180 pages. How many pages are left? => 120 pages
+read A book has 96 pages. Oskar reads 12 pages a day. In how many days has he read it? => 8 days
 refuse A book has 120 pages. Mia reads on Monday. How many pages are left? => how many she reads

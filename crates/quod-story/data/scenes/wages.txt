@@ -32,6 +32,7 @@ say {p:part} goes|go to|for|on @off (and {q:part} to|for|on @off) => o := or(o, 
 say <who> pays|pay {p:part} @off (and {q:part} @off) => role who A; o := or(o, 0) + p + or(q, 0)
 say <who> <get> {m:money?} {T:each} and spends|spend {x:money?} (of it) => role who A; new r; new s; r = m / T; u = T; z = x / T
 say <who> <get> {m:money?} {T:each} and spends|spend {x:money?} {P:each} => role who A; new r; new s; r = m / T; u = T; z = x / P
+say <who> <get> {m:money?} [in|for a|one week|day|month of|with / for|in] {n:time} => role who A; new r; r = m / n; mark by_hours
 ask how_much|what (money) (does|do|will|is|are) (<who>) <keep> (of it|now) => role who A; new s; new r; known o; assume Every part is counted from the whole pay.; w * (1 - o)
 ask how_much|what (money) (does|do|will|is|are) (<who>) <keep> after {t:time} => role who A; new s; new h; known o; test down(t / u) = t / u; test max(or(in(u, minute), 20000) - 10080, 10079 - or(in(t, minute), 20000)) >= 0; r * t * (1 - o) + or(b, 0)
 ask how_much|what (money) (does|do|will|is|are) (<who>) <keep> => role who A; new s; known r; known h; known o; r * h * (1 - o) + or(b, 0)
@@ -42,6 +43,7 @@ ask how_much|what (money) does|do|can <who> spend => role who A; new o; new r; k
 ask how_much|what (money) does|do|can <who> spend (a|each|every month) => role who A; new o; known s; test u = month; r * month * (1 - s)
 ask how_much|what (money) does|do|will <who> save (in|after) {t:time} => role who A; new o; known z; test r > z; test down(t / u) = t / u; (r - z) * t
 ask how_much|what (money) does|do|will <who> save {P:each} => role who A; new o; known z; test r > z; test down(P / u) = P / u; (r - z) * P
+ask how_much|what (money) does|do|did <who> (earn|get|make) {P:each} => role who A; marked by_hours; new o; new s; r * P
 read A cook earns 15 euros an hour and 20 euros bonus. What does he get for 6 hours? => 110 euros
 twin A cook earns 15 euros an hour and 20 euros bonus. What does he get for 5 hours? => 95 euros
 read I earn 2500 euros a month and save 20%. How much do I save in a year? => 6,000 euros
@@ -53,6 +55,8 @@ read Olga saves 15% of her salary of 2400 euros. How much does she spend? => 2,0
 read Ann earns 14 euros an hour and works 7 hours a day. What does she earn in 5 days? => 490 euros
 read A worker earns 2400 euros a month and spends 1850 euros. How much does he save in a year? => 6,600 euros
 twin A worker earns 2400 euros a month and spends 1950 euros. How much does he save in a year? => 5,400 euros
+read Vera earns 608 euros in a week of 38 hours. How much does she earn per hour? => 16 euros
+twin Vera earns 646 euros in a week of 38 hours. How much does she earn per hour? => 17 euros
 refuse Ben earns 3000 euros. Tax is 20%. How much does he save? => saving is not said
 refuse Ann earns 14 euros an hour and works 7 hours a day. What does she earn in a week? => how many days a week she works
 refuse Ben earns 14 euros an hour. What does he earn in 5 days? => how long he works a day

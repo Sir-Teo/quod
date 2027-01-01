@@ -49,6 +49,9 @@ say a|the (fair) coin is|are thrown|tossed|flipped {m:n} times => k = m; h = pow
 say [i|you|we / {_:who}] ~throw|toss|flip a|the (fair) coin {m:n} times => k = m; h = pow(1 / 2, m)
 say one (ball|{_:kind}) (of_them) is drawn|taken|picked|pulled (out) at random|without_looking|blindly => k = 1
 say two|2 (balls|{_:kind}) (of_them) are drawn|taken|picked|pulled (out) at random|without_looking|blindly|at_once => k = 2
+say in {_:thing} there|are (are) {a:n} {X:phrase} (,) (and) {b:n} {Y:phrase} (,) and {d:n} {Z:phrase} {K:kind} => role good K; differ X Y; differ X Z; differ Y Z; n = a + b + d; c[X] = a; c[Y] = b; c[Z] = d
+say {_:thing} has|holds|contains {a:n} {X:phrase} (,) (and) {b:n} {Y:phrase} (,) and {d:n} {Z:phrase} {K:kind} => role good K; differ X Y; differ X Z; differ Y Z; n = a + b + d; c[X] = a; c[Y] = b; c[Z] = d
+say in {_:thing} there|are (are) {a:n} {X:phrase} and {b:n} {Y:phrase} {K:kind} => role good K; differ X Y; n = a + b; c[X] = a; c[Y] = b
 ask how likely are they|both|the_two (both) {X:phrase} => test k = 2; known c[X]; c[X] * (c[X] - 1) / (n * (n - 1))
 ask how likely is it that they|both|the_two are (both) {X:phrase} => test k = 2; known c[X]; c[X] * (c[X] - 1) / (n * (n - 1))
 ask what is the probability|chance that (they|both|the_two) are (both) {X:phrase} => test k = 2; known c[X]; c[X] * (c[X] - 1) / (n * (n - 1))
@@ -56,6 +59,8 @@ ask what is the probability|chance that (it|{K:thing}) is {X:phrase} => role goo
 ask how likely is (it|{K:thing}) (to_be) {X:phrase} => role good K; test k = 1; known c[X]; c[X] / n
 ask how likely are|is {x:n} heads|tails (in_a_row) => known h; test x = k; h
 ask what is the probability|chance of|for {x:n} heads|tails (in_a_row) => known h; test x = k; h
+ask what is the probability|chance [to draw|take|pick|get / of drawing|taking|picking|getting] a|an {X:phrase} (one|{K:kind}) => role good K; new k; known c[X]; c[X] / n
+ask how likely is it to draw|take|pick|get a|an {X:phrase} (one|{K:kind}) => role good K; new k; known c[X]; c[X] / n
 read A bag has 5 red and 7 green sweets. I take two without looking. How likely are both green? => 7/22
 twin A bag has 5 red and 7 green sweets. I take two without looking. How likely are both red? => 5/33
 read A box has 3 blue and 9 red pens. Tom takes one at random. What is the probability that it is blue? => 0.25
@@ -63,6 +68,8 @@ read A coin is thrown 3 times. How likely are 3 heads? => 0.125
 twin A coin is thrown 4 times. How likely are 4 heads? => 0.0625
 read A bag contains 4 red and 6 blue balls. One is drawn at random. What is the probability that it is red? => 0.4
 twin A bag contains 4 red and 6 blue balls. Two are drawn at random. What is the probability that both are red? => 2/15
+read In a box there are 5 red, 3 green and 2 white balls. What is the probability to draw a green one? => 0.3
+twin In a box there are 5 red, 3 green and 2 white balls. What is the probability to draw a red one? => 0.5
 refuse A bag has 5 red and 7 green sweets. I take two without looking. How likely are both yellow? => there are none
 refuse A coin is thrown 4 times. How likely are 3 heads? => not all of them
 

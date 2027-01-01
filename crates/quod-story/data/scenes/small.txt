@@ -306,3 +306,164 @@ ask how_many {K:kind} does {_:thing} have (in_all|altogether) => role good K; (n
 read A street has 20 houses. Every house has 6 windows except the last, which has 10. How many windows are there? => 124 windows
 twin A street has 20 houses. Every house has 6 windows except the last, which has 8. How many windows are there? => 122 windows
 read A train has 9 carriages. The first 2 have 40 seats, the others 60. How many seats are there? => 500 seats
+
+scene ordered, and some of it has come
+about ordered orders order arrive arrived came come delivered missing
+name n = how many were ordered
+name g = how many have come
+set when = ( on (the) [monday|tuesday|wednesday|thursday|friday|saturday|sunday / first|second|third day] / today|yesterday / in the morning|afternoon|evening )
+set come = [ arrive|arrived|come|came / are|were|is delivered ]
+say {_:thing} ~order {x:n} {K:kind} => role good K; n = x; g = 0
+say {x:n} (of_them) <come> <when> (and {y:n} (more) <when>) => known n; g := g + x + or(y, 0)
+say <when> {x:n} (of_them) <come> (and <when> {y:n} (more)) => known n; g := g + x + or(y, 0)
+ask how_many ({K:kind}) are|is (still) missing|outstanding|to_come => role good K; moved g; test g <= n; n - g as K
+ask how_many ({K:kind}) have|has (still) not arrived|come (yet) => role good K; moved g; test g <= n; n - g as K
+read A school orders 350 pencils. 120 arrive on Monday and 95 on Tuesday. How many are still missing? => 135
+twin A school orders 350 pencils. 130 arrive on Monday and 95 on Tuesday. How many are still missing? => 125
+
+scene planted, and some did not come up
+about come grow rows plants planted plant bloom alive survive survived
+name n = how many there are
+name g = how many did not come up
+set do = [ come up / grow|bloom|flower|survive|germinate / take root ]
+say {_:who} ~plant|sow {x:n} {K:kind} => role good K; n = x
+say {_:who} ~plant|sow {x:n} rows of|with {y:n} {K:kind} (each) => role good K; n = x * y
+say {x:n} ({_:kind}) (of_them) do|did|does not <do> => known n; g = x
+say {x:n} ({_:kind}) (of_them) ~die|dry|freeze (up) => known n; g = x
+ask how_many ({K:kind}) bloom|grow|grew|survive|survived|live|bloomed|flower|germinate => role good K; known g; test g <= n; n - g as K
+ask how_many ({K:kind}) are (still) left|alive => role good K; known g; test g <= n; n - g as K
+ask how_many ({K:kind}) come|came up => role good K; known g; test g <= n; n - g as K
+read A gardener plants 9 rows of 14 tulips. 17 tulips do not come up. How many tulips bloom? => 109 tulips
+twin A gardener plants 9 rows of 15 tulips. 17 tulips do not come up. How many tulips bloom? => 118 tulips
+
+scene shared out evenly, with a rest
+about shared shares divided divides split each same over
+name n = how many there are
+name k = how many share
+set so = ( so that|and each|everyone|everybody|every_child|all|each_child gets|get the same (number|amount) )
+say a|the {_:kind} of {x:n} {K:kind} is shared|divided|split (equally|evenly|fairly) by|between|among {y:n} {_:kind} <so> => role good K; n = x; k = y
+say {x:n} {K:kind} are shared|divided|split (equally|evenly|fairly) by|between|among {y:n} {_:kind} <so> => role good K; n = x; k = y
+say {y:n} {_:kind} share|split|divide {x:n} {K:kind} (equally|evenly|fairly) <so> => role good K; n = x; k = y
+ask how_many ({K:kind}) are|is|remain left (over) => role good K; assume Each gets as many whole ones as there can be.; n - k * down(n / k) as K
+ask how_many ({K:kind}) remain => role good K; assume Each gets as many whole ones as there can be.; n - k * down(n / k) as K
+ask how_many ({K:kind}) does each (child|one|person|friend|of_them) get (at_most) => role good K; down(n / k) as K
+read A box of 24 chocolates is shared by 5 children so that each gets the same. How many are left over? => 4
+twin A box of 23 chocolates is shared by 5 children so that each gets the same. How many are left over? => 3
+
+scene how many can be filled
+about filled fill glasses cups bottles jars holds
+name v = how much there is
+name c = how much one takes
+say {_:thing} holds|contains|has {x:vol} ( of {_:kind} ) => v = x
+say there are|is {x:vol} of {_:kind} (in {_:thing}) => v = x
+say one|a|each {B:thing} holds|takes {y:vol} => role cup B; c = y
+ask how_many {B:kind} of|with|holding {y:vol} (each) can (be|i|you|he|she|we) (filled|fill) (from_it|with_it|from_that|with_that) => role cup B; down(v / y) as B
+ask how_many {B:kind} can (be|i|you|he|she|we) (filled|fill) (from_it|with_it|from_that|with_that) => role cup B; known c; down(v / c) as B
+read A jug holds 1.8 litres. How many glasses of 300 ml can be filled? => 6 glasses
+twin A jug holds 2.1 litres. How many glasses of 300 ml can be filled? => 7 glasses
+
+scene put into groups
+about groups group teams team divided split
+name n = how many there are
+name k = how many are in one
+name g = how many groups there are
+say a|the {_:kind} of {x:n} ({_:kind}) is|are divided|split (up) into groups|teams of {y:n} (each) => n = x; k = y; test down(x / y) = x / y; g = x / y
+say a|the {_:kind} of {x:n} ({_:kind}) is|are divided|split (up) into {y:n} (equal) groups|teams => n = x; g = y; test down(x / y) = x / y; k = x / y; mark teams_told
+ask how_many groups|teams are|is there => without teams_told; g as whole
+ask how_many (children|pupils|people|members|players) are (there) in each|one|every (group|team) => marked teams_told; k as whole
+read A class of 24 is divided into groups of 4. How many groups are there? => 6
+twin A class of 28 is divided into groups of 4. How many groups are there? => 7
+
+scene a tower of equal parts
+about tower pile stack blocks high thick heavy
+name h = the whole
+name n = how many there are
+say a|the {_:kind} of {x:n} (equal) {K:kind} is {y:len} high|tall|thick|long => role good K; n = x; h = y
+say a|the {_:kind} of {x:n} {K:kind} weighs {y:mass} => role good K; n = x; h = y
+say {x:n} {K:kind} on_top_of_each_other|in_a_pile are {y:len} high|tall|thick => role good K; n = x; h = y
+ask how_high|how_tall|how_thick|how_long is|are one|a|each {K:kind} => role good K; h / n
+ask how_heavy is one|a|each {K:kind} => role good K; h / n
+ask how_much does one|a|each {K:kind} weigh => role good K; h / n
+ask how_high|how_tall|how_thick|how_heavy is a|the {_:kind} of {m:n} {K:kind} => role good K; m * h / n
+ask how_high|how_tall|how_thick|how_heavy are {m:n} {K:kind} => role good K; m * h / n
+read A tower of 15 blocks is 90 cm high. How high is one block? => 6 cm
+twin A tower of 15 blocks is 60 cm high. How high is one block? => 4 cm
+
+scene one parcel and another
+about another other
+name a = the first
+name b = the other
+q: {x:mass} => x
+q: {x:len} => x
+q: {x:money} => x
+q: {x:vol} => x
+set is = weighs|is|costs|holds|measures
+say a|one|the {K:kind} @is {x:q} (long|high) (,) (and|but) another|the_other (one) (@is) {y:q} (long|high) => role good K; a = x; b = y
+ask how_much do|does they|both|the_two (both|together) (weigh|cost|hold|measure) (together|in_all|altogether) => a + b
+ask how_heavy|how_long are they|both (together) => a + b
+read A parcel weighs 2.3 kg and another 850 g. How much do they weigh together? => 3,150 g
+twin A parcel weighs 2.3 kg and another 750 g. How much do they weigh together? => 3,050 g
+
+scene faster by some seconds
+about faster slower seconds minutes sooner later
+name t = the time of *
+set need = needs|takes|needed|took|runs_it_in
+set for = ( for {_:thing} )
+say ( in a|the race ) {A:who} @need {x:time} <for> => t[A] = x
+say ( in a|the race ) {A:who} @need {x:time} <for> (,) (and|but) {B:who} is|was {y:time} faster|quicker => differ A B; t[A] = x; t[B] = x - y
+say ( in a|the race ) {A:who} @need {x:time} <for> (,) (and|but) {B:who} is|was {y:time} slower => differ A B; t[A] = x; t[B] = x + y
+say {B:who} is|was {y:time} faster|quicker (than {A:who}) => known t[A]; differ A B; t[B] = t[A] - y
+say {B:who} is|was {y:time} slower (than {A:who}) => known t[A]; differ A B; t[B] = t[A] + y
+ask how_long does|did {B:who} need|take => t[B]
+ask what is the time of {B:who} => t[B]
+read In a race Kai needs 52 seconds, Tom is 4 seconds faster. How long does Tom need? => 48 seconds
+twin In a race Kai needs 52 seconds, Tom is 5 seconds faster. How long does Tom need? => 47 seconds
+
+scene money that grows in the bank
+about interest percent bank account
+name k = what is there at first
+name r = the part that comes in a year
+set rate = [ {p:part} interest (a|per|each|every_year|yearly) (year) / {p:part} (a|per|each year) (interest) / an interest rate of {p:part} ( (a|per) year ) ]
+set at = at|with|for
+set acc = [ in|into|to a|the|his|her (savings) (bank|account) ]
+say {_:who} ~put|invest|save|bring|have {x:money} (<acc>) @at <rate> => k = x; r = p
+say {_:who} ~put|invest|save|bring|have {x:money} (<acc>) => k = x
+say the bank ~pay|give <rate> => known k; r = p
+say the interest (rate) is {p:part} (a|per|each year) => known k; r = p
+ask how_much (money) does|will he|she|{_:who} have after {t:time} => assume The interest stays in the bank and bears interest too.; test down(in(t, years)) = in(t, years); k * pow(1 + r, in(t, years))
+ask how_much (money) is there|in_the_bank|in_the_account after {t:time} => assume The interest stays in the bank and bears interest too.; test down(in(t, years)) = in(t, years); k * pow(1 + r, in(t, years))
+ask how_much interest does|will he|she|{_:who} get (after|in|for) one|a year => k * r
+read Moritz puts 1000 euros in the bank at 3 percent interest a year. How much does he have after 2 years? => 1,060.90 euros
+twin Moritz puts 1000 euros in the bank at 5 percent interest a year. How much does he have after 2 years? => 1,102.50 euros
+
+scene bags in boxes, each with so many
+about each every
+name n = how many there are
+name b = how many packs there are
+say each|every of (the) {x:n} {A:kind} contains|has|holds {y:n} {B:kind} with|of {z:n} {K:kind} (each) => role outer A; role inner B; role good K; n = x * y * z; b = x * y
+say each|every of (the) {x:n} {A:kind} contains|holds {z:n} {K:kind} => role outer A; role good K; n = x * z
+say there are {x:n} {A:kind} with|of {y:n} {B:kind} each and {z:n} {K:kind} in each|every (of them) => role outer A; role inner B; role good K; n = x * y * z; b = x * y
+ask how_many {K:kind} are|is there (in_all|altogether) => role good K; n as K
+ask how_many {K:kind} is|are that|it (in_all|altogether) => role good K; n as K
+refuse Each of 4 brothers has 3 sisters. How many sisters are there? => they are the same sisters
+read Each of 6 boxes contains 5 bags with 20 nails. How many nails are there? => 600 nails
+twin Each of 6 boxes contains 5 bags with 25 nails. How many nails are there? => 750 nails
+
+scene so many percent are bad
+about faulty broken bad rotten defective damaged good
+name n = how many there are
+name b = how many are bad
+set bad = faulty|broken|bad|rotten|defective|damaged
+set fine = good|fine|usable|whole|intact
+say (out) of {x:n} {K:kind} {p:part} are|is @bad => role good K; n = x; b = p * x
+say (out) of {x:n} {K:kind} {y:n} are|is @bad => role good K; n = x; b = y
+say {p:part} of {x:n} {K:kind} are|is @bad => role good K; n = x; b = p * x
+say there are {x:n} {K:kind} (,) (of_which|and) {p:part} (of_them) are|is @bad => role good K; n = x; b = p * x
+say {p:part} (of_them) are|is @bad => known n; b = p * n
+say {y:n} (of_them) are|is @bad => known n; b = y
+say {_:thing} makes|buys|has|gets|checks {x:n} {K:kind} => role good K; n = x
+ask how_many ({K:kind}) are @fine => role good K; known b; test b <= n; n - b as K
+ask how_many ({K:kind}) are not @bad => role good K; known b; test b <= n; n - b as K
+ask how_many @fine {K:kind} are there => role good K; known b; test b <= n; n - b as K
+read Of 250 screws 4 percent are faulty. How many are good? => 240
+twin Of 250 screws 8 percent are faulty. How many are good? => 230

@@ -21,7 +21,7 @@ say {_:thing} (has|have) {A:kind} and {B:kind} <in> {p1:n} [:|to] {q1:n} => diff
 say there are {m:amt} (in {_:thing}) (in all|altogether) => known p; new x; s = m; x = m / sum(p)
 say there are {m:n} {A:kind} => known p[A]; new x; x = m / p[A]; a[A] = m
 say {_:who} has|have|takes|uses {m:amt} (of) {A:kind} => known p[A]; new x; x = m / p[A]; a[A] = m
-say {n:n} {_:kind} ~share|split|divide {m:amt} <in> {p1:n} [:|to] {q1:n} [:|to] {r1:n} => test n = 3; p[first] = p1; p[second] = q1; p[third] = r1; s = m; x = m / (p1 + q1 + r1)
+say (the) {n:n} {_:kind} ~share|split|divide {m:amt} <in> {p1:n} [:|to] {q1:n} [:|to] {r1:n} => test n = 3; p[first] = p1; p[second] = q1; p[third] = r1; s = m; x = m / (p1 + q1 + r1)
 say {n:n} {_:kind} ~share|split|divide {m:amt} <in> {p1:n} [:|to] {q1:n} => test n = 2; p[first] = p1; p[second] = q1; s = m; x = m / (p1 + q1)
 say {n:n} {_:kind} ~share|split|divide a|the bill|cost|prize|win|rent of {m:money} <in> {p1:n} [:|to] {q1:n} [:|to] {r1:n} => test n = 3; p[first] = p1; p[second] = q1; p[third] = r1; s = m; x = m / (p1 + q1 + r1)
 say {n:n} {_:kind} ~share|split|divide a|the bill|cost|prize|win|rent of {m:money} <in> {p1:n} [:|to] {q1:n} => test n = 2; p[first] = p1; p[second] = q1; s = m; x = m / (p1 + q1)
@@ -35,6 +35,9 @@ ask how (big|large) is|are the larger|largest|biggest|bigger (part|share) => x *
 ask how (big|large) is|are the smaller|smallest (part|share) => x * min(p[first], min(p[second], or(p[third], p[first])))
 ask how (big|large) are the parts|shares => x * p[first], x * p[second]
 ask how_much|what|how_many does|do|will each (one|of_them) get|receive|pay => known p[third]; x * p[first], x * p[second], x * p[third]
+ask how_much|what does|do|will the first (one|{_:kind}) get|receive|pay => x * p[first]
+ask how_much|what does|do|will the second (one|{_:kind}) get|receive|pay => x * p[second]
+ask how_much|what does|do|will the third|last (one|{_:kind}) get|receive|pay => x * p[third]
 read Mix juice and water 2:3 to get 1 litre. How much juice? => 0.4 litres
 twin Mix juice and water 1:3 to get 1 litre. How much juice? => 0.25 litres
 read A water bill of 90 euros is split 2:1. What does each pay? => 60 euros and 30 euros
@@ -46,6 +49,8 @@ read A class has boys and girls in the ratio 3 to 2. There are 30 children in al
 read The ratio of rice to water is 1 to 2. How much water do I need for 350 g of rice? => 700 g
 read Three people share a bill of 72 euros in the ratio 1:2:3. How much does each pay? => 12 euros and 24 euros and 36 euros
 twin Three people share a bill of 72 euros in the ratio 2:3:3. How much does each pay? => 18 euros and 27 euros and 27 euros
+read The 3 winners share 600 euros in the ratio 1:2:3. How much does the first get? => 100 euros
+twin The 3 winners share 600 euros in the ratio 1:2:3. How much does the third get? => 300 euros
 refuse Share 90 euros between Ann and Ben in the ratio 2 to 1. How much does Tom get? => nobody told of him
 refuse Mix juice and water 2:3. How much juice? => how much in all
 

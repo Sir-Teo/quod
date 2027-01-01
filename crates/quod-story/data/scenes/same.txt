@@ -58,12 +58,17 @@ say (if|now) {A:thing} @give {x:q} to {B:thing} ( and|, ) ( then|now ) (both|the
 say (if|now) {A:thing} @give {B:thing} {x:q} => differ A B; new d; d = x; role from A; role to B; e = a[A] - a[B] - 2 * d
 say (if|now) {A:thing} @give {x:q} to {B:thing} => differ A B; new d; d = x; role from A; role to B; e = a[A] - a[B] - 2 * d
 say (then|now) (both|they) (both|now|then) @has <same> => known e; e = 0 * d
+say {A:thing} @has {x:q} and {B:thing} (@has) {y:q} => differ A B; a[A] = x; a[B] = y
 ask how_many|how_much ({K:kind}) did|does|do|had {A:thing} (have) (at_first|before) => role good K; a[A] as K
 ask how_many|how_much more ({K:kind}) has|have|does {A:thing} (have) (then|now) (than {B:thing}) => role good K; role from A; role to B; known e; e as K
+ask how_many|how_much ({K:kind}) must|should|does {A:thing} give (to) {B:thing} so that|until both|they have the same ( number|amount ) => differ A B; role good K; test a[A] > a[B]; (a[A] - a[B]) / 2 as K
+ask how_many|how_much ({K:kind}) must|should|does {A:thing} give (to) {B:thing} so that|until both|they have equally many|much => differ A B; role good K; test a[A] > a[B]; (a[A] - a[B]) / 2 as K
 read Tom gives Ann 5 euros. Then both have the same. Tom had 30 euros. How much did Ann have? => 20 euros
 read Eva has twice as many coins as Max. She gives him 5 and now they have the same. How many did Eva have? => 20
 twin Eva has three times as many coins as Max. She gives him 5 and now they have the same. How many did Eva have? => 15
 read Pete has 7 more nuts than Sue. If he gives her 2, how many more has he then? => 3
+read Jan has 26 marbles and Piet has 14. How many must Jan give Piet so that both have the same? => 6
+twin Jan has 28 marbles and Piet has 14. How many must Jan give Piet so that both have the same? => 7
 refuse Eva has twice as many coins as Max. She gives him 5. How many did Eva have? => the end is missing
 refuse Tom gives Ann 5 euros. Then both have the same. How much did Ann have? => how much one of them had
 

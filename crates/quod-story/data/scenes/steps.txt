@@ -15,6 +15,8 @@ say (then) (<who>) (then) (@go) up|down_again ( again ) {x:n} <unit> => known v;
 say (then) (<who>) (then) (@go) {x:n} <unit> up => known v; v := v + x
 say (then) (<who>) (then) (@go) down {x:n} <unit> => known v; v := v - x; test v >= 0
 say (then) (<who>) (then) (@go) {x:n} <unit> down => known v; v := v - x; test v >= 0
+say {_:thing} @go from (the) floor {x:n} up {y:n} floors (,) (and) (then) down {z:n} (floors) => new v; v = x; v := v + y - z; test v >= 0; mark floor_too
+say {_:thing} @go from (the) floor {x:n} down {y:n} floors (,) (and) (then) up {z:n} (floors) => new v; v = x; v := v - y + z; test x >= y; mark floor_too
 ask on|at which|what floor|step|rung is|am <who> <now> => moved v; v
 ask where is <who> <now> => marked floor; moved v; v
 ask how_many (rungs|steps|stairs|floors) are|is (there|still) above me|him|her|it => known n; moved v; test v <= n; n - v as whole
@@ -22,6 +24,8 @@ ask how_many more (rungs|steps|stairs) (are there|is it) (to_the_top|until_the_t
 read A lift is on floor 3. It goes up 5 floors, down 2 and up 1. On which floor is it? => 7
 twin A lift is on floor 3. It goes up 5 floors, down 2 and up 4. On which floor is it? => 10
 read A ladder has 15 rungs. I go up 6 rungs, down 2 and up 5. How many rungs are above me? => 6
+read A lift goes from floor 3 up 5 floors and then down 6. On which floor is it? => 2
+twin A lift goes from floor 3 up 5 floors and then down 4. On which floor is it? => 4
 refuse A lift goes up 5 floors, down 2 and up 1. On which floor is it? => where it began
 
 scene to and fro
@@ -43,3 +47,21 @@ ask how_far does|did|has he|she|it|they|{_:thing} walk|go|drive|ride|run|fly|sai
 read A man walks 3 km north and then 4 km south. How far is he from the start? => 1 kilometre
 twin A man walks 3 km north and then 4 km east. How far is he from the start? => 5 km
 read A ship sails 6 km east, 8 km north and 6 km west. How far is it from the start? => 8 km
+
+scene a climb in steps, and the day at the top
+about night day climbs slides top reach reaches
+name a = what it gets up by day
+name b = what it slides back by night
+name h = how high it is
+set up = climbs|crawls|moves|goes
+set back = [ slides|slips|falls back|down ]
+set top = [ ( reach|be|get|arrive ( at|to ) the top|rim|edge ) / reach it / get|be out ]
+say {_:thing} @up (up) {x:len} (during) (in|by|each|every|a|per) (the) day and <back> {y:len} (during) (in|at|by|each|every|a|per) (the) night => test x > y; a = x; b = y
+say {_:thing} @up (up) {x:len} (during) (in|by|each|every|a|per) (the) day (,) but <back> {y:len} (during) (in|at|by|each|every|a|per) (the) night => test x > y; a = x; b = y
+say a|the {_:kind} is {z:len} high|deep|tall => h = z
+say {_:thing} is in|at_the_bottom_of a|the {_:thing} of {z:len} => h = z
+ask on which day does|will it|he|she|{_:thing} <top> => test h > a; assume It is at the top in the daytime, and does not slide back then.; up((h - a) / (a - b)) + 1
+ask after how_many days does|will|is it|he|she|{_:thing} <top> => test h > a; assume It is at the top in the daytime, and does not slide back then.; up((h - a) / (a - b)) + 1
+ask how_many days does it|he|she|{_:thing} need|take (to (reach the top|rim|edge)) => test h > a; assume It is at the top in the daytime, and does not slide back then.; up((h - a) / (a - b)) + 1
+read A monkey climbs up 3 m each day and slides back 1 m each night. The pole is 9 m high. On which day does it reach the top? => 4
+twin A monkey climbs up 3 m each day and slides back 1 m each night. The pole is 11 m high. On which day does it reach the top? => 5

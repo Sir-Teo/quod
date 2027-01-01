@@ -44,6 +44,14 @@ say {a:n} is [subtracted / taken away / deducted] (from <of>) => r := or(r, x) -
 say (i|he|she|we) (then) get|gets|got|obtain {a:n} => known r; r = a
 say [the result|answer / which / this / that / it] [is|gives|makes|equals|was / comes to] {a:n} => known r; r = a
 say think|choose of a number => test 1 = 1
+say if|when i|you|he|she double|doubles <num> and|, add|adds {a:n} (,|then) i|you|he|she get|gets {c:n} => 2 * x + a = c
+say if|when i|you|he|she double|doubles <num> and|, subtract|subtracts {a:n} (,|then) i|you|he|she get|gets {c:n} => 2 * x - a = c
+say if|when i|you|he|she triple|triples <num> and|, add|adds {a:n} (,|then) i|you|he|she get|gets {c:n} => 3 * x + a = c
+say if|when i|you|he|she triple|triples <num> and|, subtract|subtracts {a:n} (,|then) i|you|he|she get|gets {c:n} => 3 * x - a = c
+say if|when i|you|he|she multiply|multiplies <num> by|with {k:n} and|, add|adds {a:n} (,|then) i|you|he|she get|gets {c:n} => k * x + a = c
+say if|when i|you|he|she multiply|multiplies <num> by|with {k:n} and|, subtract|subtracts {a:n} (,|then) i|you|he|she get|gets {c:n} => k * x - a = c
+say if|when i|you|he|she add|adds {a:n} to <num> (,|then) i|you|he|she get|gets {c:n} => x + a = c
+say if|when i|you|he|she subtract|subtracts {a:n} from <num> (,|then) i|you|he|she get|gets {c:n} => x - a = c
 ask what|which (number) is|was [it|that / <num>] => x
 ask (what|which) (is) [which number / the number] => x
 ask what|which number [is it / is this / is that / was it / did i|he|she think of / did i|he|she choose / is meant] => x
@@ -63,6 +71,8 @@ read 14 is 2 more than a third of a number. Which number is it? => 36
 read My number is 5 less than twice 12. What is it? => 19
 read Six times a number equals the number plus 25. What is the number? => 5
 read Think of a number. Three times the number minus 7 is 26. What is the number? => 11
+read If I double my number and add 9, I get 41. What is my number? => 16
+twin If I double my number and add 9, I get 43. What is my number? => 17
 refuse A number is multiplied by 4 and 6 is taken away. What is the number? => no result
 refuse A number and its double add up to 51. How much is it more than Tom? => something else
 refuse I think of a number. Half of it plus 3 is 10. Then I add 7. What is it? => the 7 has no part

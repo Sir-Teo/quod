@@ -24,6 +24,9 @@ say a|one number is {y:n} more than {k:times} another|the_other (one|number) => 
 say a|one number is {y:n} less than {k:times} another|the_other (one|number) => b = k * a - y
 say a|one number is {k:times} another|the_other (one|number) => b = k * a
 say a|one number is {y:n} more|larger|greater than another (one|number) => b = a + y
+say the|a difference between|of two numbers is {y:n} (,) and|but their|the sum is {x:n} => a + b = x; a - b = y
+say the|a sum of two numbers is {x:n} (,) and|but their|the difference is {y:n} => a + b = x; a - b = y
+say the|a difference between|of two numbers is {y:n} => a - b = y
 ask what|which (are) (the) (two) numbers (are) (they|these) => a, b
 ask what are they|these => a, b
 ask find the|both|these|two numbers => a, b
@@ -34,6 +37,7 @@ twin Two numbers have the sum 41 and the difference 7. What are they? => 24 and 
 read A number is 5 more than twice another. Their sum is 50. What are the numbers? => 15 and 35
 twin A number is 5 less than twice another. Their sum is 40. What are the numbers? => 15 and 25
 read The sum of two numbers is 30. One is twice the other. What is the smaller number? => 10
+read The difference of two numbers is 12 and their sum is 50. What are the numbers? => 31 and 19
 refuse The sum of two numbers is 30. What are the numbers? => one thing more
 refuse Two numbers have the sum 41 and the difference 9. What is their product? => something else
 
@@ -48,9 +52,9 @@ set seq = consecutive|successive
 say the sum of {n:n} @seq (whole|natural|positive|integer) numbers|integers is {x:n} => k = n; g = 1; t = x; a = (x - 1 * n * (n - 1) / 2) / n; test down(a) = a
 say the sum of {n:n} @seq (positive) even numbers|integers is {x:n} => k = n; g = 2; t = x; a = (x - 2 * n * (n - 1) / 2) / n; test down(a) = a; test down(a / 2) = a / 2
 say the sum of {n:n} @seq (positive) odd numbers|integers is {x:n} => k = n; g = 2; t = x; a = (x - 2 * n * (n - 1) / 2) / n; test down(a) = a; test down((a + 1) / 2) = (a + 1) / 2
-say {n:n} @seq (whole|natural|positive|integer) numbers|integers (have the sum|add_up_to|sum_to|give|make) {x:n} (together) => k = n; g = 1; t = x; a = (x - 1 * n * (n - 1) / 2) / n; test down(a) = a
-say {n:n} @seq (positive) even numbers|integers (have the sum|add_up_to|sum_to|give|make) {x:n} (together) => k = n; g = 2; t = x; a = (x - 2 * n * (n - 1) / 2) / n; test down(a) = a; test down(a / 2) = a / 2
-say {n:n} @seq (positive) odd numbers|integers (have the sum|add_up_to|sum_to|give|make) {x:n} (together) => k = n; g = 2; t = x; a = (x - 2 * n * (n - 1) / 2) / n; test down(a) = a; test down((a + 1) / 2) = (a + 1) / 2
+say {n:n} @seq (whole|natural|positive|integer) numbers|integers [have the sum (of) / add up to / sum to / give|make] {x:n} (together) => k = n; g = 1; t = x; a = (x - 1 * n * (n - 1) / 2) / n; test down(a) = a
+say {n:n} @seq (positive) even numbers|integers [have the sum (of) / add up to / sum to / give|make] {x:n} (together) => k = n; g = 2; t = x; a = (x - 2 * n * (n - 1) / 2) / n; test down(a) = a; test down(a / 2) = a / 2
+say {n:n} @seq (positive) odd numbers|integers [have the sum (of) / add up to / sum to / give|make] {x:n} (together) => k = n; g = 2; t = x; a = (x - 2 * n * (n - 1) / 2) / n; test down(a) = a; test down((a + 1) / 2) = (a + 1) / 2
 say the product of two @seq (whole|natural|positive|integer) numbers|integers is {x:n} => k = 2; g = 1; t = x; a = (root(1 * 1 + 4 * x) - 1) / 2; mark both; test down(a) = a
 say the product of two @seq (positive) even numbers|integers is {x:n} => k = 2; g = 2; t = x; a = (root(2 * 2 + 4 * x) - 2) / 2; mark both; test down(a) = a; test down(a / 2) = a / 2
 say the product of two @seq (positive) odd numbers|integers is {x:n} => k = 2; g = 2; t = x; a = (root(2 * 2 + 4 * x) - 2) / 2; mark both; test down(a) = a; test down((a + 1) / 2) = (a + 1) / 2
@@ -63,6 +67,7 @@ ask what|which is the largest|greatest|biggest|last (number|one|of_them) => with
 ask what|which is the smallest|first (number|one|of_them) => without both; a
 read The product of two consecutive even numbers is 224. Which positive numbers are they? => 14 and 16
 twin The product of two consecutive odd numbers is 195. Which positive numbers are they? => 13 and 15
+read Three consecutive even numbers add up to 54. What is the largest? => 20
 read The sum of three consecutive numbers is 72. Which numbers are they? => 25 and 24 and 23
 twin The sum of three consecutive even numbers is 72. What is the largest? => 26
 refuse The product of two consecutive even numbers is 224. What are they? => the negative ones as well
