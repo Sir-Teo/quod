@@ -32,10 +32,10 @@ pound | unit | money 1 | pounds quid
 franc | unit | money 1 | francs
 cent | unit | money 1/100 | cents
 penny | unit | money 1/100 | pence p pennies
-square_metre | unit | len^2 1 | m² m2 square_metres square_meter square_meters sqm
-square_centimetre | unit | len^2 1/10000 | cm² cm2 square_centimetres square_centimeters
+square_metre | unit | len^2 1 | m² m2 m^2 square_metres square_meter square_meters sqm
+square_centimetre | unit | len^2 1/10000 | cm² cm2 cm^2 square_centimetres square_centimeters
 square_foot | unit | len^2 0.09290304 | square_feet
-cubic_metre | unit | len^3 1 | cubic_metres m³ m3
+cubic_metre | unit | len^3 1 | cubic_metres m³ m3 m^3
 km/h | unit | len*time^-1 50/3 | km/h kmh kph kilometres_an_hour kilometres_per_hour km_per_hour km_an_hour kilometers_per_hour kilometers_an_hour
 mph | unit | len*time^-1 26.8224 | mph miles_per_hour miles_an_hour
 m/s | unit | len*time^-1 60 | metres_per_second meters_per_second metres_a_second

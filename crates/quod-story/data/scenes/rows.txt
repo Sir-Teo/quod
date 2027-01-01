@@ -25,6 +25,9 @@ say {A:thing} is|are cut|sawn|sawed|divided into {k:n} (equal|equally_long) piec
 say each|every|one cut|saw_cut (takes|needs) {x:time} => t = x
 say {_:thing} has {a:n} {K:kind} => role post K; new n; n = a
 say (the) {K:kind} are|stand {x:len} apart (from each other) => role post K; known n; new g; g = x; l = (n - 1) * x
+say {_:thing} is {x:len} long and|, (it) has|gets|needs a|one {K:thing} every {y:len} (,) (and) (also) at both ends => role post K; new g; g = y; l = x; n = x / y + 1
+say {_:thing} is {x:len} long and|, (it) has|gets|needs a|one {K:thing} every {y:len} (,) (and) <ends> => role post K; new g; g = y; l = x; n = x / y + 1
+say {_:thing} of {x:len} has|gets|needs a|one {K:thing} every {y:len} (,) (and) (also) at both ends => role post K; new g; g = y; l = x; n = x / y + 1
 ask how_far apart are they|{K:kind} => role post K; g
 ask how_far is (it from) one {K:thing} from|to the next => role post K; g
 ask how_long is the row|line|fence|ladder|road => l
@@ -43,8 +46,11 @@ twin A road of 100 m gets a tree every 10 m, ends too. How many trees? => 11
 read A rope of 20 m is cut into 5 equal pieces. How many cuts are needed? => 4
 read A log is sawn into 5 pieces. Each cut takes 3 minutes. How long does it take? => 12 minutes
 twin A log is sawn into 6 pieces. Each cut takes 3 minutes. How long does it take? => 15 minutes
+read A fence is 60 m long and has a post every 4 m, also at both ends. How many posts are there? => 16 posts
+twin A hedge is 60 m long and has a lamp every 5 m, one at each end. How many lamps are there? => 13 lamps
 refuse There are 10 trees along a 90 m road. How far apart are they? => at the ends or not
 refuse A road of 95 m gets a tree every 10 m, ends too. How many trees? => it does not come out even
+refuse A fence is 60 m long and has a post every 4 m. How many posts are there? => at the ends or not
 
 scene pieces and what is left over
 about pieces cut cuts parcels wrap
@@ -61,9 +67,13 @@ ask how_much|what_length (of {A:thing}) is left (over) => role rope A; test l > 
 ask how_long is the piece|rest|remainder [left (over) / that is left (over)] => test l > g; l - g * down(l / g)
 ask how_long is the rest|remainder => test l > g; l - g * down(l / g)
 ask how_many (whole) pieces are|can there|you|he|she (get|cut|be|have) => test l > g; down(l / g) as piece
+ask how_many (whole|full) pieces are|can (there|you|he|she) (get|cut|be|have) and how_much|what (is|remains) left|over|remains (over) => test l > g; down(l / g), l - g * down(l / g)
+ask how_many (whole|full) pieces are|can (there|you|he|she) (get|cut|be|have) and how_long is the rest|remainder => test l > g; down(l / g), l - g * down(l / g)
 read A rope of 30 m is cut into pieces of 4 m. How long is the piece left over? => 2 metres
 twin A rope of 31 m is cut into pieces of 4 m. How long is the piece left over? => 3 metres
 read A 3 m plank is cut into 40 cm pieces. How much is left over? => 20 cm
+read A rope of 18 m is cut into pieces of 2.5 m. How many whole pieces are there and how much is left? => 7 and 0.5 metres
+twin A rope 10 m long is cut into pieces of 80 cm. How many pieces are there and how much is left over? => 12 and 40 cm
 refuse A rope is cut into pieces of 4 m. How long is the piece left over? => how long the rope was
 
 scene two pieces
@@ -89,12 +99,13 @@ read A rope 24 m long is cut into two pieces, one twice as long as the other. Ho
 refuse A rope of 20 m is cut into two pieces. How long is the shorter piece? => how they differ
 
 scene the border of a rectangle
-about by
+about by around round
 name a = the length
 name b = the width
 name w = how wide the border is
 set path = path|frame|border|hedge|strip|edge|margin|walk|way|mat
 set round = goes|runs|is|leads|lies|gets|has
+set lane = ~run|go|lead|lie
 say {A:thing} (is) {x:len} (long) by|times {y:len} (wide) => role inner A; a = x; b = y
 say {A:thing} (is) {x:len} long and {y:len} wide => role inner A; a = x; b = y
 say {A:thing} of {x:len} by {y:len} => role inner A; a = x; b = y
@@ -103,6 +114,7 @@ say {A:thing} (of) {x:len} by {y:len} gets|has a (wooden) @path of {z:len} => ro
 say a|the @path {z:len} wide @round (all) around|round it|{A:thing} outside|on_the_outside => role inner A; w = z; mark out
 say outside a|the @path {z:len} wide @round (all) around|round it|{A:thing} => role inner A; w = z; mark out
 say a|the @path {z:len} wide @round (all) around|round it|{A:thing} inside|on_the_inside => role inner A; w = z; mark in
+say a|the @path {z:len} wide @round|run|runs (all) around|round a|the {A:thing} of {x:len} by {y:len} => role inner A; a = x; b = y; w = z; mark out
 ask how (big|large) is the @path => marked out; (a + 2 * w) * (b + 2 * w) - a * b
 ask what is the area of the @path => marked out; (a + 2 * w) * (b + 2 * w) - a * b
 ask how (big|large) is the @path => marked in; test a > 2 * w; test b > 2 * w; a * b - (a - 2 * w) * (b - 2 * w)
@@ -110,6 +122,8 @@ ask what is the area of the @path => marked in; test a > 2 * w; test b > 2 * w; 
 read A garden is 12 m by 8 m. A path 1 m wide goes round it inside. How big is the path? => 36 m²
 twin A garden is 12 m by 8 m. A path 1 m wide goes round it outside. How big is the path? => 44 m²
 read A picture 20 by 30 cm gets a frame 2 cm wide. What is the area of the frame? => 216 cm²
+read A path 1 m wide runs around a lawn of 10 m by 6 m. What is the area of the path? => 36 m²
+twin A path 2 m wide runs around a lawn of 10 m by 6 m. What is the area of the path? => 80 m²
 refuse A garden is 12 m by 8 m. A path 1 m wide goes round it. How big is the path? => inside or outside
 
 scene the size of a rectangle or a box
@@ -119,6 +133,8 @@ name b = the width
 name c = the depth
 name s = the area
 name e = the edge
+name f = how many times as long as wide it is
+name g = how much longer than wide it is
 say {A:thing} [is|of / is|has] ( {x:len} long / {x:len} ) [by|and / ,] {y:len} (wide) => role form A; a = x; b = y; s = x * y
 say {A:thing} {x:len} by {y:len} => role form A; a = x; b = y; s = x * y
 say {A:thing} is {x:len} long and {k:times} as wide => role form A; test k < 1; a = x; b = k * x; s = a * b
@@ -135,6 +151,14 @@ say {A:thing} has edges of {x:len} (each) => role cube A; e = x
 say the edge of {A:thing} is {x:len} (long) => role cube A; e = x
 say a square {_:kind} has an area of {q:area} => new e; s = q; e = root(s)
 say {A:thing} (is) {x:len} long|wide and {y:len} wide|high (and rectangular) => role form A; new a; a = x; b = y; s = x * y
+say {A:thing} is {y:len} longer than (it is) wide and has an area of {q:area} => role form A; new a; b = (root(y * y + 4 * q) - y) / 2; a = b + y; s = q
+say {A:thing} is {k:times} as long as (it is) wide and has an area of {q:area} => role form A; new a; test k > 1; b = root(q / k); a = k * b; s = q
+say {A:thing} is {k:times} as long as (it is) wide => role form A; new a; test k > 1; mark longer; f = k
+say {A:thing} is {y:len} longer than (it is) wide => role form A; new a; mark more; g = y
+say (its|the) area is {q:area} => marked more; b = (root(g * g + 4 * q) - g) / 2; a = b + g; s = q
+say (its|the) area is {q:area} => marked longer; b = root(q / f); a = f * b; s = q
+say {A:thing} has an area of {q:area} and is {x:len} long => role form A; new a; a = x; s = q; b = q / x
+say {A:thing} has an area of {q:area} and is {x:len} wide => role form A; new a; b = x; s = q; a = q / x
 ask what is its|the area ( of {A:thing} ) => role form A; new cost; s
 ask how (big|large) is it|{A:thing} => role form A; new cost; new vol; s
 ask what is the price per square_metre|m2|m² => cost / in(s, square_metre)
@@ -145,6 +169,8 @@ ask how_long are all edges together => 12 * e
 ask how_many litres is that|it => vol * 1000 * litre / (metre * metre * metre)
 ask how_long is the fence|edge|border|rope|ribbon|hedge (all) around|round ( it / {A:thing} ) => role form A; known a; 2 * (a + b)
 ask how_long is one|a|each side (of {_:thing}) => e
+ask how wide is (it|{A:thing}) => role form A; b
+ask how long is (it|{A:thing}) => role form A; a
 read A garden is 10 m long and half as wide. What is its area? => 50 m²
 twin A garden is 10 m long and 4 m narrower. What is its area? => 60 m²
 read A square has the same area as a rectangle of 4 by 9 cm. What is its side? => 6 cm
@@ -153,4 +179,9 @@ read A rectangular garden is 18 m long and 12 m wide. How long is the fence arou
 read A square field has an area of 225 square metres. How long is one side? => 15 metres
 read A cube has edges of 4 cm. How much wire is needed for all edges? => 48 cm
 read A rectangle 4 by 6 is doubled in both sides. What is its area? => 96
+read A garden is 5 m longer than wide and has an area of 84 m^2. How long is the fence around it? => 38 metres
+twin A garden is 2 m longer than wide and has an area of 80 m^2. How long is the fence around it? => 36 metres
+read A field is twice as long as it is wide. Its area is 200 m^2. How wide is the field? => 10 metres
+read A room has an area of 24 m^2 and is 6 m long. How wide is it? => 4 metres
 refuse A square room has an area of 30 m². How long is its wall? => no plain number
+refuse A garden is 5 m longer than wide. How long is the fence around it? => how wide it is

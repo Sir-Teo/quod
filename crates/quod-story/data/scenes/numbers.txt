@@ -1,5 +1,5 @@
 scene a number that is looked for
-about number
+about number numbers
 signed
 name x = the number : n
 name r = the number so far
@@ -66,7 +66,7 @@ refuse A number and its double add up to 51. How much is it more than Tom? => so
 refuse I think of a number. Half of it plus 3 is 10. Then I add 7. What is it? => the 7 has no part
 
 scene ages
-about old older younger age ages birthday twins
+about old older younger age ages birthday twins apart ago
 name a = the age of * : n
 whole a
 person: {A:thing} => a[A]
@@ -103,6 +103,12 @@ say in {y:n} <years> {A:thing} will be {k:times} as old as {B:thing} , who|which
 say {A:thing} will be {k:times} as old as {B:thing} in {y:n} <years> => differ A B; a[A] + y = k * (a[B] + y)
 say {y:n} <years> ago {A:thing} was {k:times} as old as {B:thing} => differ A B; a[A] - y = k * (a[B] - y)
 say {A:thing} was {k:times} as old as {B:thing} {y:n} <years> ago => differ A B; a[A] - y = k * (a[B] - y)
+say {y:n} <years> ago {A:thing} was {k:times} as old as he|she (is) today|now|is_now|is_today => a[A] - y = k * a[A]
+say in {y:n} <years> {A:thing} will be {k:times} as old as he|she is (today|now) => a[A] + y = k * a[A]
+say {n:n} {K:kind} are {y:n} <years> apart => test n = 2; role kin K; mark two_too; a[older] = a[younger] + y
+say in {y:n} <years> the older (one) will be {k:times} as old as the younger (one) => marked two; a[older] + y = k * (a[younger] + y)
+say {y:n} <years> ago the older (one) was {k:times} as old as the younger (one) => marked two; a[older] - y = k * (a[younger] - y)
+say the older (one) is {k:times} as old as the younger (one) => marked two; a[older] = k * a[younger]
 ask how old is|am {A:thing} <now> => a[A]
 ask how old will {A:thing} be in {y:n} <years> => a[A] + y
 ask how old is|will {A:thing} (be) in {y:n} <years> => a[A] + y
@@ -116,6 +122,9 @@ ask how old was {A:thing} when {B:thing} was {n:n} <aged> => differ A B; a[A] + 
 ask in how many years will {A:thing} be {k:times} as old as {B:thing} => differ A B; test a[A] > k * a[B]; (a[A] - k * a[B]) / (k - 1) as year
 ask in how_many <years> will they|both be {n:n} together => test count(a) = 2; test n > sum(a); (n - sum(a)) / 2 as whole
 ask in how_many <years> will they|both together be {n:n} => test count(a) = 2; test n > sum(a); (n - sum(a)) / 2 as whole
+ask how old are they|both|the_two <now> => marked two; a[younger], a[older]
+ask how old is the older (one|{_:kind}) <now> => marked two; a[older]
+ask how old is the younger (one|{_:kind}) <now> => marked two; a[younger]
 read Tom is 4 years younger than twice Ann's age. Ann is 11. How old is Tom? => 18
 twin Tom is 4 years older than twice Ann's age. Ann is 11. How old is Tom? => 26
 read Mum is 41, that is 5 years more than 4 times my age. How old am I? => 9
@@ -124,5 +133,9 @@ read Tina is 12. Her brother is half her age. How old will her brother be when T
 read In 3 years Sue will be 4 times as old as her cat, which is 5 now. How old is Sue? => 29
 read Two years ago Ida was half as old as Max. Max is 20. How old is Ida? => 11
 twin Ida is half as old as Max. Max is 20. How old is Ida? => 10
+read Five years ago Ida was half as old as she is today. How old is Ida? => 10 years
+twin Six years ago Ida was half as old as she is today. How old is Ida? => 12 years
+read Two brothers are 6 years apart. In 4 years the older will be twice as old as the younger. How old are they now? => 2 years and 8 years
+twin Two brothers are 6 years apart. In 3 years the older will be twice as old as the younger. How old are they now? => 3 years and 9 years
 refuse Tom is 4 years younger than twice Ann's age. How old is Tom? => the age of Ann
 refuse Mum is 41. How old am I? => nothing told

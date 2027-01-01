@@ -74,12 +74,16 @@ say <who> ~talk|drive|ride|go|stay|park|call (for) {x:len} => new n; n = x
 say <who> ~talk|drive|ride|go|stay|park|call (for) {x:time} => new n; n = x
 say <who> ~see|buy|take|order|watch|visit|use|send {x:n} {K:kind} => role good K; new n; n = x
 say <who> pay|pays {m:money} => known p; new n; new t; t = m
+say the|my|his|her|our bill is|was|comes_to {m:money} => known p; new n; new t; t = m
+say a month costs {m:money} => known p; new n; new t; t = m
 ask what|how_much (@does) ({_:thing} of|for) {x:len} ( cost ) => new n; new t; f + p * x
 ask what|how_much (@does) ({_:thing} of|for) {x:time} ( cost ) => new n; new t; test down(x / or(c, minute)) = x / or(c, minute); f + p * x
 ask what|how_much (@does) {_:thing} with {x:n} {K:kind} cost => role good K; new n; new t; f + p * x
 ask what|how_much @does <who> (have to) pay ( for it / this month / in all / altogether ) => new t; known n; f + p * n
 ask what|how_much is my|his|her|the|our bill => new t; known n; f + p * n
 ask how_long|how_far was|is|did <who> (there|park|stay|drive|go|talk) => known t; test t > f; (t - f) / p
+ask how_many {U:unit} (was|were|are|did|do|does|is) ( used|talked|driven / <who> talk|use|drive|ride ) => known t; test t > f; (t - f) / p as U
+ask how_many {K:kind} (was|were|are|did|do|does|is) ( used|bought|watched|sent / <who> buy|watch|see|send|use|take|order ) => known t; role good K; test t > f; (t - f) / p as K
 read A taxi costs 4 euros plus 2 euros per km. What do 10 km cost? => 24 euros
 twin A taxi costs 4 euros plus 3 euros per km. What do 10 km cost? => 34 euros
 read Tom pays 10 euros a month and 5 euros for each film. He sees 3 films. What does he pay this month? => 25 euros
@@ -87,5 +91,7 @@ read A phone plan costs 9 euros a month and 0.05 euros per minute. I talk 120 mi
 read A pizza costs 9 euros and each topping 1.50 euros. What does a pizza with 3 toppings cost? => 13.50 euros
 read An hour of parking costs 2 euros, each further hour 1.50 euros. What do 4 hours cost? => 6.50 euros
 read A car park charges 3 euros for the first hour and 2 euros for each more. I pay 11 euros. How long was I there? => 5 hours
+read A phone plan costs 10 euros a month plus 0.08 euros a minute. The bill was 22.40 euros. How many minutes were used? => 155 minutes
+twin A phone plan costs 10 euros a month plus 0.08 euros a minute. The bill was 18.40 euros. How many minutes were used? => 105 minutes
 refuse A taxi costs 4 euros plus 2 euros per km. What does a bus cost? => no bus
 refuse Tom pays 10 euros a month and 5 euros for each film. What does he pay this month? => how many films

@@ -1,0 +1,93 @@
+# Two numbers, and the digits of one
+scene two numbers that are looked for
+about numbers
+signed
+name a = the first number : n
+name b = the second number : n
+name s = their sum
+name d = their difference
+name p = their product
+set two = two|both|the
+set say = is|are|was|were|equals|makes
+set each = ( number|numbers )
+say <two> numbers have the|a sum {x:n} and the|a difference {y:n} => a + b = x; a - b = y
+say <two> numbers have the|a sum of {x:n} and a|the difference of {y:n} => a + b = x; a - b = y
+say the sum of two numbers is {x:n} => a + b = x
+say two numbers add up to|sum to {x:n} => a + b = x
+say (and) their|the difference (between them) is {y:n} => a - b = y
+say their|the sum is {x:n} => a + b = x
+say one (number|of_them) is {y:n} more|larger|greater|bigger than the other (one|number) => a = b + y
+say one (number|of_them) is {y:n} less|smaller than the other (one|number) => a = b - y
+say one (number|of_them) is {k:times} the other (one|number) => a = k * b
+say one (number|of_them) is {k:times} as big|large|great as the other (one|number) => a = k * b
+say a|one number is {y:n} more than {k:times} another|the_other (one|number) => b = k * a + y
+say a|one number is {y:n} less than {k:times} another|the_other (one|number) => b = k * a - y
+say a|one number is {k:times} another|the_other (one|number) => b = k * a
+say a|one number is {y:n} more|larger|greater than another (one|number) => b = a + y
+ask what|which (are) (the) (two) numbers (are) (they|these) => a, b
+ask what are they|these => a, b
+ask find the|both|these|two numbers => a, b
+ask what|which is the larger|bigger|greater (number|one|of_them) => max(a, b)
+ask what|which is the smaller (number|one|of_them) => min(a, b)
+read Two numbers have the sum 41 and the difference 9. What are they? => 25 and 16
+twin Two numbers have the sum 41 and the difference 7. What are they? => 24 and 17
+read A number is 5 more than twice another. Their sum is 50. What are the numbers? => 15 and 35
+twin A number is 5 less than twice another. Their sum is 40. What are the numbers? => 15 and 25
+read The sum of two numbers is 30. One is twice the other. What is the smaller number? => 10
+refuse The sum of two numbers is 30. What are the numbers? => one thing more
+refuse Two numbers have the sum 41 and the difference 9. What is their product? => something else
+
+scene numbers one after the other
+about consecutive successive
+signed
+name a = the first of them
+name k = how many they are
+name g = from one to the next
+name t = what was told
+set seq = consecutive|successive
+say the sum of {n:n} @seq (whole|natural|positive|integer) numbers|integers is {x:n} => k = n; g = 1; t = x; a = (x - 1 * n * (n - 1) / 2) / n; test down(a) = a
+say the sum of {n:n} @seq (positive) even numbers|integers is {x:n} => k = n; g = 2; t = x; a = (x - 2 * n * (n - 1) / 2) / n; test down(a) = a; test down(a / 2) = a / 2
+say the sum of {n:n} @seq (positive) odd numbers|integers is {x:n} => k = n; g = 2; t = x; a = (x - 2 * n * (n - 1) / 2) / n; test down(a) = a; test down((a + 1) / 2) = (a + 1) / 2
+say {n:n} @seq (whole|natural|positive|integer) numbers|integers (have the sum|add_up_to|sum_to|give|make) {x:n} (together) => k = n; g = 1; t = x; a = (x - 1 * n * (n - 1) / 2) / n; test down(a) = a
+say {n:n} @seq (positive) even numbers|integers (have the sum|add_up_to|sum_to|give|make) {x:n} (together) => k = n; g = 2; t = x; a = (x - 2 * n * (n - 1) / 2) / n; test down(a) = a; test down(a / 2) = a / 2
+say {n:n} @seq (positive) odd numbers|integers (have the sum|add_up_to|sum_to|give|make) {x:n} (together) => k = n; g = 2; t = x; a = (x - 2 * n * (n - 1) / 2) / n; test down(a) = a; test down((a + 1) / 2) = (a + 1) / 2
+say the product of two @seq (whole|natural|positive|integer) numbers|integers is {x:n} => k = 2; g = 1; t = x; a = (root(1 * 1 + 4 * x) - 1) / 2; mark both; test down(a) = a
+say the product of two @seq (positive) even numbers|integers is {x:n} => k = 2; g = 2; t = x; a = (root(2 * 2 + 4 * x) - 2) / 2; mark both; test down(a) = a; test down(a / 2) = a / 2
+say the product of two @seq (positive) odd numbers|integers is {x:n} => k = 2; g = 2; t = x; a = (root(2 * 2 + 4 * x) - 2) / 2; mark both; test down(a) = a; test down((a + 1) / 2) = (a + 1) / 2
+ask what|which are they|the_numbers => test k = 2; without both; a, a + g
+ask what|which are they|the_numbers => test k = 3; without both; a, a + g, a + 2 * g
+ask what|which (whole|positive|natural|even|odd) (numbers) are they|these => test k = 2; without both; a, a + g
+ask what|which (positive|natural) numbers are they|these|the_numbers => test k = 2; marked both; a, a + g
+ask what|which are the positive|natural numbers => test k = 2; marked both; a, a + g
+ask what|which is the largest|greatest|biggest|last (number|one|of_them) => without both; a + g * (k - 1)
+ask what|which is the smallest|first (number|one|of_them) => without both; a
+read The product of two consecutive even numbers is 224. Which positive numbers are they? => 14 and 16
+twin The product of two consecutive odd numbers is 195. Which positive numbers are they? => 13 and 15
+read The sum of three consecutive numbers is 72. Which numbers are they? => 23 and 24 and 25
+twin The sum of three consecutive even numbers is 72. What is the largest? => 26
+refuse The product of two consecutive even numbers is 224. What are they? => the negative ones as well
+refuse The sum of three consecutive even numbers is 75. What is the largest? => there are none
+
+scene the digits of a number
+about digit digits two-digit
+name a = the first digit
+name b = the second digit
+whole a b
+set num = the|this|a number
+set swap = [ (the|its|both) digits are swapped|reversed|exchanged|interchanged / you|we|i swap|reverse|exchange (the|its) digits ]
+say a|the {n:n} digit number has (a|the) digit sum (of) {s:n} => test n = 2; a + b = s; mark two_too
+say the digits of a|the {n:n} digit number add up to {s:n} => test n = 2; a + b = s; mark two_too
+say the sum of the digits of a|the {n:n} digit number is {s:n} => test n = 2; a + b = s; mark two_too
+say if|when <swap> (,) it|the_number is|gets|becomes {d:n} larger|bigger|greater|more => marked two; 10 * b + a = 10 * a + b + d
+say if|when <swap> (,) it|the_number is|gets|becomes {d:n} smaller|less => marked two; 10 * b + a = 10 * a + b - d
+say the first digit is {k:times} the second (one|digit) => a = k * b
+say the second digit is {k:times} the first (one|digit) => b = k * a
+say the first digit is {d:n} more|larger|greater than the second (one|digit) => a = b + d
+say the second digit is {d:n} more|larger|greater than the first (one|digit) => b = a + d
+ask what|which (is) (the|this) number (is it|is_this) => marked two; test a >= 1; test a <= 9; test b >= 0; test b <= 9; 10 * a + b
+ask what is it => marked two; test a >= 1; test a <= 9; test b >= 0; test b <= 9; 10 * a + b
+read A two-digit number has the digit sum 11. If the digits are swapped it is 27 larger. What is the number? => 47
+twin A two-digit number has the digit sum 11. If the digits are swapped it is 27 smaller. What is the number? => 74
+read The digits of a two-digit number add up to 9. The first digit is twice the second. What is the number? => 63
+refuse A two-digit number has the digit sum 11. What is the number? => one thing more
+refuse A two-digit number has the digit sum 11. If the digits are swapped it is 28 larger. What is the number? => there is none

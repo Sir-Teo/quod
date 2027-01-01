@@ -59,6 +59,9 @@ say <one> fills {T:thing} in {t:time} (,) (and) {_:thing} <out> it in {s:time?} 
 say {T:thing} holds {v:vol} => aside; role work T; vol = v
 say {T:thing} is|are filled|emptied|painted|built|dug by a|an|one {_:kind} in {t:time} and by another|a_second (one|{_:kind}) in {s:time} => role work T; new r; r[one] = 1 / t; r[two] = 1 / s
 set all = [ both|they (of_them) ({K:kind}) / the two ({K:kind}) / {A:thing} and {B:thing} ]
+say {n:n} {K:kind} (can) @do {T:thing} (alone) in {t:time?} and {s:time} (alone|respectively) => role kinds K; role work T; test n = 2; new r; r[one] = 1 / t; r[two] = 1 / s
+say <one> (alone) @do <thing> in {t:time} (,) (and|while) the {_:thing} @out|empties it in {s:time?} => role kinds K; role one A; role work T; r[one] = 1 / t; r[drain] = 0 - 1 / s
+say both are|stay|run open|on|together => known r[drain]; mark open_too
 ask how_long <can> <all> <need> (together) (to @do <thing>) => role kinds K; role one A; role other B; role work T; test count(r) >= 2; new r[drain]; 1 / sum(r)
 ask how_long <can> <all> together <need> (to @do <thing>) => role kinds K; role one A; role other B; role work T; test count(r) >= 2; new r[drain]; 1 / sum(r)
 ask how_long <can> <all> <need> to @do <thing> together => role kinds K; role one A; role other B; role work T; test count(r) >= 2; new r[drain]; 1 / sum(r)
@@ -66,10 +69,18 @@ ask how_long <can> it take (them|both) (together) (to @do <thing>) (together) =>
 ask how_long together => test count(r) >= 2; new r[drain]; 1 / sum(r)
 ask how_long (<can> it take) (to fill) ({T:thing}) (it) with the plug|drain out|open => role work T; known r[drain]; test sum(r) > 0; 1 / sum(r)
 ask how_long <can> it take to fill <thing> [ if|when both are|run open / if|when both run / with both open ] => role work T; known r[drain]; test sum(r) > 0; 1 / sum(r)
+ask how_long (does it take|is it) until <thing> is full => role work T; known r[drain]; marked open; test sum(r) > 0; 1 / sum(r)
+ask when is <thing> full => role work T; known r[drain]; marked open; test sum(r) > 0; 1 / sum(r)
+ask how_long do they need (together|both) => test count(r) >= 2; new r[drain]; 1 / sum(r)
 read A worker paints a room in 6 hours, his friend in 3. How long together? => 2 hours
 read A pool is filled by a pump in 6 hours and by another in 3 hours. How long do both together need? => 2 hours
 read A tank holds 240 litres. One pipe fills it in 6 hours, another in 3 hours. How long do both need together? => 2 hours
 read A bath fills in 12 minutes and empties in 18 minutes. How long to fill with the plug out? => 36 minutes
 twin A bath fills in 12 minutes and empties in 20 minutes. How long to fill with the plug out? => 30 minutes
+read Two pumps empty a pool in 6 and 12 hours. How long do they need together? => 4 hours
+twin Two pumps empty a pool in 6 and 3 hours. How long do they need together? => 2 hours
+read A tap fills a bath in 12 minutes, the drain empties it in 20. Both are open. How long until it is full? => 30 minutes
+twin A tap fills a bath in 12 minutes, the drain empties it in 15. Both are open. How long until it is full? => 1 hour
 refuse A bath fills in 18 minutes and empties in 12 minutes. How long to fill with the plug out? => it never fills
 refuse One pipe fills a tank in 6 hours. How long do both need together? => the other is missing
+refuse A tap fills a bath in 12 minutes, the drain empties it in 20. How long until it is full? => with the drain open or not
