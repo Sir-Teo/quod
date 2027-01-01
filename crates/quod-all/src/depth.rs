@@ -272,14 +272,6 @@ fn judge(t: &Task, p: &Page) -> (How, String) {
         if met { return (How::Solved, "a picture".into()) }
         if !all.is_empty() { return (How::Wrong, format!("a picture without {}", want.split(" & ").filter(|w| !all.iter().any(|s| shows(s, w))).collect::<Vec<_>>().join(", "))) }
     }
-    // "a table of 2 rows" stands above the table, which is the answer
-    let whole = p.answer.as_ref().and_then(|a| a.value.as_ref()).filter(|v| v.head_name() == Some("Tabular")).and_then(|_| {
-        let rows = p.cards.iter().find_map(|c| match &c.body { Body::Table { head, rows } => Some(std::iter::once(head).chain(rows).map(|r| r.join(" ")).collect::<Vec<_>>()), _ => None })?;
-        let mut p = p.clone();
-        p.answer.as_mut()?.lines.extend(rows.into_iter().map(Into::into));
-        Some(p)
-    });
-    let p = whole.as_ref().unwrap_or(p);
     if k == "says" {
         let (how, said) = everyday::judge(p, want);
         if how == everyday::How::Right { return (How::Solved, said) }

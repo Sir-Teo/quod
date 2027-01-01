@@ -238,7 +238,41 @@ pub fn ways(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn are_values(e: &Expr) -> bool {
     e.is_list() && (1..=300).contains(&e.len()) && e.args().iter().all(|r| r.args_of("Rule").is_some_and(|r| r[0].as_str().or_else(|| r[0].args_of("Entity")?.get(1)?.as_str()).is_some() && num(&r[1]).is_some()))
 }
-/// Countries in four steps from light to dark, with their numbers.
+/// The steps of a picture with so many numbers: as many countries in each, because a few large ones would leave all others alike.
+fn steps(v: &[f64]) -> Vec<f64> {
+    let mut v = v.to_vec();
+    v.sort_by(f64::total_cmp);
+    let mut ends: Vec<f64> = (1..=4).map(|k| v[((v.len() * k).div_ceil(4)).max(1) - 1]).collect();
+    ends.dedup();
+    ends
+}
+/// Countries in four steps from weak to strong, in the frame of a part of the world or around themselves.
+fn shade(cx: &mut Cx, v: &[(usize, f64)], frame: &str, title: quod_area::Say) -> R {
+    const SHADES: [&str; 4] = ["shade1", "shade2", "shade3", "shade4"];
+    let f = |x: f64| if x >= 1e4 && x < 1e15 { quod_area::tables::grouped(x.round() as usize) } else { quod_area::forms::figure(x) };
+    let ends = steps(&v.iter().map(|x| x.1).collect::<Vec<_>>());
+    let level = |x: f64| ends.iter().position(|e| x <= *e).unwrap_or(ends.len() - 1) + 4 - ends.len();
+    let paint = |k: usize| v.iter().find(|x| x.0 == k).map_or("ground", |x| SHADES[level(x.1)]);
+    cx.spend(v.len() as u64 * 100_000)?;
+    let framed = frame == "the world" || PARTS.iter().any(|p| p.0 == frame);
+    let near: Vec<P> = v.iter().filter(|_| !framed).flat_map(|x| body(&all().countries[x.0]).0.into_iter().flat_map(|l| l.iter().copied())).collect();
+    let c = if framed { [0.0, 0.0] } else { middle(&[&near]) };
+    let mut m = match PARTS.iter().find(|p| p.0 == frame) {
+        Some((_, at, wide)) => Map::framed(View::Around(*at), [0.0, 0.0], wide[0], wide[1]),
+        None if frame == "the world" || near.iter().any(|p| between(c, [p[1], p[0]]).metres > 4.5e6) => Map::world(),
+        None => Map::new(View::Around(c), &near, 1.25),
+    };
+    let notes = m.land(&|k, _| paint(k), 0);
+    if frame != "the world" {
+        let mut order: Vec<(f64, usize)> = v.iter().map(|x| (extent(&all().countries[x.0]), x.0)).collect();
+        order.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (_, k) in &order { m.country(&all().countries[*k], "ink"); }
+    }
+    drawn(cx, notes);
+    let low = v.iter().map(|x| x.1).fold(f64::INFINITY, f64::min);
+    if ends.len() > 1 { cx.note(say!("The stronger the colour, the larger the number. The smallest number is {low}, and the steps end at {ends}. Each step has about as many countries", low = f(low), ends = ends.iter().map(|x| f(*x)).collect::<Vec<_>>().join("; "))) }
+    done(m.done(title))
+}
 pub fn values(cx: &mut Cx, a: &[Expr]) -> R {
     let mut v: Vec<(usize, f64)> = vec![];
     for r in a[0].args() {
@@ -248,23 +282,41 @@ pub fn values(cx: &mut Cx, a: &[Expr]) -> R {
         let Some(k) = all().countries.iter().position(|c| c.code == code) else { return cx.refuse(No::Unsupported, say!("There is no outline of {name} here", name)) };
         v.push((k, num(&r[1]).unwrap_or(0.0)));
     }
-    let (lo, hi) = v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, x| (a.0.min(x.1), a.1.max(x.1)));
-    let step = (hi - lo) / 4.0;
-    let level = |x: f64| if step > 0.0 { (((x - lo) / step) as usize).min(3) } else { 3 };
-    const TINTS: [&str; 4] = ["tint1", "tint2", "tint3", "tint4"];
-    let paint = |k: usize| v.iter().find(|x| x.0 == k).map_or("ground", |x| TINTS[level(x.1)]);
-    let near: Vec<P> = v.iter().flat_map(|x| body(&all().countries[x.0]).0.into_iter().flat_map(|l| l.iter().copied())).collect();
-    let c = middle(&[&near]);
-    let far = near.iter().any(|p| between(c, [p[1], p[0]]).metres > 4.5e6);
-    let mut m = if far { Map::world() } else { Map::new(View::Around(c), &near, 1.25) };
-    let notes = m.land(&|k, _| paint(k), 0);
-    let mut order = v.clone();
-    order.sort_by(|a, b| extent(&all().countries[b.0]).total_cmp(&extent(&all().countries[a.0])));
-    for (k, _) in &order { m.country(&all().countries[*k], "ink"); }
-    drawn(cx, notes);
-    if step > 0.0 {
-        let f = quod_area::forms::figure;
-        cx.note(say!("The darker, the larger: the four steps end at {a}, {b}, {c} and {d}, and the smallest number is {lo}", a = f(lo + step), b = f(lo + 2.0 * step), c = f(lo + 3.0 * step), d = f(hi), lo = f(lo)));
+    shade(cx, &v, "", say!("A map with each country in a stronger colour, the larger its number"))
+}
+/// What countries can be compared by: the word, its name in the table, and how the picture says it.
+const FIGURES: &[(&str, &str, &str)] = &[
+    ("population", "population", "population"), ("people", "population", "population"), ("number of people", "population", "population"), ("inhabitants", "population", "population"), ("gdp", "gdp", "GDP in US$"),
+    ("gdp per capita", "gdppc", "GDP per capita in US$"), ("gdp per person", "gdppc", "GDP per capita in US$"), ("life expectancy", "life", "life expectancy in years"), ("fertility", "fertility", "children per woman"), ("fertility rate", "fertility", "children per woman"),
+    ("birth rate", "birth", "births per 1000 people"), ("death rate", "death", "deaths per 1000 people"), ("child mortality", "childmort", "deaths before the age of five per 1000 births"), ("literacy", "literacy", "adults who can read and write in %"), ("literacy rate", "literacy", "adults who can read and write in %"),
+    ("unemployment", "unemployment", "unemployment in %"), ("unemployment rate", "unemployment", "unemployment in %"), ("inflation", "inflation", "inflation in %"), ("inequality", "gini", "Gini index"), ("gini", "gini", "Gini index"), ("gini index", "gini", "Gini index"),
+    ("internet users", "internet", "internet users in %"), ("internet use", "internet", "internet users in %"), ("co2 emissions", "co2", "tonnes of CO2 per person"), ("co2 emissions per person", "co2", "tonnes of CO2 per person"), ("co2 per person", "co2", "tonnes of CO2 per person"),
+    ("population density", "popdensity", "people per km²"), ("density", "popdensity", "people per km²"), ("land area", "landarea", "land area in km²"), ("area", "landarea", "land area in km²"), ("size", "landarea", "land area in km²"),
+];
+pub fn read_measure(t: &str) -> Option<Expr> {
+    let t = t.trim().to_lowercase();
+    let t = t.strip_prefix("the ").unwrap_or(&t);
+    FIGURES.iter().find(|f| f.0 == t).map(|f| Expr::str(f.1))
+}
+pub fn is_measure(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| FIGURES.iter().any(|f| f.1 == t || f.0 == t))
+}
+pub fn by_figure(cx: &mut Cx, a: &[Expr]) -> R {
+    let want = a[1].as_str().unwrap_or("");
+    let Some(&(_, key, says)) = FIGURES.iter().find(|f| f.1 == want).or_else(|| FIGURES.iter().find(|f| f.0 == want)) else { return cx.refuse(No::Input, "Name a figure of countries, such as population or life expectancy") };
+    let Some(part) = crate::things::part(at(&a[0]).as_str().unwrap_or("")) else { return cx.refuse(No::Input, "This compares the countries of a part of the world: Europe, Africa, the world") };
+    let t = cx.value(&Expr::call("CountryTable", vec![Expr::str(key)]))?;
+    let (mut v, mut small, mut years) = (vec![], 0, [i64::MAX, 0]);
+    for r in t.args() {
+        let [n, c, x, y] = r.args() else { continue };
+        let (n, c) = (n.as_str().unwrap_or(""), c.as_str().unwrap_or(""));
+        if c.is_empty() || part != "the world" && c != part { continue }
+        let (Some(l), Some(x)) = (land(cx, n)?, num(x)) else { continue };
+        match all().countries.iter().position(|c| c.code == l.code) { Some(k) => v.push((k, x)), None => { small += 1; continue } }
+        if let Some(y) = y.as_i64().filter(|y| *y > 0) { years = [years[0].min(y), years[1].max(y)] }
     }
-    done(m.done("A map with each country the darker, the larger its number"))
+    if v.is_empty() { return cx.refuse(No::Unsupported, "There is no country with a figure here") }
+    if years[1] > 0 { cx.note(if years[0] == years[1] { say!("The figures are of {y}", y = Expr::from(years[1])) } else { say!("Each country has its latest year, between {a} and {b}", a = Expr::from(years[0]), b = Expr::from(years[1])) }) }
+    if small > 0 { cx.note(say!("Too small for an outline here: {small} countries", small = Expr::from(small as i64))) }
+    shade(cx, &v, part, say!("{part} by {says}", part, says))
 }
