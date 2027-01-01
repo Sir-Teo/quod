@@ -111,6 +111,29 @@ fn sort(cx: &mut Cx, a: &[Val], back: bool) -> R {
         return Ok(Out::Same);
     }
     let Some(p) = a.get(1).filter(|p| !p.expr().is_sym("Order")) else {
+        // Numbers that all depend on the same are only numbers: which of two equal ones comes first cannot be seen.
+        if let (true, Some(d)) = (v.prov().even(), v.expr().as_packed().filter(|a| a.shape().len() == 1).map(|a| a.data())) {
+            let sorted = match d {
+                Data::I64(d) => {
+                    charge(cx, d.len() / 4)?;
+                    let mut d = d.to_vec();
+                    d.sort_unstable();
+                    if back { d.reverse(); }
+                    Some(Expr::ints(d))
+                }
+                Data::F64(d) if d.iter().all(|x| x.is_finite()) => {
+                    charge(cx, d.len() / 4)?;
+                    let mut d = d.to_vec();
+                    d.sort_unstable_by(f64::total_cmp);
+                    if back { d.reverse(); }
+                    Some(Expr::reals(d))
+                }
+                _ => None,
+            };
+            if let Some(e) = sorted {
+                return give(cx, Val::new(e, v.firm()));
+            }
+        }
         let at = order_of(cx, &v)?;
         return arranged(cx, &v, at, back, &Prov::NONE);
     };

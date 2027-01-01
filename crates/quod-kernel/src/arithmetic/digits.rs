@@ -115,6 +115,15 @@ fn floats(z: &ComplexBall, last: bool) -> Result<Option<C>, ()> {
     let (Some(a), Some(b)) = (part(&z.re)?, part(&z.im)?) else { return Ok(None) };
     if b == 0.0 { Ok(Some(C::real(N::Real(a)))) } else { Ok(Some(C { re: N::Real(a), im: N::Real(b) })) }
 }
+/// The one machine number that all numbers in `b` are rounded to, if it is not 0 and not too large.
+pub(crate) fn rounded(b: &RealBall) -> Option<f64> {
+    if b.contains_zero() {
+        return None;
+    }
+    let (lo, hi) = b.bounds()?;
+    let (x, y) = (lo.to_f64(), hi.to_f64());
+    (x == y && x.is_finite() && x.abs() >= f64::MIN_POSITIVE).then_some(x)
+}
 /// The machine number nearest to the value, or what is too large for one, or too close to 0, with as many digits. `None`: it is not found, or
 /// cannot be told from 0.
 pub(crate) fn machine(cx: &mut Cx, c: &Constant) -> Result<Option<C>, Stop> {

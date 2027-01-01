@@ -31,6 +31,7 @@ pub(crate) mod generic;
 mod known;
 mod rules;
 mod sets;
+mod swift;
 mod symbols;
 pub(super) use symbols::fits;
 mod update;
