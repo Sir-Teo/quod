@@ -755,7 +755,8 @@ fn compile(cx: &Cx, e: &Expr, names: &mut Names, greedy: bool, deep: u32) -> Res
     };
     Ok(match (e.head_sym().map_or("", |s| s.name()), a) {
         ("StringExpression", v) => all(v, names)?.map(Re::Seq),
-        ("Alternatives", v) => {
+        // A list inside of a pattern means one of its elements, as a list of patterns does
+        ("Alternatives" | "List", v) if !v.is_empty() => {
             // The names inside belong to one of them each, so they are read with the same numbers.
             let Some(v) = all(v, names)? else { return Ok(None) };
             let sets: Option<Vec<Set>> = v.iter().map(single).collect();
@@ -1036,8 +1037,28 @@ fn replace(cx: &mut Cx, a: &[Expr]) -> R {
 
 // ---------- writing ----------
 /// The text that shows `e`. Texts inside it lose their quotes unless `quoted`.
+/// Is it a number with a way to write it, such as `NumberForm[x, 3]`?
+fn in_digits(e: &Expr) -> bool {
+    !e.is_atom() && matches!(e.head_name(), Some("NumberForm" | "ScientificForm" | "EngineeringForm" | "DecimalForm" | "PercentForm" | "PaddedForm" | "AccountingForm"))
+}
 pub(crate) fn written(cx: &mut Cx, e: &Expr, quoted: bool) -> Result<String, Stop> {
-    let e = &if quoted { cx.brief(e) } else { cx.formatted(e)? };
+    let mut e = &if quoted { cx.brief(e) } else { cx.formatted(e)? };
+    let forms;
+    if !quoted && e.any(&mut in_digits) {
+        let mut seen: Vec<Expr> = vec![];
+        e.visit(&mut |t| {
+            if in_digits(t) {
+                seen.push(t.clone());
+            }
+            !in_digits(t)
+        });
+        let texts = seen.iter().map(|t| cx.value(&Expr::call("NumberText", vec![t.clone()]))).collect::<Result<Vec<_>, _>>()?;
+        if let Some(k) = texts.iter().position(|t| t.as_str().is_none()) {
+            return cx.refuse(Kind::Unsupported, format!("How {} is written as a text is not known here", seen[k].text(60).0));
+        }
+        forms = e.rebuild_with(&|t| seen.iter().position(|s| s == t).map(|k| texts[k].clone()), &mut |t| t);
+        e = &forms;
+    }
     let e = match e.head_name() {
         Some("InputForm") if e.len() == 1 => return written(cx, &e.args()[0], true),
         Some("StringForm") if !e.is_empty() && e.args()[0].as_str().is_some() => return fill(cx, e.args()[0].as_str().unwrap(), &e.args()[1..]),

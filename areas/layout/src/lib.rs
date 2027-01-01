@@ -264,6 +264,16 @@ fn zeros(cx: &mut Cx, a: &[Expr]) -> R {
 }
 
 const PY: &str = "Python 3.11 format, whose results are in the examples";
+/// The text of a number that has a way to write it; a power of ten as it can be typed.
+fn number_text(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(1000)?;
+    let (x, form) = match number::Form::read(&a[0]) { Ok(f) => f, Err(m) => return cx.refuse(No::Input, say!("{m}", m)) };
+    match form.write(&x) {
+        Some((t, None)) => Ok(Out::Done(Expr::str(t))),
+        Some((t, Some(k))) => Ok(Out::Done(Expr::str(format!("{t}*^{k}")))),
+        None => cx.refuse(No::Unsupported, say!("{x} is no number, and only numbers are written in this way as a text", x)),
+    }
+}
 macro_rules! layout {
     ($name:literal, $usage:literal, $f:ident, $($s:literal),+) => { Entry::layout($name, $usage, |e| $f(e).ok()).why(|e| $f(e).err()).samples(&[$(($s, $s)),+]) };
 }
@@ -294,6 +304,9 @@ pub const AREA: Area = Area::new("layout", "How things are shown", &[
     layout!("TextGrid", "texts in rows and columns", text_grid, "TextGrid[{{\"name\", \"age\"}, {\"Tom\", 12}}]"),
     layout!("Tooltip", "a value with a label that appears when somebody points at it", hint, "Tooltip[5, \"apples\"]"),
     layout!("TeXForm", "a formula as LaTeX writes it", tex_form, "TeXForm[x^2/3]"),
+    Entry::kind("NumberLayout", "a number with a way to write it, such as NumberForm[x, 3]", |e| e.head_name().is_some_and(|h| number::FORMS.contains(&h))).samples(&[("NumberForm[3.14159, 3]", "NumberForm[3.14159, 3]")]),
+    Entry::run("NumberText[form: NumberLayout] -> Text", "the text of a number that is written with so many digits or places; ToString uses it", Exact, number_text).cite("Python 3 documentation, format() and decimal")
+        .examples(&[("ToString[NumberForm[3.14159, {3, 2}]]", "\"3.14\""), ("ToString[PercentForm[0.256]]", "\"25.6%\""), ("ToString[ScientificForm[12345.678, 3]]", "\"1.23*^4\""), ("StringJoin[ToString[NumberForm[1234567, DigitBlock -> 3]], \" people\"]", "\"1,234,567 people\""), ("ToString[NumberForm[x, 3]]", "refused no number")]),
     // ---------- in words ----------
     Entry::kind("TableRows", "rows of a table, all of one length", is_rows).read(read_rows).said(said_rows)
         .samples(&[("{{1, 2}, {3, 4}}", "{{1, 2}, {3, 4}}"), ("tea 3, coffee 7", "{{\"tea\", 3}, {\"coffee\", 7}}"), ("1 2 3; 4 5 6", "{{1, 2, 3}, {4, 5, 6}}")]),

@@ -280,7 +280,7 @@ The folder `data/` holds 303 names. What to know before adding one:
 
 ### What the kernel does not do
 
-- There are 781 names: 261 of the language, 308 for data, 199 for arithmetic and algebra, 13 for assumptions. 137 of them have no rule and stand for themselves (`Rule`, `Blank`, ...). With the bridge there are 884; `Names[]` lists them, and `?name` says what one does. By themselves the packages of the kernel integrate polynomials only and cannot differentiate, take limits or solve equations; the [bridge](#the-bridge) does that.
+- There are 781 names: 261 of the language, 308 for data, 199 for arithmetic and algebra, 13 for assumptions. 137 of them have no rule and stand for themselves (`Rule`, `Blank`, ...). By themselves the packages of the kernel integrate polynomials only and cannot differentiate, take limits or solve equations; the [bridge](#the-bridge) does that.
 - `$Assumptions` can be set and cleared like a variable, but not inside `Block` and not with `AppendTo`; `Assuming` is there for that.
 - The attribute `Stub` is refused, because nothing would come of it; `Constant`, `ReadProtected` and `Temporary` are kept and change nothing yet. No built-in function sends a message: it refuses or adds a note.
 - `SetDirectory` knows folders below the one where the program was started and no others; `Trace` shows what the arguments and the user's own rules do, and what a function such as `Table` does inside is one step; `Method -> ...` is accepted with a note that the way is chosen by itself. Packages from a server (`PacletInstall`, `ResourceFunction`) are not there. `Format` rules count where text is made, and nested styles are not kept.
