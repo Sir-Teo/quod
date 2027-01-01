@@ -218,7 +218,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
             Ok(true)
         })?;
         Ok(Out::Eval(if n > 2 { Expr::apply(a[2].clone(), out) } else { pack(out) }))
-    }).examples(&[("Level[{a,{b}},{2}]", "{b}"), ("Level[f[a,b],1,Heads->True]", "{f,a,b}"), ("Level[{a,{b}},1,Length]", "Length[a,{b}]"), ("Level[a+f[b],{-1}]", "{a,b}")]),
+    }).examples(&[("Level[{a,{b}},{2}]", "{b}"), ("Level[f[a,b],1,Heads->True]", "{f,a,b}"), ("Level[{a,{b}},1,f]", "f[a,{b}]"), ("Level[a+f[b],{-1}]", "{a,b}")]),
     f("BlockMap", "BlockMap[f, l, n, d] applies f to the lists of Partition[l, n, d]").args(3, 4).parts(|cx, a| {
         if !listed(cx, a[1].expr(), "BlockMap")? {
             return Ok(Out::Same);
