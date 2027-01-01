@@ -313,9 +313,24 @@ pub fn from_kernel(a: reply::Reply, area: &'static str, text: Option<&str>) -> F
         None => f,
     }
 }
+/// The crates that specialise in a question, and where they refuse it the kernel, which knows more ways for some of them.
+fn special(e: &Expr, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
+    let f = depth::first(e, brain)?;
+    if f.is_ok() {
+        return Some(f);
+    }
+    match brain.answer(e) {
+        Ok(a) if a.result.as_ref().is_some_and(|r| !names::is_unevaluated(r) && r != e) => {
+            let mut f = from_kernel(a, "mathematics", None);
+            settle(&mut f, brain);
+            Some(Ok(f))
+        }
+        _ => Some(f),
+    }
+}
 /// An expression that is already understood.
 pub fn expression(e: &Expr, brain: &mut dyn Brain) -> Result<Found, String> {
-    if let Some(f) = depth::first(e, brain) {
+    if let Some(f) = special(e, brain) {
         return f;
     }
     let a = brain.answer(e);
@@ -487,7 +502,7 @@ pub fn engine(text: &str, brain: &mut dyn Brain) -> Result<Found, String> {
     }
     // Where it says mod and no congruence was made out, the kernel says how to write one.
     let asked = asked.filter(|e| !(matches!(e.head_name(), Some("Solve" | "Reduce")) && e.args()[0].contains(&Expr::sym("mod"))));
-    if let Some(f) = asked.as_ref().and_then(|e| depth::first(e, brain)) {
+    if let Some(f) = asked.as_ref().and_then(|e| special(e, brain)) {
         return f;
     }
     let a = brain.answer_text(text);
