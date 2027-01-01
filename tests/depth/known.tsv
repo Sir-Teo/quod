@@ -1,3 +1,2 @@
 # Wrong answers that are known: question, reason. Whoever repairs one takes its line out. No line may be added: a new
 # wrong answer is repaired or refused. docs/DEPTH.md
-Max[MorphologicalComponents[Image[{{1, 0, 1}, {1, 0, 0}, {0, 0, 1}}]]]	the largest entry is right now, but the picture is read the other way round: most of its edge is bright, so its shapes are taken for the ground
