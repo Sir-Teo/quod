@@ -148,6 +148,16 @@ fn summary(q: &mut Q) -> Out {
         return None;
     }
     let at = q.nums();
+    // "The mean of five numbers is 8. What is their median?": a statistic that is told, with how many values there are. Neither is one of them
+    if let [n, k] = at[..] {
+        let told = want.iter().rposition(|w| w.0 < n);
+        if let (true, Some(told), true) = (want.len() > 1, told, k > 1 && matches!(q.raw(k - 1), "is" | "was" | "equals") && q.raw(n - 1) == "of") {
+            q.claim("a question about a list of numbers");
+            // With the mean and how many there are, the sum is known: others work that out
+            if want[told].1 == What::Mean && want.iter().enumerate().all(|(i, w)| i == told || w.1 == What::Sum) { return None }
+            return Some(Err("One statistic of some numbers is told here, and not the numbers. It does not settle the other one: different numbers have the same. Give the numbers themselves, for example mean and median of 3, 4, 8".into()));
+        }
+    }
     if !want.iter().any(|w| w.1 == What::Outliers) && want.iter().any(|w| at.iter().any(|&i| i < w.0) && at.iter().any(|&i| i > w.0)) {
         q.claim("a question about a list of numbers");
         return Some(Err("Some numbers come before the word for the statistic and some after it, so I can't tell which ones are the data. Put all the data together, for example mean of 3, 4, 5".into()));

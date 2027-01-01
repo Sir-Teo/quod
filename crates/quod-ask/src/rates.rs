@@ -277,6 +277,8 @@ impl Heard {
                 if matches!(&a.kind, Kind::Thing(_)) && b.is("s") && (m.is_some() || takes) { return None }
                 for x in [&mut a, &mut b] { if cost && x.kind == Kind::Bare { x.kind = Kind::Money(String::new()) } }
                 if a.kind == Kind::Bare && b.kind == Kind::Bare { return None }
+                // "A baby weighs 4 kg at 1 month" is what it is at that time, and no rate
+                if b.is("s") && mid.iter().any(|w| matches!(&**w, "at" | "after" | "with")) && v.as_deref().is_some_and(|v| is("weigh weighs weighed measure measures measured", v)) || v.is_none() && c.iter().any(|t| is("tall heavy", t.word())) { return None }
                 let way = |l: &str| v.as_deref().is_some_and(|v| is(l, v));
                 // "It gets 1.5 cm shorter every hour": it gets, and yet it is less
                 let less = mid.iter().chain(&right).chain([&a.what, &b.what]).any(|w| is("shorter lower thinner smaller lighter narrower colder cooler shallower cheaper less fewer younger", w));

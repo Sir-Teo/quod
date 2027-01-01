@@ -460,6 +460,10 @@ pub fn state(s: &Story) -> Option<Out> {
     // ---------- the changes, one after the other ----------
     let total = ask.has("altogether total combined overall together") || ["in both", "on both"].iter().any(|t| ask.says(t)) || ask.says("in all");
     let change = asked == Some("change") || ask.has("change") || ask.says("get back");
+    // Change is given on money that was handed over or was there. One price less another price is none
+    const HANDED: &str = "note notes bill bills banknote banknotes coin coins pay pays paid paying hand hands handed handing give gives gave giving has had have having with";
+    let hand = |f: &Fact| f.u == one("$") && f.is_amount() && !f.asks && f.said.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| is(w, HANDED));
+    if change && u == one("$") && !facts.iter().any(hand) { return None }
     let left = ask.has("left keep remain remains remaining still missing free empty rest over now then finally") || change || ["does he have", "does she have", "do i have", "do we have", "do they have", "are there", "does it have"].iter().any(|t| ask.says(t)) && facts.iter().any(|f| f.kind == Kind::Share && f.sign < 0) || facts.iter().any(|f| f.asks && f.has("after")) || ask.has("fine intact usable good unbroken okay") && facts.iter().any(|f| f.sign < 0);
     let before = ask.has("before original originally initially beginning start without before net") || ask.says("at first") || ask.has("did were was") && (ask.has("have") || ask.says("were there") || ask.says("was there")) && facts.last().is_some_and(|f| f.has("left now") && f.verb == "be" && f.kind == Kind::Amount) || once(&facts, ask);
     let mut st: Option<Line> = None;

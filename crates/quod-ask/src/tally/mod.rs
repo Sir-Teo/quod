@@ -64,6 +64,12 @@ fn spoken(t: &str) -> String {
     for (a, b) in [("a litre of ", "1 litre of "), ("a liter of ", "1 liter of "), ("a kilo of ", "1 kilo of "), ("a metre of ", "1 metre of "), ("a kilometre of ", "1 kilometre of "), ("a pound of ", "1 pound of ")] {
         if let Some(r) = t.to_lowercase().strip_prefix(&format!(" {a}")) { if r.split(' ').nth(1).is_some_and(|w| w == "costs") { t.replace_range(1..1 + a.len(), b) } }
     }
+    // "A ten-pound note": the number and the coin are two words
+    let w: Vec<String> = t.split(' ').map(String::from).collect();
+    t = w.iter().enumerate().map(|(k, x)| match x.split_once('-') {
+        Some((n, c)) if lex::is(c, "pound euro dollar cent pence penny franc") && w.get(k + 1).is_some_and(|x| lex::is(x.trim_end_matches(['.', ',', '?']), "note notes bill bills banknote banknotes coin coins")) => format!("{n} {c}"),
+        _ => x.clone(),
+    }).collect::<Vec<_>>().join(" ");
     // "15 stickers more than Lucas", "every day but Sunday", and years that only say which of the two was first
     let w: Vec<&str> = t.split(' ').collect();
     let digits = |x: &str| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit());
@@ -143,6 +149,8 @@ fn tell(t: &str) -> Option<Worked> {
     let low = t.to_lowercase();
     // The train is longer than the signal, but not than the bridge
     if low.contains("train") && (low.contains("bridge") || low.contains("tunnel")) && low.contains(" long") { return None }
+    // "At the age of 6 Karl was 1.15 m tall": an age counts nothing, and nobody grows at one rate for life
+    if [" age of ", " at age ", " aged "].iter().any(|a| format!(" {low}").split(a).skip(1).any(|r| r.starts_with(|c: char| c.is_ascii_digit()))) && !["how old", "what age", "average age", "what is the age"].iter().any(|a| low.contains(a)) { return None }
     // A loan without interest is only shared out
     let plain = low.contains("instalment") && !low.contains(['%']) && !low.contains("interest") && !low.contains("percent");
     if DEEP.split(' ').filter(|w| !(plain && *w == "loan")).any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("through a ") || low.contains("half life") || low.contains("half-life") { return None }
