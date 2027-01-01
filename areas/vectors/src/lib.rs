@@ -78,6 +78,11 @@ pub const AREA: Area = Area::new("vectors", "Vectors and matrices", &[
     Entry::run("ScalarProjection[a: VectorValue, b: VectorValue] -> Any", "how far the first vector goes in the direction of the second", Exact, vec::component).cite(SYMPY)
         .ask(&["(scalar projection|component|scalar component) of [the] [vector] {a} (onto|on|along|in the direction of) [the] [vector] {b}"])
         .examples(&[("scalar projection of (3, 4) onto (1, 1)", "7/Sqrt[2]"), ("component of (1, 2) along (-1, 0)", "-1"), ("ScalarProjection[{1, 2}, {0, 0}]", "refused zero vector")]),
+    Entry::kind("MatrixList", "two matrices or more of one size: [1 2; 3 4] and [5 6; 7 8]", read::is_matrices).read(read::matrices).said(read::said_matrices).samples(&[("[1 2; 3 4] and [5 6; 7 8]", "{{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}}"), ("{{1, 0}, {0, 1}}, {{2, 2}, {2, 2}}", "{{{1, 0}, {0, 1}}, {{2, 2}, {2, 2}}}")]),
+    Entry::means("MatrixSum[matrices: MatrixList] -> Any", "matrices of one size added entry by entry", "Total[matrices]").cite(DEFINED)
+        .ask(&["(add|sum of|sum up|total of) [the] [(matrix|matrices)] {matrices}"]).examples(&[("MatrixSum[{{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}, {{1, 0}, {0, 1}}}]", "{{7, 8}, {10, 13}}"), ("add the matrices {{1, 2}, {3, 4}} and {{5, 6}, {7, 8}}", "{{6, 8}, {10, 12}}")]),
+    Entry::means("MatrixDifference[a: MatrixValue, b: MatrixValue] -> Any", "one matrix minus another, entry by entry", "a - b").cite(DEFINED).valid(&["Dimensions[a] === Dimensions[b]"])
+        .ask(&["difference (of|between) [the] [(matrix|matrices)] {a} and {b}", "subtract [the] [matrix] {b} from [the] [matrix] {a}"]).examples(&[("difference of {{1, 2}, {3, 4}} and {{5, 6}, {7, 8}}", "{{-4, -4}, {-4, -4}}"), ("MatrixDifference[{{1, 2}}, {{1}, {2}}]", "refused")]),
     Entry::run("VectorSum[vectors: VectorList] -> Any", "vectors added part by part: the resultant", Exact, vec::sum).cite(DEFINED).cards(&[("Picture", "VectorsPicture[vectors]"), ("Its direction", "VectorDirection[#]")])
         .laws(&["VectorSum[vectors] == Total[vectors]"])
         .ask(&["(add|sum of|vector sum of|resultant of|resultant force of|the resultant of|resultant vector of|vector addition of|vector addition|sum up) [the] [(vectors|forces)] {vectors}"])
