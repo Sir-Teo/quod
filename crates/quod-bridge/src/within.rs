@@ -190,7 +190,10 @@ fn crossing(cx: &mut Cx, a: &[Expr]) -> F {
     let qs = parts(&a[0]);
     let (eqs, rest): (Vec<Expr>, Vec<Expr>) = qs.into_iter().partition(|q| q.head_sym() == Some(sym::EQUAL) && q.len() == 2);
     if xs.len() != 2 || eqs.len() != 2 || a.get(2).is_some_and(|d| !d.is(sym::REALS)) || a[0].variables().iter().any(|v| !xs.contains(v)) { return Ok(Found::Nothing); }
-    if cx.glance(&put("PolynomialQ[qq, vv]", &[("qq", &Expr::list(eqs.iter().map(|q| minus(&q.args()[0], &q.args()[1])).collect())), ("vv", &a[1])]), 5_000_000)?.is_some_and(|t| t.is(sym::TRUE)) { return Ok(Found::Nothing); }
+    // One after the other: a list of polynomials is no polynomial. All solutions of polynomials, complex ones too, are found by `system`
+    let mut plain = true;
+    for q in &eqs { plain &= cx.glance(&put("PolynomialQ[qq, vv]", &[("qq", &minus(&q.args()[0], &q.args()[1])), ("vv", &a[1])]), 5_000_000)?.is_some_and(|t| t.is(sym::TRUE)); }
+    if plain && rest.is_empty() { return Ok(Found::Nothing); }
     for (i, k) in [(0, 1), (0, 0), (1, 1), (1, 0)] {
         let (x, y) = (&xs[1 - k], &xs[k]);
         let Some(v) = cx.glance(&put("Solve[qq, yy]", &[("qq", &eqs[i]), ("yy", y)]), 100_000_000)?.as_ref().and_then(values) else { continue };
@@ -636,7 +639,8 @@ pub fn system(cx: &mut Cx, a: &[Expr]) -> F {
     if n < 2 || n > 6 || a.get(2).is_some() && !real || qs.iter().any(|q| q.args_if(sym::EQUAL).is_none_or(|v| v.len() != 2)) || a[0].variables().iter().any(|v| !xs.contains(v)) { return Ok(Found::Nothing); }
     let ps: Vec<Expr> = qs.iter().map(|q| minus(&q.args()[0], &q.args()[1])).collect();
     let list = Expr::list(xs.to_vec());
-    let Some(g) = found(cx, "GroebnerBasis[Rationalize[pp, 0], xs]", &[("pp", &Expr::list(ps.clone())), ("xs", &list)])?.and_then(|g| crate::decimals::elements(&g)) else { return Ok(Found::Nothing) };
+    // Only a hint: each solution is put back into the equations, and that there are no more is counted in another way below
+    let Some(g) = cx.glance(&put("GroebnerBasis[Rationalize[pp, 0], xs]", &[("pp", &Expr::list(ps.clone())), ("xs", &list)]), 300_000_000)?.filter(|g| !unfinished(g)).and_then(|g| crate::decimals::elements(&g)) else { return Ok(Found::Nothing) };
     let Ok(f) = cx.compile(&ps, &xs) else { return Ok(Found::Nothing) };
     let j: Vec<Expr> = ps.iter().flat_map(|p| xs.iter().map(move |x| Expr::call("D", vec![p.clone(), x.clone()]))).collect();
     let Some(j) = cx.glance(&Expr::list(j), 20_000_000)?.and_then(|j| crate::decimals::elements(&j)) else { return Ok(Found::Nothing) };
@@ -691,13 +695,24 @@ pub fn system(cx: &mut Cx, a: &[Expr]) -> F {
         let scale = z.iter().map(|z| size(*z)).fold(1.0, f64::max).powi(3);
         if !fine || v.iter().any(|v| size(*v) > 1e-7 * scale) { continue; }
         for z in &mut z { if z.im.abs() < 1e-10 * size(*z).max(1e-3) { z.im = 0.0; } if z.re.abs() < 1e-10 * size(*z).max(1e-3) { z.re = 0.0; } }
-        if real && z.iter().any(|z| z.im != 0.0) { continue; }
         if !out.iter().any(|o| o.iter().zip(&z).all(|(a, b)| size(*a - *b) < 1e-7 * (1.0 + size(*a)))) { out.push(z); }
     }
+    // Bezout: as many equations as letters have at most as many solutions as the product of their degrees, or endlessly many
+    let mut most = if ps.len() == n { 1 } else { 0 };
+    for p in &ps {
+        let t = Expr::sym("t$");
+        let p = xs.iter().fold(p.clone(), |p, x| p.subst_raw(x, &Expr::call("Times", vec![t.clone(), x.clone()])));
+        most *= cx.glance(&put("Exponent[Expand[pp], tt]", &[("pp", &p), ("tt", &t)]), 5_000_000)?.and_then(|d| d.as_i64()).filter(|d| (1..1000).contains(d)).unwrap_or(0) as usize;
+        most = most.min(1_000_000);
+    }
+    let all = out.len() == most;
+    if !all { cx.rests_on(Basis::Unchecked); }
+    if real { out.retain(|z| z.iter().all(|z| z.im == 0.0)); }
     let key = |v: &Vec<C64>| v.iter().flat_map(|z| [(z.re * 1e9).round(), z.im]).collect::<Vec<f64>>();
     out.sort_by(|a, b| key(a).partial_cmp(&key(b)).unwrap_or(Ordering::Equal));
     let show = |z: C64| if z.im == 0.0 { Expr::real(z.re) } else { Expr::complex(z.re, z.im) };
     cx.note("The equations were brought into a form where one letter after the other can be solved, and every solution was put back into them.");
+    if all { cx.note(format!("There are no others: by Bezout these equations have at most {most} solutions, {}", if real { "and with the complex ones, which were not asked for, that many were found." } else { "and that many were found." })); }
     Ok(Found::Weak(Expr::list(out.into_iter().map(|z| Expr::list(xs.iter().zip(z).map(|(x, z)| rule(x, &show(z))).collect())).collect()), Basis::Machine))
 }
 /// All zeros of a polynomial with complex coefficients, the lowest first, by Aberth's method.

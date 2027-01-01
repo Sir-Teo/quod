@@ -221,3 +221,6 @@ chance of 200 heads in a row	has	6.2230152778611
 WeibullSurvival[2274, 5, 446]	has	10^-1497
 TestValue[ZTest[60, 53, 1, 59], "P"]	has	less than 10^-15
 A mixture is 3 parts water and 1 part syrup. How much syrup is in 2 litres?	text	0.5 litres
+Length[NSolve[{x^2 + y^2 == 4, x^3 - y == 1}, {x, y}]]	value	6
+Length[NSolve[{x^2 + y^2 == 4, x^3 - y == 1}, {x, y}, Reals]]	value	2
+Length[NSolve[{x^2 + y^2 == 5, x*y == 2 + y}, {x, y}]]	value	4
