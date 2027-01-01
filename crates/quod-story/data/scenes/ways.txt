@@ -66,6 +66,7 @@ say {A:thing} [drives|rides|walks|runs|goes|sails|flies|travels / starts|leaves|
 say {t:time} later {B:thing} [follows|starts|leaves|sets_off / drives|rides|goes|runs after him|her|it] ({A:thing}) (him|her|it) at {q:speed} => role first A; role later B; known a; new w; b = q; d = a * t; test b > a; w = b - a
 say {B:thing} [follows|starts|leaves|sets_off] {t:time} later at {q:speed} => role later B; known a; new w; b = q; d = a * t; test b > a; w = b - a
 set meet = [ meet / meet each other / pass each other ]
+say {n:n} {K:kind} @go (at the same time) from {_:kind} {x:len} apart and @go <toward> <at> {p:speed} and (at) {q:speed} => test n = 2; role kinds K; new w; d = x; a = p; b = q; w = p + q
 ask when|after_how_long|after_how_many_hours|after_how_many_minutes do <two> <meet> => role one A; role other B; role kinds K; test w > 0; test d > 0; d / w
 ask how_long (does it take|is it) until <two> <meet> => role one A; role other B; role kinds K; test w > 0; test d > 0; d / w
 ask how_far (has|does) the first (one / the first {K:kind}) (gone|walked|ridden|driven|walk|go|ride|drive|travelled) when they <meet> => role kinds K; test w > 0; test d > 0; a * d / w

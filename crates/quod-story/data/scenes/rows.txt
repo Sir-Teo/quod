@@ -133,6 +133,8 @@ say a square (room|garden|field|tile|plate|table) has an area of {q:area} => new
 say {W:thing} is|stands {z:len} deep|high in {A:thing} (of) {x:len} by {y:len} => role form A; role stuff W; c = z; a = x; b = y; vol = x * y * z
 say {A:thing} has edges of {x:len} (each) => role cube A; e = x
 say the edge of {A:thing} is {x:len} (long) => role cube A; e = x
+say a square {_:kind} has an area of {q:area} => new e; s = q; e = root(s)
+say {A:thing} (is) {x:len} long|wide and {y:len} wide|high (and rectangular) => role form A; new a; a = x; b = y; s = x * y
 ask what is its|the area ( of {A:thing} ) => role form A; new cost; s
 ask how (big|large) is it|{A:thing} => role form A; new cost; new vol; s
 ask what is the price per square_metre|m2|m² => cost / in(s, square_metre)
@@ -141,10 +143,14 @@ ask what is|are its|the side|edge|sides => e
 ask how_much wire is needed for all edges => 12 * e
 ask how_long are all edges together => 12 * e
 ask how_many litres is that|it => vol * 1000 * litre / (metre * metre * metre)
+ask how_long is the fence|edge|border|rope|ribbon|hedge (all) around|round ( it / {A:thing} ) => role form A; known a; 2 * (a + b)
+ask how_long is one|a|each side (of {_:thing}) => e
 read A garden is 10 m long and half as wide. What is its area? => 50 square metres
 twin A garden is 10 m long and 4 m narrower. What is its area? => 60 square metres
 read A square has the same area as a rectangle of 4 by 9 cm. What is its side? => 6 cm
 read A square room has an area of 36 m². How long is its wall? => 6 m
+read A rectangular garden is 18 m long and 12 m wide. How long is the fence around it? => 60 m
+read A square field has an area of 225 square metres. How long is one side? => 15 m
 read A cube has edges of 4 cm. How much wire is needed for all edges? => 48 cm
 read A rectangle 4 by 6 is doubled in both sides. What is its area? => 96
 refuse A square room has an area of 30 m². How long is its wall? => no plain number

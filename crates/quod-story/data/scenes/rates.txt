@@ -26,6 +26,9 @@ say [ {_:thing} has / there is|are|was ] {x:q} (of) ({K:kind}) => new h; role st
 say [ {_:thing} has / there is|are|was ] {x:n} {K:kind} => new h; role stuff K; h = x
 say {_:thing} (of {_:kind}) is|has {x:len} ( long / of {_:kind} ) => new h; h = x
 say {_:thing} [bakes|makes|cooks|builds|sews|knits|produces] {k:n} {P:kind} => known u; new n; role goods P; n = k
+say {_:thing} ~water|feed|fill|give|serve|pour|bake|wash|paint|cover {k:n} {P:kind} with {x:q} (of {K:kind}) each => new u; new n; role goods P; role stuff K; u = x; n = k
+say {_:thing} ~load|carry|lift|pack|move {k:n} {P:kind} => known u; new n; role goods P; n = k
+say (a|one|each|every) {P:kind} ~weigh {x:mass} => new u; role goods P; u = x; mark weight_too
 ask how_much|how_many|what ({K:kind}) (is|are) @does|is|are {_:thing} (<need>|needed) (have to) (<need>) for {k:n} {P:kind} => role stuff K; role goods P; new h; new n; u * k as K
 ask how_much|how_many ({K:kind}) @does {k:n} {P:kind} <need> => role stuff K; role goods P; new h; new n; u * k as K
 ask how_much|how_many ({K:kind}) is|are (needed|used) (for) {k:n} {P:kind} (needed|used) => role stuff K; role goods P; new h; new n; u * k as K
@@ -35,6 +38,10 @@ ask how_many {P:kind} can|could|does|will {_:thing} (bake|make|cook|build|sew|kn
 ask how_much|how_many ({K:kind}) is|are left (over) => role stuff K; known h; known n; test h >= u * n; h - u * n as K
 ask how_much|how_many ({K:kind}) does {_:thing} (still) have (left) after {k:n} {P:kind} => role stuff K; role goods P; known h; new n; test h >= u * k; h - u * k as K
 ask how_many {P:kind} can {_:thing} (bake|make|cook|build|sew|knit|produce|fill|get|cut) and how_many {K:kind} are|is|does|remain|will (he|she|it|they) (have|be) left (over) => role goods P; role stuff K; known h; down(h / u), h - u * down(h / u)
+ask how_much|how_many ({K:kind}) @does [ he|she|it|they|i|we / {_:thing} ] use|need|give|pour|eat ( in_all|altogether ) => new h; known n; role stuff K; u * n as K
+ask how_many {U:unit} is that|it (in_all|altogether|together) => known n; new h; u * n as U
+ask how_much is that|it (in_all|altogether|together) => known n; new h; u * n
+ask how_much|what does|do that|it|they|the_load weigh (in_all|altogether|together) => known n; new h; u * n
 read A baker uses 250 g of flour for one loaf. How much flour does he need for 12 loaves? => 3,000 g
 twin A baker uses 250 g of flour for two loaves. How much flour does he need for 12 loaves? => 1,500 g
 read A bench seats 4 people. How many people can sit on 15 benches? => 60
@@ -44,6 +51,8 @@ read A roll of tape is 20 m long. Jo uses 1.5 m for each of 9 parcels. How much 
 read A cook has 20 eggs. Every cake needs 3 eggs. How many cakes can he bake and how many eggs are left? => 6, 2
 read There are 50 eggs. A box holds 12 eggs. How many boxes can she fill? => 4
 refuse A baker uses 250 g of flour for one loaf. How much sugar does he need for 12 loaves? => sugar is no flour
+read A gardener waters 24 roses with 3 litres each. How much water does he use? => 72 litres
+read Every box weighs 2.5 kg. A lorry loads 180 boxes. How many kilograms is that? => 450
 refuse A cook needs 3 eggs for one cake. How many eggs does he need for 4 pies? => pies are no cakes
 
 scene so many of them use so much in that time

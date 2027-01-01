@@ -58,7 +58,8 @@ name d = those who are not there
 whole n a d
 loose a
 set grp = [ a|the|one|our|my|this {_:thing} (of|has|have|with) / there are / in a|the|one|our|my {_:thing} (there) (are|of) / of ]
-set all = pupils|students|children|people|members|guests|kids|visitors|players|teachers|workers|employees|passengers
+set all = pupils|students|children|people|members|guests|kids|visitors|players|passengers
+set staff = workers|employees|teachers
 set ill = [ ill|absent|sick|missing|away / not there ] ( today )
 say <grp> {t:n} (@all) (,) (and) ( has|have|with|there_are ) {b:n} (are) {K:kind} => new n; new a[K]; n = t; a[K] = b; a[^K] = n - b
 say <grp> {t:n} (@all) (,) (and) ( has|have|with|there_are|are ) {p:part} (of_them) (are) {K:kind} => new n; new a[K]; n = t; a[K] = p * n; a[^K] = n - a[K]
@@ -71,7 +72,7 @@ say (there are) {b:n} (of_them) (are) {K:kind} => known a[K]; a[K] = b
 say <grp> {t:n} (@all) (has|with) {m:n} more {K:kind} than {L:kind} => new n; differ K L; n = t; a[^L] = a[L] + m; a[K] + a[L] = n
 say {b:n} (of the) {K:kind} are <ill> => new d; role ill K; d = b
 say there are {m:n} more {K:kind} than {L:kind} => known n; new a; differ K L; a[^L] = a[L] + m; a[K] + a[L] = n
-ask how_many (@all) (are) (there) ( in {_:thing} / in all ) => new d; n as whole
+ask how_many (pupils|students|children|people|members|kids) (are) (there) ( in {_:thing} / in all ) => new d; n as whole
 ask how_many {K:kind} (are) (there) ( in {_:thing} / in all ) => new d; known a[K]; a[K] as K
 ask how_many more {K:kind} than {L:kind} (are) (there) (in {_:thing}) => new d; differ K L; a[K] - a[L] as K
 ask how_many {K:kind} are [here|present / there today / present|here today] => known d; role ill K; a[K] - d as K

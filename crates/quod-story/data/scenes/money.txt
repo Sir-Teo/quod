@@ -1,5 +1,5 @@
 scene a value that goes up and down
-about % percent half halved doubled third quarter fifth tenth 1/2 1/3 1/4 1/5 1/10 2/3 3/4 double doubles halves triples doubling
+about % percent half halved doubled third quarter fifth tenth 1/2 1/3 1/4 1/5 1/10 2/3 3/4 double doubles halves triples doubling percentage
 name v = the value
 name g = the factor for each time
 name t = the time for that
@@ -73,6 +73,9 @@ say {T:every} {A:thing} {c:ch} => role it A; g = c; t = T
 say the number of {K:kind} {c:ch} {T:each} => role counted K; g = c; t = T
 say there are {a:amt} (of them) (now|today / at first / at the start / at the beginning) => new v; v = a
 say on monday|tuesday|wednesday|thursday|friday|saturday|sunday <price> has|weighs|is {m:amt} => new v; v = m
+say the number of {K:kind} (in {_:thing}) ~rise|increase|climb|grow from {a:amt} to {b:amt} => role counted K; test b > a; new v; v = a; v := b
+say the number of {K:kind} (in {_:thing}) ~fall|drop|sink|decrease|shrink from {a:amt} to {b:amt} => role counted K; test b < a; new v; v = a; v := b
+say {_:who} ~buy {A:thing} for {a:money} and ~sell it|them for {b:money} => role it A; new v; v = a; v := b
 set state = ( now|then|worth|left|cost|altogether|high|tall|long|together / in the end / at the end / after that )
 set does = is|does|do|will|are|would
 set ask = what|how_much|how_tall|how_high|how_long|how_heavy|how_many
@@ -93,6 +96,10 @@ ask by how_many percent did <it> fall|drop|sink|decrease|shrink => role it A; mo
 ask how_many|how_much percent [did <it> lose / cheaper is <it> / less is <it> / did <it> fall|drop] => role it A; moved v; test v < old(v); 1 - v / old(v) as percent
 ask <ask> ( <does> ) ( <it> ) ( <does> ) <verb> (there|high|tall|left) after|in {n:time} => role it A; known g; v * pow(g, in(n, t))
 ask <ask> ( {K:kind} ) (<does>) ( there|left / <it> ) after|in {n:time} => role it A; known g; v * pow(g, in(n, t)) as K
+ask by what percentage|percent did ( it / {A:thing} ) rise|increase|grow|climb => role it A; moved v; test v > old(v); v / old(v) - 1 as percent
+ask by what percentage|percent did ( it / {A:thing} ) fall|drop|sink|decrease|shrink => role it A; moved v; test v < old(v); 1 - v / old(v) as percent
+ask what|how_many percentage|percent does|did (he|she) lose => moved v; test v < old(v); 1 - v / old(v) as percent
+ask what|how_many percentage|percent does|did (he|she) gain|make|earn => moved v; test v > old(v); v / old(v) - 1 as percent
 read A price of 300 euros goes up 10% and then drops 20%. What is it now? => 264 euros
 twin A price of 300 euros drops 10% and then goes up 20%. What is it now? => 324 euros
 read After a 10% raise I earn 3300. What did I earn before? => 3000
@@ -101,6 +108,8 @@ read I got a 5% raise and now earn 2100 euros. What did I earn before? => 2000 e
 read A salary of 2000 rises by 5% each year. What is it after 2 years? => 2205
 twin A salary of 2000 falls by 5% each year. What is it after 2 years? => 1805
 read A share is worth 60 euros. It rises by 20% and then sinks by 10%. What is it worth now? => 64.80 euros
+read The number of visitors rose from 400 to 460. By what percentage did it rise? => 15 percent
+read Olaf buys a phone for 250 euros and sells it for 200 euros. What percentage does he lose? => 20 percent
 read 80 mg lose 50% every hour. How much is left after 3 hours? => 10 mg
 twin 80 mg lose 25% every hour. How much is left after 2 hours? => 45 mg
 read The number of bacteria doubles every 2 hours. There are 300 now. How many after 8 hours? => 4800

@@ -98,3 +98,103 @@ ask what|how_much does that|it cost at {m:money} per|a|for_one kwh|kilowatt_hour
 ask what|how_much does that|it cost => known t; known k; p * in(t, hour) / 1000 * k
 read A cooker uses 2 kW. It runs 3 hours. What does that cost at 0.30 euros per kWh? => 1.80 euros
 read A lamp uses 60 watts. How much energy does it use in 5 hours? => 300
+
+scene it starts and it takes so long
+about starts leaves takes lands arrive arrives start begins
+name f = when it starts
+name t = how long it takes
+name g = when it is over
+set it = [ he|she|it|they|i|we|you / {_:thing} ]
+set go = [ ~start|leave|depart|begin|set_off / takes|took off ]
+set come = ~arrive|land|end|finish|get_there
+say <it> <go> at {c:clock} => new f; f = c
+say <it> <go> at {c:clock} and ~ride|drive|walk|travel|run|last|take|fly|cycle|work|play (for) {x:time} => new f; f = c; t = x
+say <it> ~ride|drive|walk|travel|run|last|take|fly|cycle|work|play (for) {x:time} => known f; new t; t = x
+say <it> <go> at {c:clock} and <come> at {d:clock} => new f; f = c; g = d
+ask when|what_time does|do|did|will|is|are <it> (arrive|end|finish|there|back|land|over|stop) => known t; f + t as clock
+ask how_long is|was|does|did <it> (take|last) => known g; gap(f, g)
+read A cyclist starts at 9:40 and rides for 2 hours 35 minutes. When does he arrive? => 12:15
+twin A cyclist starts at 9:40 and rides for 2 hours 5 minutes. When does he arrive? => 11:45
+read A plane takes off at 22:45 and lands at 1:20. How long is the flight? => 155 minutes
+refuse A cyclist starts at 9:40. When does he arrive? => how long he rides
+
+scene mixed
+about mixture mixed mix blend
+name m = how much of it there is
+name t = what all of it costs
+set tog = ( in_all|altogether|together )
+mass: {x:mass} => x
+say a mixture of {x:mass} (of) {A:kind} at {p:money} a|per|each|for_one kg|kilo and {y:mass} (of) {B:kind} at {q:money} a|per|each|for_one kg|kilo (is made) => differ A B; m = x + y; t = (x * p + y * q) / kilogram
+say {_:who} ~mix {x:mass} (of) {A:kind} at {p:money} a|per|each|for_one kg|kilo with|and {y:mass} (of) {B:kind} at {q:money} a|per|each|for_one kg|kilo => differ A B; m = x + y; t = (x * p + y * q) / kilogram
+ask what|how_much does {x:mass} of (the|this) mixture|mix|blend cost => t / m * x
+ask what|how_much does the|this mixture|mix|blend cost (in all) => t
+ask how_much does the|this mixture|mix|blend weigh => aside; m
+read A mixture of 2 kg of nuts at 9 euros a kg and 3 kg of raisins at 4 euros a kg is made. What does 1 kg of the mixture cost? => 6 euros
+
+scene forward and back every day
+about night day climbs slides
+name u = how far it gets in one day and night
+set crawl = climbs|crawls|walks|moves|goes
+set back = [ slides|slips|falls back|down ]
+say {_:thing} @crawl (up) {x:len} in|during|by the|each|every day and <back> {y:len} at|in|during night|the_night|each_night => test x > y; u = x - y
+say {_:thing} @crawl (up) {x:len} (each|every|a|by) day and <back> {y:len} (each|every|at|by) night => test x > y; u = x - y
+ask how_far|how_high (up) is|has it (got|come|climbed) (up) after {n:n} days and nights => n * u
+ask how_far|how_high (up) is|has it (got|come|climbed) (up) in {n:n} days and nights => n * u
+read A snail climbs 30 cm in the day and slides back 10 cm at night. How far is it up after 4 days and nights? => 80 cm
+
+scene the mean
+about average mean
+name s = all of them together
+name k = how many there are
+set what = [ his|her|the|my average|mean / the average|mean number|score|height|weight|age|result|temperature|price (of {_:kind}) ]
+v: {x:n} => x
+v: {x:mass} => x
+v: {x:len} => x
+v: {x:temp} => x
+v: {x:money} => x
+say {_:who} (throws|rolls a dice|die {n:n} times and) gets|scores|has|throws|rolls {x:n} , {y:n} and {z:n} (points) => test or(n, 3) = 3; s = x + y + z; k = 3
+say {_:who} gets|scores|has|throws|rolls {x:n} , {y:n} , {z:n} and {w:n} (points) => s = x + y + z + w; k = 4
+say {_:who} gets|scores|has {x:n} and {y:n} (points) => s = x + y; k = 2
+say <what> after|of|in {n:n} {_:kind} is {x:v} => k = n; s = n * x
+ask what|how_much is <what> => new mean; s / k
+ask what (score|result|mark) do|does i|he|she|{_:who} need in|for the {m:nth} (one|{_:kind}) for|to_get|to_have (an average of) {y:v} => test m = k + 1; m * y - s
+ask how_many|what are they|all together|in_all => s
+read Kai throws a dice 3 times and gets 4, 6 and 2. What is the average? => 4
+read My average after 4 tests is 80. What do I need in the fifth for 82? => 90
+twin My average after 3 tests is 80. What do I need in the fourth for 82? => 88
+
+scene shared by all of them
+about share shares shared split splits equally same each
+name t = what there is
+name n = how many share it
+q: {x:n} ({_:kind}) => x
+q: {x:money} => x
+q: {x:mass} => x
+q: {x:len} => x
+q: {x:vol} => x
+set eq = ( equally|evenly|fairly / in equal parts )
+say a group|family|party|team of {k:n} ({P:kind}) pays|has|gets|wins|collects {x:q} (for {_:thing}) => role crew P; t = x; n = k
+say a|the class|team|group|club collects|wins|has|gets {x:q} => t = x
+say {_:thing} costs|is {x:q} => t = x
+say {_:who} has|have {x:q} => t = x
+say (the) {k:n} {P:kind} share|split (the) bill|it|them|cost|money|{_:kind} <eq> => role crew P; known t; new n; n = k; mark even
+say they|we share|split (the) bill|it|them|cost|money <eq> => known n; mark even
+say each of (the) {k:n} {P:kind} gives|gets|pays|has the same (amount) => role crew P; known t; new n; n = k; mark even
+say [he|she|i / {_:who}] and his|her|my {k:n} {_:kind} share|split them|it|{_:thing} <eq> => known t; new n; n = k + 1; mark even
+ask how_much|how_many|what ({_:kind}) does|do each|one|every ( one|person|child|of_them / {P:kind} ) give|get|pay|have => role crew P; marked even; t / n
+read A group of 7 friends pays 91 euros for dinner. They share the bill equally. How much does each pay? => 13 euros
+read A class collects 84 euros. Each of the 21 pupils gives the same. How much does each give? => 4 euros
+read Kian has 18 cookies. He and his 2 sisters share them equally. How many cookies does each child get? => 6
+read A meal costs 48 euros. Four friends share the bill equally. How much does each friend pay? => 12 euros
+refuse A group of 7 friends pays 91 euros for dinner. How much does each pay? => in equal parts or not
+
+scene boxes with the same number in each
+settles whether each has that or all together is open
+about boxes packs bags box packets
+name n = how many are in one
+set has = have|contain|hold
+say {k:n} {B:kind} (of {_:kind}) @has {x:n} {K:kind} => role box B; role good K; n = x / k; assume Each of them holds as many as every other one.
+ask how_many {K:kind} are|is (there) in {k:n} {B:kind} => role box B; role good K; n * k as whole
+ask how_many {K:kind} do|does {k:n} {B:kind} have|contain|hold => role box B; role good K; n * k as whole
+read Six boxes of chalk have 72 pieces. How many pieces are in 10 boxes? => 120
+twin Six boxes of chalk have 72 pieces. How many pieces are in 11 boxes? => 132

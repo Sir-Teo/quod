@@ -167,7 +167,10 @@ pub(crate) fn text(w: &World, a: &Ask, r: &Rat) -> Option<String> {
             let small = w.units.iter().filter(|u| u.dims == a.val.dims && !u.dims.contains_key("money") && !u.dims.contains_key("time")).find(|u| (r / &u.size).is_int());
             // A way at so many km/h is told in km; 0.3 m of a ribbon of 180 cm in cm
             let way = (a.val.dims == dim("len") && small.is_none()).then(|| w.units.iter().any(|u| u.name == "km/h")).filter(|x| *x).and_then(|_| crate::words::book().unit("km").first());
-            let u = a.unit.as_ref().or(small).or(way).or(seen);
+            // Six men need five days, so four need 7.5 days: a day of work has no 24 hours
+            let mut times = w.units.iter().filter(|u| u.dims.contains_key("time") && u.dims.len() == 1).peekable();
+            let day = (a.val.dims == dim("time") && *r > int(1440) && times.peek().is_some() && times.all(|u| u.size >= int(1440))).then(|| crate::words::book().unit("day").first()).flatten();
+            let u = a.unit.as_ref().or(day).or(small).or(way).or(seen);
             let n = say::amount(r, &a.val.dims, u, &w.money);
             let k = Kind { noun: a.noun.clone(), marks: vec![] };
             // "7 cakes", though cake can also be weighed

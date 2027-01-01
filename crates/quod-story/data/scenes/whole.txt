@@ -85,6 +85,9 @@ say <on2> (<who> <do>) {x:n} more|further ({K:kind}) (than on|in {E:date}) => ro
 say <on2> (<who> <do>) {x:n} fewer|less ({K:kind}) (than on|in {E:date}) => role who A; role good K; known l; new a[D]; a[D] = or(a[E], l) - x; l := or(a[E], l) - x
 say <on2> (<who> <do>) as many|much|far|long as on both days ( together ) => role who A; test count(a) = 2; new a[D]; a[D] = sum(a)
 say (<who> <do>) as many|much|far|long <on2> as on both|the other days ( together ) => role who A; test count(a) = 2; new a[D]; a[D] = sum(a)
+say (<who> <do>) {p:part} fewer|less (than on|in {E:date}) <on2> => role who A; known l; new a[D]; a[D] = or(a[E], l) * (1 - p); l := or(a[E], l) * (1 - p)
+say (<who> <do>) {p:part} more (than on|in {E:date}) <on2> => role who A; known l; new a[D]; a[D] = or(a[E], l) * (1 + p); l := or(a[E], l) * (1 + p)
+say <who> <do> {x:q} before {D:date} => role who A; new a[D]; a[D] = x; l := x
 set does = does|do|did|has|have|were|are|was|is
 set verb = ( read|sell|sold|run|walk|drive|eat|eaten|bake|save|earn|pick|collect|ride|cycle|write|swim|make|drink|spend|get|play|work|learn|plant|find|catch|cook|count|there )
 ask how_many|how_much|how_far|how_long ({K:kind}) (@does) (<who>) <verb> <all> => role who A; role good K; test count(a) > 1; sum(a) as K
@@ -97,6 +100,7 @@ twin A shop sells 45 shirts on Monday, twice as many on Tuesday and 20 fewer tha
 read Sara reads 20 pages on Monday, 30 on Tuesday and on Wednesday as many as on both days together. How many pages in all? => 100
 read Jill reads 40 pages on Friday, twice as many on Saturday and none on Sunday. How many pages does she read? => 120
 read Ben ran 5 km on Monday and 3 km more on Tuesday. How far did he run on Tuesday? => 8 km
+read A bakery sells 120 rolls before noon and a third fewer in the afternoon. How many rolls does it sell in the afternoon? => 80
 refuse Jill reads 40 pages on Friday and twice as many on Saturday. How many pages does she read on Sunday? => nothing said of Sunday
 
 scene a part that is told

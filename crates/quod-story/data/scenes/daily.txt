@@ -24,7 +24,7 @@ e: {a:up} (,) and|but|while {b:do} => a - b
 e: {b:do} (,) and|but|while {a:up} => a - b
 e: {x:amt} <new> are|is @gone => 0 - x
 e: {x:amt} <new> are|is @come => x
-e: {x:amt} flow|flows|run|runs|leak|leaks|drip|drips|evaporate|evaporates (out|away) <from> => 0 - x
+e: {x:amt} flow|flows|run|runs|leak|leaks|evaporate|evaporates (out|away) <from> => 0 - x
 e: {x:amt} flow|flows|run|runs|drip|drips in|into (it|{_:thing}) => x
 e: {x:n} ({_:kind}) leave|die|move_away <from> => 0 - x
 e: {x:n} ({_:kind}) arrive|come|join|move_in|are_born <from> => x
@@ -56,7 +56,7 @@ set gone = empty|gone|used_up|eaten_up|over|burnt_down|sold_out|finished
 set wait = [ how_long / after what|how_much time / when ]
 ask how_many|how_much ({K:kind}) (@does) <left> (<who>) <left> (<left>) after|in {n:time} => role whose A; known r; v + r * n as K
 ask how_long|how_high|how_tall|how_deep|how_old is <who> after|in {n:time} => role whose A; known r; v + r * n
-ask how_many|how_much {K:kind} are|is in {_:thing} after|in {n:time} => known r; v + r * n as K
+ask how_many|how_much ({K:kind}) are|is (left) in {_:thing} after|in {n:time} => known r; v + r * n as K
 ask how_many|how_much|what does <who> have|hold|contain|weigh after|in {n:time} => role whose A; known r; v + r * n
 ask how_long does|do|will|can <who> last => role whose A; test r < 0; v / (0 - r)
 ask how_long do|does {_:thing} last <who> => role whose A; test r < 0; v / (0 - r)
@@ -76,6 +76,8 @@ ask <wait> is|are|will|does <who> (be) half (as) long|full|empty|gone|high|burnt
 ask (after) how_many {U:unit} is|are|will|does <who> (be) half (as) long|full|empty|gone|high|burnt => role whose A; test r < 0; test down(v / 2 / (0 - r) / u) = v / 2 / (0 - r) / u; v / 2 / (0 - r) as U
 ask <wait> does|do|can|will <who> (have) [the money / enough (money) / buy it / afford it / have it] => role whose A; test (g - or(v, 0)) / r > 0; assume The saving starts with nothing, if nothing else is said.; (g - or(v, 0)) / r
 ask (after) how_many {U:unit} does|do|can|will <who> (have) [the money / enough (money) / buy it / afford it / have it / need (for it|that) / have to save] => role whose A; test (g - or(v, 0)) / r > 0; up((g - or(v, 0)) / r / u) * u as U
+ask after how_many {U:unit} does|do|will <who> have {m:amt} => role whose A; new v; test r > 0; assume There is nothing at first, for nothing else is said.; test down(m / r / u) = m / r / u; m / r as U
+ask when does|do|will <who> have {m:amt} => role whose A; new v; test r > 0; assume There is nothing at first, for nothing else is said.; m / r
 read A shop has 40 bikes. It sells 5 a day and gets 2 new ones a day. How many after 4 days? => 28
 twin A shop has 40 bikes. It sells 5 a day and gets 3 new ones a day. How many after 4 days? => 32
 read A candle 20 cm long burns 2 cm an hour. After how many hours is it half as long? => 5 hours
@@ -86,6 +88,9 @@ twin A tank with 100 l loses 5 l an hour. How long until it is empty? => 20 hour
 read Ben has 10 apples. He buys 4 more each day for 3 days. How many has he? => 22
 read Tom has 20 euros. He saves 5 euros a week. When does he have 90 euros? => 14 weeks
 read Each week Tom gets 10 euros and spends 6. How much does he have after 8 weeks? => 32 euros
+read Mira saves 15 euros a month. After how many months does she have 165 euros? => 11 months
+read A tank contains 150 litres. 12 litres flow out every minute. How much is in the tank after 5 minutes? => 90 litres
+read A baby weighs 3.4 kg. It gains 200 g a week. How much does it weigh after 4 weeks? => 4.2 kg
 refuse A shop has 40 bikes. It sells 5 a day and gets 2 new ones a day. How many does it sell? => something else is asked
 refuse A shop has 40 bikes. It sells 7 a day. How many days does it last? => it does not come out even
 

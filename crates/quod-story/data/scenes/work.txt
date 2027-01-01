@@ -57,14 +57,17 @@ say (when it is full) (,) ({_:thing}) <out> <thing> in {s:time?} => role work T;
 say {T:thing} (@do) fills in {t:time} and empties in {s:time?} => role work T; r[one] = 1 / t; r[drain] = 0 - 1 / s
 say <one> fills {T:thing} in {t:time} (,) (and) {_:thing} <out> it in {s:time?} => role kinds K; role one A; role work T; r[one] = 1 / t; r[drain] = 0 - 1 / s
 say {T:thing} holds {v:vol} => aside; role work T; vol = v
+say {T:thing} is|are filled|emptied|painted|built|dug by a|an|one {_:kind} in {t:time} and by another|a_second (one|{_:kind}) in {s:time} => role work T; new r; r[one] = 1 / t; r[two] = 1 / s
 set all = [ both|they (of_them) ({K:kind}) / the two ({K:kind}) / {A:thing} and {B:thing} ]
 ask how_long <can> <all> <need> (together) (to @do <thing>) => role kinds K; role one A; role other B; role work T; test count(r) >= 2; new r[drain]; 1 / sum(r)
+ask how_long <can> <all> together <need> (to @do <thing>) => role kinds K; role one A; role other B; role work T; test count(r) >= 2; new r[drain]; 1 / sum(r)
 ask how_long <can> <all> <need> to @do <thing> together => role kinds K; role one A; role other B; role work T; test count(r) >= 2; new r[drain]; 1 / sum(r)
 ask how_long <can> it take (them|both) (together) (to @do <thing>) (together) => role work T; test count(r) >= 2; new r[drain]; 1 / sum(r)
 ask how_long together => test count(r) >= 2; new r[drain]; 1 / sum(r)
 ask how_long (<can> it take) (to fill) ({T:thing}) (it) with the plug|drain out|open => role work T; known r[drain]; test sum(r) > 0; 1 / sum(r)
 ask how_long <can> it take to fill <thing> [ if|when both are|run open / if|when both run / with both open ] => role work T; known r[drain]; test sum(r) > 0; 1 / sum(r)
 read A worker paints a room in 6 hours, his friend in 3. How long together? => 2 hours
+read A pool is filled by a pump in 6 hours and by another in 3 hours. How long do both together need? => 2 hours
 read A tank holds 240 litres. One pipe fills it in 6 hours, another in 3 hours. How long do both need together? => 2 hours
 read A bath fills in 12 minutes and empties in 18 minutes. How long to fill with the plug out? => 36 minutes
 twin A bath fills in 12 minutes and empties in 20 minutes. How long to fill with the plug out? => 30 minutes

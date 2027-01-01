@@ -64,9 +64,11 @@ say {_:who} have|has {k:n} {A:kind} and {x:q} => role it A; c := k * c; v = x
 say {x:q} are|is (already) @load => known c; v := or(v, 0) + x
 say there are (already) {x:q} (in it|on_it|on_board) => known c; v := or(v, 0) + x
 say {_:who} ~load|put|pack (in) {x:q} (in|on_it|into_it) => known c; v := or(v, 0) + x
+say {x:q} are|is on|in it => known c; v := or(v, 0) + x
 ask how_much|how_many more ({K:kind}) can|could|will|does it|{A:thing}|they carry|hold|take|fit => role it A; test c >= v; c - v as K
 ask how_much|how_many more ({K:kind}) fit|fits|can (be loaded) (in|on) (it|them) => test c >= v; c - v as K
 read A van can carry 900 kg. 7 boxes of 80 kg are loaded. How much more can it carry? => 340 kg
 twin A van can carry 900 kg. 8 boxes of 80 kg are loaded. How much more can it carry? => 260 kg
 read A shelf holds 25 books. I have 4 shelves and 87 books. How many more books fit? => 13
+read A bridge can carry 3 tonnes. Two cars of 1200 kg are on it. How much more can it carry? => 600 kg
 refuse A van can carry 500 kg. 7 boxes of 80 kg are loaded. How much more can it carry? => too much on it

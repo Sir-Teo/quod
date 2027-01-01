@@ -114,6 +114,8 @@ ask how old will they be together in {y:n} <years> => test count(a) = 2; sum(a) 
 ask how old will {A:thing} be when {B:thing} is {n:n} <aged> => differ A B; a[A] + n - a[B]
 ask how old was {A:thing} when {B:thing} was {n:n} <aged> => differ A B; a[A] + n - a[B]
 ask in how many years will {A:thing} be {k:times} as old as {B:thing} => differ A B; test a[A] > k * a[B]; (a[A] - k * a[B]) / (k - 1) as year
+ask in how_many <years> will they|both be {n:n} together => test count(a) = 2; test n > sum(a); (n - sum(a)) / 2 as whole
+ask in how_many <years> will they|both together be {n:n} => test count(a) = 2; test n > sum(a); (n - sum(a)) / 2 as whole
 read Tom is 4 years younger than twice Ann's age. Ann is 11. How old is Tom? => 18
 twin Tom is 4 years older than twice Ann's age. Ann is 11. How old is Tom? => 26
 read Mum is 41, that is 5 years more than 4 times my age. How old am I? => 9

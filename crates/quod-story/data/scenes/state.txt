@@ -49,6 +49,10 @@ say (then) ~throw|sell|give|eat|return|take the {X:phrase} ones|{K:kind} (away|b
 say (then) {A:thing} ~throw|sell|give|eat|return|take the @bad ones|{K:kind} (away|back|out) ( to {_:thing} ) => by A; known b[bad]; role good K; n := n - b[bad]; b[bad] := 0 * n
 say (then) ~throw|sell|give|eat|return|take the @bad ones|{K:kind} (away|back|out) ( to {_:thing} ) => by last; known b[bad]; role good K; n := n - b[bad]; b[bad] := 0 * n
 say the others|rest are|is packed|put in {_:kind} of {s:n} => known b; z = s; r = n - sum(b)
+say {_:thing} has {a:n} {X:phrase} , {c:n} {Y:phrase} and {d:n} {Z:phrase} {K:kind} => new n; role good K; differ X Y; differ Y Z; differ X Z; n = a + c + d; b[X] = a; b[Y] = c; b[Z] = d
+say (in|on|at {_:thing}) there are {a:n} {X:phrase} , {c:n} {Y:phrase} and {d:n} {Z:phrase} {K:kind} => new n; role good K; differ X Y; differ Y Z; differ X Z; n = a + c + d; b[X] = a; b[Y] = c; b[Z] = d
+say in|on|at {_:thing} are {a:n} {X:phrase} , {c:n} {Y:phrase} and {d:n} {Z:phrase} {K:kind} => new n; role good K; differ X Y; differ Y Z; differ X Z; n = a + c + d; b[X] = a; b[Y] = c; b[Z] = d
+say (in|on|at {_:thing}) there are {a:n} {X:phrase} , {c:n} {Y:phrase} and {d:n} {Z:phrase} (ones) => new n; differ X Y; differ Y Z; differ X Z; n = a + c + d; b[X] = a; b[Y] = c; b[Z] = d
 ask how_many ({K:kind}) (are|is|does|do|has|have|did) ( there / <thing> have|buy|get|plant ) ( left|now|altogether ) <place> => role good K; n as whole
 ask how_many {X:phrase} (ones|{K:kind}) (are|is|does|do|has|have) ( there / <thing> have ) ( left|now|altogether ) => role good K; known b[X]; b[X] as whole
 ask how_many @bad (ones|{K:kind}) (are|is|does|do|has|have) ( there / <thing> have ) ( left|now|altogether ) => role good K; known b[bad]; b[bad] as whole
@@ -61,6 +65,7 @@ ask how_many ({K:kind}) (of_them) can (still) be used|sold|eaten => role good K;
 ask how_many ({K:kind}) (of_them) are|is not {X:phrase} => role good K; known b[X]; test count(b) = 1; n - b[X] as whole
 ask how_many flowers|plants does|do <thing> get|have => known b[bad]; n - b[bad] as whole
 ask how_many full {_:kind} (are|is) (there) => known z; down(r / z) as whole
+ask how_many ({K:kind}) (of_them) are|is not {X:phrase} => role good K; known b[X]; test count(b) = 3; n - b[X] as whole
 read A crate has 40 apples, of which 6 are bad. Dad throws the bad apples away and eats 2 good ones. How many apples are left? => 32
 twin A crate has 40 apples, of which 5 are bad. Dad throws the bad apples away and eats 2 good ones. How many apples are left? => 33
 read A crate has 40 apples, of which 6 are bad. How many good apples are there? => 34
@@ -68,6 +73,7 @@ read A bag has 24 sweets. Half of them are red. Tom eats 4 red sweets. How many 
 read A box contains 30 bulbs. 1 in 5 is broken. How many bulbs work? => 24
 read A hall has 15 rows of 14 chairs. A third of the chairs are broken. How many chairs can be used? => 140
 read From 40 eggs 6 break. The others are packed in boxes of 6. How many full boxes are there? => 5
+read In a bag there are 8 red, 5 blue and 7 green marbles. How many marbles are not blue? => 15
 read There are 20 birds on a wire. 5 birds are black. How many birds are on the wire? => 20
 refuse A crate has 40 apples, of which 6 are bad. How many red apples are there? => nothing said of red ones
 refuse There are 20 birds on a wire. 5 birds are black. How many white birds are there? => the others may be brown

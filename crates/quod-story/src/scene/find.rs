@@ -153,6 +153,8 @@ impl Finder<'_> {
             }
             return Some((k, of(all)));
         }
+        // "36 square metres"
+        if *d == dims_of("area").unwrap_or_default() && self.w(k) == "square" { if let Some(u) = unit_of(self.w(k + 1), &dim("len")) { return Some((k + 2, of(&n * &(&u.size * &u.size)))) } }
         // "at 12 and 18 km/h": the unit stands behind the last
         if self.num(i).is_some() && ["and", "by", "or", "to"].contains(&self.w(k)) && self.num(k + 1).is_some() { if let Some(u) = unit_of(self.w(k + 2), d) { return Some((k, of(&n * &u.size))) } }
         // "60 km an hour"
@@ -254,7 +256,7 @@ impl Finder<'_> {
         let name = b.is(key, "name") || !b.known_noun(last) && self.t.iter().any(|t| t.w == *key && t.cap);
         let person = name || self::person(key) || ["mr", "mrs", "ms", "dr"].iter().any(|t| key.starts_with(&format!("{t} ")));
         // "A caterer" and "a tower": words of no list, and either can be meant
-        let either = !name && !b.known_noun(last) && self::person(last);
+        let either = !name && ["baby", "child", "infant", "kid"].contains(&last) || !name && !b.known_noun(last) && self::person(last);
         Topic { key: key.into(), person, either, sex: sex(key), many: self.t.iter().any(|t| b.noun(&t.w).iter().any(|n| n.many && n.one == last)) }
     }
 }
