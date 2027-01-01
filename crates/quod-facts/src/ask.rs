@@ -743,6 +743,15 @@ fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Res
             a
         }))
     };
+    // "glucose (C6H12O6)": the same thing once more in brackets
+    if let Some((n, r)) = original.strip_suffix(')').and_then(|o| o.split_once(" (")) {
+        let one = |t: &str| one_thing(key, &t.to_lowercase(), t).ok().flatten();
+        if let (Some(a), Some(b)) = (one(n.trim()), one(r.trim())) {
+            if same(&a, &b) {
+                return done(fact(key, &a, ys.first().copied()));
+            }
+        }
+    }
     match one_thing(key, &words, &original) {
         Err(e) => return Some(Err(e)),
         Ok(Some(t)) => {
@@ -774,7 +783,17 @@ fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Res
             if ys.len() > 1 || span {
                 return Some(Err("Comparing over several years isn't available. Ask for one year, or for one country over time.".into()));
             }
-            return done(comparison(key, &found.into_iter().flatten().collect::<Vec<_>>(), ys.first().copied()));
+            // "calcium phosphate, Ca3(PO4)2" is one thing with two names, and nothing is compared with itself
+            let mut all: Vec<Thing> = vec![];
+            for t in found.into_iter().flatten() {
+                if !all.iter().any(|x| same(x, &t)) {
+                    all.push(t);
+                }
+            }
+            if let [t] = &all[..] {
+                return done(fact(key, t, ys.first().copied()));
+            }
+            return done(comparison(key, &all, ys.first().copied()));
         }
         if found.iter().any(Option::is_some) && (strong || compare) {
             let i = found.iter().position(Option::is_none)?;
@@ -844,6 +863,16 @@ fn split_list(w: &Words, a: usize, b: usize) -> Option<Vec<(String, String)>> {
     (2..=12).contains(&out.len()).then_some(out)
 }
 
+/// Two names of one thing: iron and Fe, water and H2O. Two countries are never one.
+fn same(a: &Thing, b: &Thing) -> bool {
+    match (a, b) {
+        (Thing::Country(a), Thing::Country(b)) => a.names[0] == b.names[0],
+        (Thing::Element(a), Thing::Element(b)) => a.name == b.name,
+        (Thing::Body(a), Thing::Body(b)) => a == b,
+        (Thing::Compound(a, _), Thing::Compound(b, _)) => a.text == b.text,
+        _ => false,
+    }
+}
 fn comparison(key: &str, ts: &[Thing], year: Option<i32>) -> Result<FactAnswer, String> {
     let facts: Vec<FactAnswer> = ts.iter().map(|t| fact(key, t, year)).collect::<Result<_, _>>()?;
     let name = |t: &Thing| match t {

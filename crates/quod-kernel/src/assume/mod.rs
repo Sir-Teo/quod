@@ -5,7 +5,7 @@ pub(crate) mod facts;
 use crate::arithmetic::{arith, digits};
 use crate::prov::Basis::*;
 use crate::registry::{attr::*, f, Function, Out, Package};
-use crate::{Cx, Stop};
+use crate::{Cx, Kind, Stop};
 use quod_expr::{flag, sym, Expr, Node, Sym};
 use std::cmp::Ordering;
 
@@ -49,6 +49,8 @@ fn element(cx: &mut Cx, a: &[Expr]) -> R {
     if let Some(v) = a[0].args_if(sym::ALTERNATIVES).or(a[0].args_if(sym::LIST)) {
         return Ok(Out::Eval(Expr::of(sym::AND, v.iter().map(|x| Expr::fn2(sym::ELEMENT, x.clone(), a[1].clone())).collect())));
     }
+    // A number or a list is no domain, and the question does not come back as if it had been answered
+    if a[1].is_number() || a[1].is_list() || a[1].as_str().is_some() { return cx.refuse(Kind::Input, format!("{} is not a domain such as Integers, Rationals, Reals, Complexes or Primes. The value at a place of a list is Part[list, place], and whether something is in a list says MemberQ[list, value]", a[1])) }
     Ok(cx.certain(&Expr::of(sym::ELEMENT, a.to_vec())).map_or(Out::Same, |b| Out::Done(Expr::bool(b))))
 }
 

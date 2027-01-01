@@ -7,9 +7,19 @@ use quod_expr::Expr;
 
 pub fn math(t: &str) -> Option<Expr> {
     let t = t.trim().replace('−', "-").replace(['′', '’'], "'");
-    if t.is_empty() || t.contains('=') { return None }
+    if t.is_empty() || t.contains('=') || prose(&t) { return None }
     // Unknown words come back as letters, and a letter without a value is refused later on
     quod_expr::parse_words(&t).ok()
+}
+/// A sentence and no formula, whose words would become a product of letters: "Newton's method", "three iterates to ten decimals".
+/// A stroke right before a letter is an apostrophe, and three words of a language do not stand side by side in an equation.
+fn prose(t: &str) -> bool {
+    let c: Vec<char> = t.chars().collect();
+    if c.windows(3).any(|w| w[0].is_alphabetic() && w[1] == '\'' && w[2].is_alphabetic()) { return true }
+    const SMALL: [&str; 24] = ["the", "of", "is", "at", "to", "for", "from", "give", "find", "what", "how", "first", "method", "use", "using", "by", "a", "an", "this", "that", "solve", "show", "are", "each"];
+    let words: Vec<&str> = t.split(' ').filter(|w| !w.is_empty()).collect();
+    let word = |w: &str| w.chars().count() > 1 && w.chars().all(char::is_alphabetic) && !["sin", "cos", "tan", "exp", "log", "ln", "sqrt", "abs", "pi"].contains(&w);
+    words.windows(3).any(|w| w.iter().all(|w| word(w))) || words.windows(2).any(|w| word(w[0]) && word(w[1]) && w.iter().any(|w| SMALL.contains(&w.to_lowercase().as_str())))
 }
 pub fn is_name(t: &str) -> bool {
     t.len() < 24 && t.starts_with(|c: char| c.is_ascii_alphabetic()) && t.chars().all(|c| c.is_ascii_alphanumeric()) && !matches!(t, "E" | "I" | "Pi" | "t" | "D" | "N")

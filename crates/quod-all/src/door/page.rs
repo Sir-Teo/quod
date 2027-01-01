@@ -206,7 +206,11 @@ pub(super) fn show(s: &System, p: &page::Page) -> Page {
             let lines = if v.is_list() && (2..=200).contains(&v.len()) && v.args().iter().any(|x| x.at(0).is_some_and(|l| l.as_sym().is_none())) && v.args().iter().all(|x| x.head_name() == Some("Equal")) { v.args().iter().map(|x| piece(s, x)).collect() } else { lines };
             let conditions = conditions(s, rec).map(|p| condition(&p)).collect();
             let title = if p.answers.len() > 1 && !a.label.is_empty() { a.label.clone() } else { "Result".into() };
-            out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::of(rec.grade()), reason: reason(rec).into(), conditions });
+            // A text that was only recognised comes back as it was typed: that answers nothing, so nothing is claimed
+            let plain = |t: &str| t.trim().trim_end_matches(['.', '?', '!']).to_string();
+            let back = v.as_str().is_some_and(|t| plain(t) == plain(&p.query));
+            let (grade, reason) = if back { (Grade::NO_CLAIM, "This is what was typed. What follows from it stands below".into()) } else { (Grade::of(rec.grade()), reason(rec).into()) };
+            out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade, reason, conditions });
         }
     }
     let laws = a.reading.expr.args_of("SolveFor").and_then(|v| t.form(v[0].as_str()?)).and_then(|f| if let Does::Relation(l) | Does::System(l) = &f.does { Some(l) } else { None });

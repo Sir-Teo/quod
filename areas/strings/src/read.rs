@@ -57,7 +57,18 @@ pub fn message(t: &str) -> Option<Expr> {
     let low = t.to_lowercase();
     let first = low.split([' ', '-']).next().unwrap_or("");
     let plain = |c: char| c.is_alphanumeric() || " ,.!?'\u{2019}-:;@&\u{300}".contains(c);
-    (t.chars().any(char::is_alphabetic) && !t.starts_with(|c: char| c.is_ascii_digit()) && t.chars().all(plain) && !NO.contains(&first) && ![" hex", " hexadecimal", " octal", " decimal"].iter().any(|b| low.ends_with(b)) && !NOT.contains(&low.as_str())).then(|| Expr::str(t))
+    (t.chars().any(char::is_alphabetic) && !t.starts_with(|c: char| c.is_ascii_digit()) && t.chars().all(plain) && !asked(&low) && !NO.contains(&first) && ![" hex", " hexadecimal", " octal", " decimal"].iter().any(|b| low.ends_with(b)) && !NOT.contains(&low.as_str())).then(|| Expr::str(t))
+}
+/// "write 2027 in binary and" is a piece of the question and no message: a joining word stands at its end, another code is named
+/// in it, or behind a word such as "write" there are only numbers.
+fn asked(low: &str) -> bool {
+    const CODES: &[&str] = &["binary", "hex", "hexadecimal", "octal", "decimal", "morse", "braille", "ascii", "unicode", "base", "semaphore", "rot13", "base64", "a1z26"];
+    const ORDERS: &[&str] = &["write", "give", "put", "express", "represent", "say", "print", "display", "translate", "encode", "turn", "change", "rewrite", "state", "please", "also", "then", "and", "tell", "me"];
+    let w: Vec<&str> = low.split(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | ':')).filter(|w| !w.is_empty()).collect();
+    let small = |w: &str| matches!(w, "the" | "number" | "numbers" | "as" | "a" | "an" | "decimal" | "integer" | "value") || ORDERS.contains(&w);
+    w.last().is_some_and(|l| matches!(*l, "and" | "or" | "in" | "to" | "as" | "both" | "into" | "then"))
+        || w.windows(2).any(|p| matches!(p[0], "in" | "to" | "into" | "as") && CODES.contains(&p[1]))
+        || w.first().is_some_and(|f| ORDERS.contains(f)) && w.iter().any(|w| w.starts_with(|c: char| c.is_ascii_digit())) && w.iter().all(|w| small(w) || w.chars().all(|c| !c.is_alphabetic()))
 }
 /// What is looked for in a text or taken out of it: a letter, a word, or anything in quotes.
 pub fn piece(t: &str) -> Option<Expr> {
