@@ -6,7 +6,7 @@ name r = the rest : n
 whole n g r
 set in = ( ( in|from|out_of|of ) ( a|the|this|our|my {_:thing} (of|with) ) )
 set grp = [ a|the|one|our|my {_:thing} [has|have|of|with] / there are / in a|the|one|our|my {_:thing} (there) (are|of) ]
-set who = [ of them / of these / of those / of the {K:kind} ]
+set who = [ of them / of the {K:kind} ]
 set does = are|do|does|did|is|were|have|has|come|came|go|went|walk|like|play|played|speak|learn|wear|want|own|grew|grow
 set not = [ do|did|does|are|is|were|have|has not / is|are|have|has no ]
 set opp = girl|boy|man|woman|adult|child

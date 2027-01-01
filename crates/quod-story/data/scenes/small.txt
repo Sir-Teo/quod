@@ -261,8 +261,8 @@ name c = how many coats
 say a|the {_:kind} is {x:len} wide|long|high and {y:len} high|wide|long => s = x * y
 say a|the {_:kind} is|measures {x:len} by {y:len} => s = x * y
 say a|the {_:kind} is|measures|has {x:area} => s = x
-say one|a litre (of (paint|varnish)) is enough for|covers|does {x:area} => k = x; mark litre
-say a|one|each can|bucket|tin|pot|roll|bag (of (paint|varnish|wallpaper|seed)) is enough for|covers {x:area} => k = x; mark can
+say one|a litre (of (paint|varnish)) [ is enough for / covers ] {x:area} => k = x; mark litre
+say a|one|each can|bucket|tin|pot|roll|bag (of (paint|varnish|wallpaper|seed)) [ is enough for / covers ] {x:area} => k = x; mark can
 ask how_many litres (are|is) needed (for it|the_wall) => marked litre; s / k * litre
 ask how_much paint is needed (for it|the_wall) => marked litre; s / k * litre
 ask how_many litres (are|is) needed for {n:n} coats => marked litre; n * s / k * litre

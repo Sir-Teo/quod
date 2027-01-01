@@ -139,7 +139,7 @@ read In January it rained on 12 days. On how many days did it not rain? => 19
 twin In June it rained on 12 days. On how many days did it not rain? => 18
 
 scene the rest after two parts
-about half third quarter rest
+about half third quarter rest minute
 name n = how much there is in all
 name g = the part that is * 
 q: {x:area} => x
