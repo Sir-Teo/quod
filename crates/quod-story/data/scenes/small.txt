@@ -72,10 +72,13 @@ say a|an|one {K:kind} (of {_:kind}) costs {m:money} plus|and {x:money} deposit =
 say {k:n} {K:kind} (of {_:kind}) cost {m:money} with|including (a) deposit of {x:money} each => new p; role good K; n = k; d = x; t = m; p = t / n - d
 say {_:who} pays {m:money} for {k:n} {K:kind} and a|an {L:kind} => new p; role good K; role extra L; n = k; t = m
 say the {L:kind} costs|is {x:money} => role extra L; known t; new p; p = (t - x) / n
+say {k:n} {K:kind} (of {_:kind}) cost {m:money} each (,) plus|and|with {x:money} deposit each => new p; role good K; n = k; p = m; d = x
+ask how_much|what @does they cost (with (the) deposit|in_all|altogether|together) => known n; n * (p + d)
 ask how_much|what @does {k:n} {K:kind} (of {_:kind}) cost (with (the) deposit) => role good K; new n; k * (p + d)
 ask how_much|what @does (the {_:kind} in) a|one|each|the {K:kind} cost => role good K; known t; test p > 0; p
 ask how_much|what @does (the {_:kind} in) a|one|each|the {K:kind} cost without (the) deposit => role good K; known t; test p > 0; p
 read A bottle of juice costs 2 euros plus 25 cents deposit. How much do 4 bottles cost? => 9 euros
+read 12 bottles cost 0.90 euros each plus 0.25 euros deposit each. What do they cost? => 13.80 euros
 read Four bottles of juice cost 9 euros with a deposit of 25 cents each. How much does the juice in one bottle cost? => 2 euros
 read Dan pays 12 euros for 3 tickets and a drink. The drink costs 1.50 euros. How much does a ticket cost? => 3.50 euros
 twin Dan pays 12 euros for 3 tickets and a drink. The drink costs 3 euros. How much does a ticket cost? => 3 euros

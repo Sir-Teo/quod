@@ -21,6 +21,7 @@ q first/second/third/last/next hour/day/week/minute/night | t first/second/third
 q in january/february/march/april/may/june/july/august/september/october/november/december | t january/february/march/april/may/june/july/august/september/october/november/december | how many days that month has
 q without the | t without | what is left out
 t and/, * there is a # deposit | | whether the deposit is for each one or for all of them
+t # * at/cost/for * # * plus/and * # * deposit | | whether the deposit is for each one or for all of them
 t coupon/voucher ; t %/percent | | which of the two comes first
 t a # voucher/coupon | | what a voucher takes off
 t instead of | | what takes the place of what
