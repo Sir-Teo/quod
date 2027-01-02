@@ -249,7 +249,7 @@ a(n) = a(n-1) + a(n-2); a(0) = 0; a(1) = 1	has	Fibonacci[n]
 a(0) = 0; a(1) = 1; a(n) = a(n-1) + a(n-2)	has	Fibonacci[n]
 a(n) = 2a(n-1); a(0) = 3	has	3*2^n
 f(n) = f(n-1) + 2; f(1) = 1	has	2*n - 1
-n = 3; a = [1 2 3]; a(n) = a(n-1) + 5; a	has	1   2   7
+n = 3; a = [1 2 3]; a(n) = a(n-1) + 5; a(3)	ans	7
 solve [[1,2],[3,4]] x=[5,6]	has	x1 = -4, x2 = 9/2
 solve [[1,2],[3,4]]x=[5,6]	has	x1 = -4, x2 = 9/2
 solve [[1,2],[3,4]]*x = [5,6]	has	x1 = -4, x2 = 9/2
@@ -277,3 +277,20 @@ solve {x^2, x+y} = {4, 5}	has	x = 2, y = 3
 solve [[1,2],[3,4]] X = [[5,6],[7,8]]	has	{{-3, -4}, {4, 5}}
 solve [[1,2],[2,4]] X = [[5,6],[7,8]]	has	no solution
 solve [[1,2],[2,4]] X = [[5,6],[10,12]]	has	infinitely many
+# a holds a list, so a(n) = ... fills a place of it
+n = 2; v = zeros(1, 3); v(n) = 7; sum(v)	ans	7
+k = 1; a = [4 5 6]; a(k) = a(k+1) * 2; a(1)	ans	10
+n = 3; f(n) = n^2; f(5)	has	25
+# Small programs against GNU Octave, Python and R: steps are followed in their order, and none is left out without a word
+a = [2 9 6]; h = @(x) a*x; h(1)	ans	2 9 6
+a = [9 3 2]; a = a .* 3; max(a) - min(a)	ans	21
+v = [6 3 2]; v = [v 7]; sum(v)	ans	18
+k = 2; h = @(x) k*x + 1; h(5)	ans	11
+a = 1:5; a = a * 3; f = @(x) x + a(1); f(a(2))	ans	9
+A = [1 4; 6 3]; [A A]	ans	1 4 1 4 6 3 6 3
+a = np.array([1, 9, 1]); a[0] = 4; a[0] + a[1]	declines	
+a = [1, 2, 3]\na.append(4)\nsum(a)	declines	
+a = [1, 1, 7]\na = a * 2\na	declines	
+a <- c(2, 6, 1); a[1] <- a[2] + 2; sum(a)	declines	
+a <- c(6, 7, 5); k <- 1; a %*% a	declines	
+x <- 5; y <- x + 1; y^2	has	36

@@ -696,13 +696,25 @@ fn recurrence(raw: &str) -> bool {
     })
 }
 /// What a text in the notation of another program says in Quod, or why that cannot be answered. Nothing for everything else.
-pub fn notation(text: &str) -> Option<Notation> {
+pub fn notation(text: &str) -> Option<Notation> { one(text).or_else(|| program(text)) }
+/// Several lines of Python or R that nobody here could follow: the readers of sentences and of a pupil's working have nothing to say
+/// about them.
+fn program(text: &str) -> Option<Notation> {
+    let t = text.trim();
+    let lines: Vec<&str> = t.split(['\n', ';']).map(str::trim).filter(|l| !l.is_empty()).collect();
+    let sets = |l: &str| l.split_once('=').map(|p| p.0).or(l.split_once("<-").map(|p| p.0)).is_some_and(|n| { let n = n.trim(); !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_') });
+    let code = ["def ", "lambda ", "np.", ".append(", ".sort()", "%*%", "function("].iter().any(|m| t.contains(m)) || t.contains("<-") && ["c(", "[", ":"].iter().any(|m| t.contains(m));
+    (lines.len() > 1 && code && lines.iter().any(|l| sets(l))).then(|| Notation::Stop("This is a program in Python or R, and a step of it could not be followed. Short programs are run in the notation of MATLAB, such as \"a = [1 2 3]; a(1) = 5; sum(a)\".".into(), Some("a = [1 2 3]; a(1) = 5; sum(a)".into())))
+}
+fn one(text: &str) -> Option<Notation> {
     let raw = text.trim();
     if raw.len() > 2000 || raw.is_empty() { return None }
     if let Some(n) = surface(raw) { return Some(n) }
     if let Some(text) = places(raw) { return Some(Notation::To(Said { text, ..Said::default() }.by("notation", "places"))) }
     if let Some(text) = country(raw) { return Some(Notation::To(Said { text, ..Said::default() }.by("notation", "country"))) }
-    if let Some(t) = spell::usual(raw) { return if t.contains("If[") { None } else { notation(&t) }.or_else(|| {
+    // a[1] <- 5 of R sets a value inside a list
+    if raw.split([';', '\n']).any(|l| l.split_once("<-").is_some_and(|(n, _)| n.trim_end().ends_with([']', ')']))) { if let Some(n) = program(raw) { return Some(n) } }
+    if let Some(t) = spell::usual(raw) { return if t.contains("If[") { None } else { one(&t) }.or_else(|| program(raw)).or_else(|| {
         // The readers behind this one know no colons
         let t = spell::written(raw).unwrap_or(t);
         // A list alone stands in braces here
@@ -710,7 +722,7 @@ pub fn notation(text: &str) -> Option<Notation> {
         Some(Notation::To(Said { text: list.unwrap_or(t), ..Said::default() }.by("notation", "spelling")))
     }) }
     // 2 + 3; asks what 2 + 3 is, although a program would not show it
-    if let Some(t) = raw.strip_suffix(';').filter(|t| !t.contains([';', '\n', '=', '[', '"', ':'])) { if let Some(e) = words::math(t).filter(|e| !e.is_atom()) { return notation(t).or_else(|| Some(Notation::To(Said { text: shown(&e, &T::Name(t.trim().into())), ..Said::default() }.by("notation", "end")))) } }
+    if let Some(t) = raw.strip_suffix(';').filter(|t| !t.contains([';', '\n', '=', '[', '"', ':'])) { if let Some(e) = words::math(t).filter(|e| !e.is_atom()) { return one(t).or_else(|| Some(Notation::To(Said { text: shown(&e, &T::Name(t.trim().into())), ..Said::default() }.by("notation", "end")))) } }
     // 1 : 2 : 3 with room around its colons is a ratio, and 1:2:9 counts
     let apart: Vec<&str> = raw.split(" : ").collect();
     if apart.len() > 1 && apart.iter().all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit() || c == b'.')) {
@@ -759,10 +771,13 @@ pub fn notation(text: &str) -> Option<Notation> {
     if let Some(n) = drawing(&lines) { return Some(n) }
     if let Some(n) = points(&lines).or_else(|| valued(&lines)) { return Some(n) }
     let (last, before) = lines.split_last()?;
+    let moves = in_order(before);
+    let mut lost = false;
     for l in before {
         match l {
             // The array itself, and not the call that makes it
-            Line::Set(n, v) if w.way.np => { let v = w.settle(v).unwrap_or(v.clone()); w.names.push((n.clone(), Val::Is(v))) }
+            Line::Set(n, v) if w.way.np || moves => { let v = match w.settle(v) { Ok(v) => v, Err(_) => { lost |= moves && !w.way.np; v.clone() } }; w.names.push((n.clone(), Val::Is(v))) }
+            Line::Function(n, a, b) if moves => match w.settle(&T::Makes(a.clone(), b.clone().into())) { Ok(T::Makes(a, b)) => w.names.push((n.clone(), Val::Does(a, *b))), _ => lost = true },
             Line::Set(n, v) => w.names.push((n.clone(), Val::Is(v.clone()))),
             Line::Function(n, a, b) => w.names.push((n.clone(), Val::Does(a.clone(), b.clone()))),
             // hold on, or a result that nobody asked to see
@@ -792,6 +807,20 @@ pub fn notation(text: &str) -> Option<Notation> {
     let py = all.iter().any(|t| python(t) || t.any(&|t| matches!(t, T::Index(..))));
     let steps = (!before.is_empty() || several(last).is_some()) && free.is_empty() && !py && !declared;
     let program = || said(format!("matlab code\n{raw}"), vec!["Read as a program in the notation of MATLAB".into()]);
+    // Where a value changes on the way, or a function uses one, a program is run and not read as one formula
+    // [A B] puts two arrays side by side
+    let joins = !before.is_empty() && raw.contains(';') && all.iter().any(|t| t.any(&|t| matches!(t, T::Rows(r, _) if r.iter().flatten().any(|x| matches!(x, T::Name(n) if before.iter().any(|l| matches!(l, Line::Set(m, v) if m == n && v.any(&is_list))))))));
+    if (moves || joins) && !py && !declared && free.is_empty() && (array || raw.contains("@(") || raw.contains(';') && all.iter().any(|t| t.any(&is_list))) { return program() }
+    // a[0] = 5 and a.append(7) change a list. Left out, they would make the answer wrong
+    let set = |t: &T| letter(t).is_some_and(|n| names.iter().any(|m| m == n));
+    let changes = |t: &T| matches!(t, T::Chain(c, o) if o.len() == 1 && o[0] == "=" && matches!(&c[0], T::Index(a, _) if set(a))) || matches!(t, T::Method(a, n, Some(_)) if set(a) && matches!(n.as_str(), "append" | "sort" | "extend" | "insert" | "pop" | "remove" | "reverse" | "clear" | "fill"));
+    if before.iter().any(|l| matches!(l, Line::Value(v) if v.iter().any(changes))) { return Some(Notation::Stop("A step of this program changes values inside a list, and that is followed in the notation of MATLAB only, such as \"a = [1 2 3]; a(1) = 5; sum(a)\".".into(), Some("a = [1 2 3]; a(1) = 5; sum(a)".into()))) }
+    // [1, 2] * 2 has four values in Python and two in MATLAB
+    let plain = |t: &T| matches!(t, T::Rows(r, false) if r.len() == 1) || matches!(t, T::Name(n) if before.iter().any(|l| matches!(l, Line::Set(m, T::Rows(r, false)) if m == n && r.len() == 1)));
+    if moves && !w.way.np && !declared && !raw.contains(';') && !raw.contains("<-") && all.iter().any(|t| t.any(&|t| matches!(t, T::Two(o, a, b) if o == "*" && (plain(a) && number(b).is_some() || plain(b) && number(a).is_some()) || o == "+" && plain(a) && matches!(&**b, T::Rows(..)) && plain(b)))) {
+        return Some(Notation::Stop("Signs between lists are read in two ways: Python repeats a list with * and joins two with +, MATLAB and Quod calculate with each value. What works is \"{1, 2, 3} * 2\".".into(), Some("{1, 2, 3} * 2".into())));
+    }
+    if lost { return Some(Notation::Stop("The steps of this program build on each other in a way that could not be followed. In the notation of MATLAB, with a semicolon behind each step, more of them can be.".into(), None)) }
     // Results with names of their own exist only in a program
     let into = |l: &Line| matches!(l, Line::Value(v) if matches!(&v[..], [T::Chain(c, o)] if o.len() == 1 && o[0] == "=" && matches!(&c[0], T::Call(n, _) if names.contains(n))));
     if steps && lines.iter().any(|l| several(l).is_some() || into(l)) { return program() }
@@ -866,6 +895,20 @@ fn valued(lines: &[Line]) -> Option<Notation> {
 /// A formula for the page: as it was typed if it can be, or as it was read.
 fn shown(e: &Expr, t: &T) -> String { let s = t.text(); if words::math(&s).as_ref() == Some(e) { s } else { e.to_string() } }
 
+/// Do these lines have to be gone through one after the other? A name gets a second value, or a value or a function builds on a name
+/// that was set before.
+fn in_order(lines: &[Line]) -> bool {
+    let mut seen: Vec<&String> = vec![];
+    let uses = |t: &T, seen: &[&String], own: &[String]| t.any(&|t| matches!(t, T::Name(n) | T::Call(n, _) if seen.contains(&n) && !own.contains(n)));
+    for l in lines {
+        match l {
+            Line::Set(n, v) => { if seen.contains(&n) || v.any(&|t| matches!(t, T::Name(m) | T::Call(m, _) if m == n)) || uses(v, &seen, &[]) { return true } seen.push(n) }
+            Line::Function(f, p, b) => { if seen.contains(&f) || uses(b, &seen, p) { return true } }
+            Line::Value(_) => {}
+        }
+    }
+    false
+}
 /// A word in front of braces says what is to be done with what stands in them: no curve is called "solve".
 fn word(f: &T) -> bool { letter(f).is_some_and(|f| f.chars().count() > 1) }
 

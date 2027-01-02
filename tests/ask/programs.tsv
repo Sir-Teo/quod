@@ -1,0 +1,214 @@
+# Small programs in the notation of MATLAB, and of Python and R where they can be followed: what stands at the end was worked out by
+# GNU Octave 8.4, Python with NumPy and R, not by Quod. Each step counts, in its order.
+a = 1:2:8; k = 3; a(k) = a(1) * 5; sort(a)	ans	1 3 5 7
+a = 1:3; k = 3; a = a * 3; h = @(x) sum(a)*x; h(a(2))	ans	108
+a = 1:3; k = 3; a(k) = a(1) + 1; a(1:2) = 6; h = @(x) x + a(1); h(3)	ans	9
+a = 1:4; m = 1; a(end) = 0; h = @(x) a*x; h(4)	ans	4 8 12 0
+a = 1:5; n = 3; a = a * 3; f = @(x) x + a(1); f(a(2))	ans	9
+a = 2:1:7; n = 1; a(a > 3)	ans	4 5 6 7
+a = 2:2:7; a	ans	2 4 6
+a = 2:2:8; a = a - 2; f = @(x) a*x; f(3)	ans	0 6 12 18
+a = 3:1:7; k = 1; a(k)	ans	3
+a = 3:1:9; h = @(x) a*x; h(a(2))	ans	12 16 20 24 28 32 36
+a = 3:1:9; m = 3; a(1:2) = 8; h = @(x) sum(a)*x; h(1)	ans	51
+a = [2, 4, 9]; a(end) = a(1) * 5; f = @(x) x^2 + 5; f(a(2))	ans	21
+a = [3 2 4 7 4]; a(1:2) = 1; h = @(x) a*x; h(3)	ans	3 3 12 21 12
+a = [3 4 3 5 8]; m = 2; f = @(x) a*x; f(a(2))	ans	12 16 12 20 32
+a = [3 4 9 4 5]; k = 3; a(1:2) = 6; a = [a 3]; numel(a)	ans	6
+a = [5 8 9 7]; k = 3; a(1:2) = 2; a(1) = []; g = @(x) 5*x - 1; g(1)	ans	4
+a = [6 9 9 4 4]; n = 1; w2 = a.^2; g = @(x) 5*x - 1; g(a(2))	ans	44
+a = [7, 8, 7]; h = @(x) 4*x - 1; h(a(2))	ans	31
+a = zeros(1, 3); any(a > 5)	ans	0
+a = zeros(1, 3); m = 2; a(1) = []; a(m) = a(1) * 3; f = @(x) 2*x - 1; f(4)	ans	7
+a = zeros(1, 5); h = @(x) a*x; h(a(2))	ans	0 0 0 0 0
+b = 1:1:7; b(end) = 6; g = @(x) x^2 + 5; g(3)	ans	14
+b = 1:2:7; n = 1; prod(b)	ans	105
+b = 1:2:9; k = 1; b(1) = []; w2 = b.^2; h = @(x) b*x; h(5)	ans	15 25 35 45
+b = 1:3; b(2) = b(1) * 13; cumsum(b)	ans	1 14 17
+b = 1:5; k = 2; b(1) = []; b(1) = []; g = @(x) sum(b)*x; g(b(2))	ans	48
+b = 1:5; k = 3; b(b > 3)	ans	4 5
+b = 2:1:9; k = 3; b(1:2) = 8; w2 = b.^2; prod(b)	ans	3870720
+b = 2:2:7; w2 = b.^2; b = b + 2; g = @(x) sum(b)*x; g(b(2))	ans	108
+b = [3, 5, 7, 7, 9]; cumsum(b)	ans	3 8 15 22 31
+b = [5 1 6]; g = @(x) sum(b)*x; g(1)	ans	12
+b = [7 2 9]; g = @(x) x + b(1); g(b(2))	ans	9
+b = [7, 8, 1]; length(b) + 1	ans	4
+b = [9 9 7]; b(1) = []; g = @(x) sum(b)*x; g(3)	ans	48
+b = [9, 3, 8, 7]; n = 3; b(1:2) = 5; b(1) + b(2)	ans	10
+b = zeros(1, 3); b	ans	0 0 0
+b = zeros(1, 3); b(2) = 1; b(2) = 15; g = @(x) b*x; g(b(2))	ans	0 225 0
+b = zeros(1, 5); b(2) = 14; b = [b 1]; numel(b)	ans	6
+b = zeros(1, 5); h = @(x) sum(b)*x; h(2)	ans	0
+u = 1:2:7; m = 1; w2 = u.^2; f = @(x) u*x; f(u(2))	ans	3 9 15 21
+u = 1:2:7; n = 2; u(end) = 6; numel(u)	ans	4
+u = 1:3; m = 1; u(2) = u(1) - 14; u(1) = []; g = @(x) x^2 + 4; g(u(2))	ans	13
+u = 1:3; m = 3; g = @(x) m*x + 1; g(u(2))	ans	7
+u = 1:4; k = 3; u(k) = 3; u	ans	1 2 3 4
+u = 1:4; w2 = u.^2; sum(u)	ans	10
+u = 2:1:8; mean(u)	ans	5
+u = 2:2:9; u(end) = 6; h = @(x) 2*x - 1; h(5)	ans	9
+u = [1, 7, 8, 2]; u(1:2) = 8; h = @(x) x + u(1); h(4)	ans	12
+u = [2, 8, 8]; f = @(x) x^2 + 6; f(3)	ans	15
+u = [4 2 8]; n = 3; u(1:2) = 6; sum(u)	ans	20
+u = [5 5 8 5 7]; n = 1; u = [u 3]; w2 = u.^2; g = @(x) n*x + 1; g(4)	ans	5
+u = [6, 1, 9]; u(end) = u(1) * 10; u(end) = 10; g = @(x) x^2 + 2; g(3)	ans	11
+u = [7, 6, 3, 6]; u = u * 3; w2 = u.^2; sort(u)	ans	9 18 18 21
+u = [8 8 9 7]; n = 3; u(1:2) = 7; h = @(x) n*x + 1; h(2)	ans	7
+u = [9, 9, 6, 4, 4]; n = 2; u = [u 2]; f = @(x) u*x; f(u(2))	ans	81 81 54 36 36 18
+u = zeros(1, 4); g = @(x) 5*x - 1; g(u(2))	ans	-1
+u = zeros(1, 4); g = @(x) x^2 + 8; g(3)	ans	17
+u = zeros(1, 4); u = u .* 2; w2 = u.^2; h = @(x) u*x; h(2)	ans	0 0 0 0
+u = zeros(1, 5); m = 3; w2 = u.^2; h = @(x) 5*x - 1; h(3)	ans	14
+v = 1:1:7; f = @(x) 2*x - 1; f(5)	ans	9
+v = 1:2:9; m = 3; v = [v 2]; f = @(x) x + v(1); f(v(2))	ans	4
+v = 1:2:9; v(1:2) = 13; v = v - 2; f = @(x) 4*x - 1; f(2)	ans	7
+v = 1:3; m = 3; v(1:2) = 3; v(1) = []; g = @(x) x^2 + 4; g(v(2))	ans	13
+v = 1:4; g = @(x) x^2 + 8; g(v(2))	ans	12
+v = 1:4; n = 2; v(1:2) = 1; h = @(x) x + v(1); h(v(2))	ans	2
+v = 1:5; v = v * 2; sum(v)	ans	30
+v = 2:2:7; v(1) = []; w2 = v.^2; g = @(x) v*x; g(3)	ans	12 18
+v = [3 2 2 9]; v(2) = v(1) * 3; v = [v 1]; g = @(x) x + v(1); g(v(2))	ans	12
+v = [3, 2, 8, 9]; k = 2; v(end) = v(1) + 9; cumsum(v)	ans	3 5 13 25
+v = [3, 8, 9, 6, 8]; m = 1; w2 = v.^2; v(1) = []; f = @(x) v*x; f(2)	ans	16 18 12 16
+v = [3, 9, 4, 7, 8]; k = 1; v(1:2) = 9; v(1:2) = 0; sum(v)	ans	19
+v = [4 9 4 9 9]; g = @(x) v*x; g(5)	ans	20 45 20 45 45
+v = [5 9 1]; m = 2; v = v + 3; h = @(x) x^2 + 9; h(1)	ans	10
+v = [5, 4, 9]; g = @(x) v*x; g(4)	ans	20 16 36
+v = [6, 6, 4, 4]; f = @(x) v*x; f(v(2))	ans	36 36 24 24
+v = [8 2 9 6]; n = 1; v(2) = v(1) - 14; g = @(x) v*x; g(v(2))	ans	-48 36 -54 -36
+v = [8 6 2 6]; f = @(x) x^2 + 8; f(4)	ans	24
+v = zeros(1, 4); k = 3; v(2) = v(1) - -5; g = @(x) x^2 + 6; g(4)	ans	22
+v = zeros(1, 5); n = 1; v = [v 3]; g = @(x) sum(v)*x; g(v(2))	ans	0
+v = zeros(1, 5); n = 3; sum(v)	ans	0
+w = 1:1:7; w(1) = 9; f = @(x) w*x; f(2)	ans	18 4 6 8 10 12 14
+w = 1:1:9; m = 2; g = @(x) sum(w)*x; g(w(2))	ans	90
+w = 1:2:8; n = 3; f = @(x) sum(w)*x; f(w(2))	ans	48
+w = 1:3; f = @(x) x^2 + 8; f(1)	ans	9
+w = 1:3; m = 1; w2 = w.^2; w(m) = 6; sum(w)	ans	11
+w = 1:5; n = 3; w(1:2) = 18; w(1) = []; f = @(x) 3*x - 1; f(w(2))	ans	8
+w = 1:5; w(end) = -1; w = [w 6]; f = @(x) x + w(1); f(w(2))	ans	3
+w = 2:1:7; n = 1; w2 = w.^2; w(1) = []; g = @(x) n*x + 1; g(w(2))	ans	5
+w = 2:2:7; h = @(x) 2*x - 1; h(5)	ans	9
+w = 3:1:8; m = 2; w(1) = []; w2 = w.^2; w(2:3)	ans	5 6
+w = 3:2:7; w = [w 5]; w(2) = 18; h = @(x) 5*x - 1; h(5)	ans	24
+w = 3:2:7; w = w + 5; h = @(x) x^2 + 2; h(w(2))	ans	102
+w = 3:2:8; m = 3; numel(w)	ans	3
+w = [1 6 1 9 6]; f = @(x) x^2 + 8; f(3)	ans	17
+w = [1 7 6 3]; k = 3; max(w) - min(w)	ans	6
+w = [1, 1, 9]; m = 1; w = [w 4]; w = [w 9]; g = @(x) w*x; g(2)	ans	2 2 18 8 18
+w = [3 3 2]; m = 3; any(w > 5)	ans	0
+w = [3 7 1 7 8]; m = 3; w = [w 8]; f = @(x) x^2 + 9; f(4)	ans	25
+w = [6 9 4 8]; w(end) * 2	ans	16
+w = [6, 2, 8, 7, 1]; m = 2; w(m) = w(1) - 5; w(m)	ans	1
+w = [6, 4, 1]; n = 3; w = w .* 3; h = @(x) n*x + 1; h(w(2))	ans	37
+w = [8 3 8 9 6]; k = 3; w(1:2) = 6; w(k)	ans	8
+w = [8 8 2 3 3]; g = @(x) x^2 + 2; g(3)	ans	11
+w = [8, 7, 2, 7, 8]; w(1) = []; w = w * 3; mean(w)	ans	18
+w = [8, 9, 5, 3]; n = 1; w2 = w.^2; w2 = w.^2; w(n)	ans	8
+w = [9 9 7]; w2 = w.^2; w(1) = w(1) * 5; g = @(x) 5*x - 1; g(5)	ans	24
+w = [9, 8, 9]; k = 2; w = [w 8]; w(1) = []; h = @(x) w*x; h(w(2))	ans	72 81 72
+w = [9, 9, 5]; k = 3; w(1:2) = 7; f = @(x) sum(w)*x; f(4)	ans	76
+w = zeros(1, 4); k = 2; f = @(x) 2*x - 1; f(w(2))	ans	-1
+w = zeros(1, 4); n = 1; w = [w 8]; w(n) = 3; h = @(x) w*x; h(1)	ans	3 0 0 0 8
+A = [-1 -3; 3 -2]; trace(A)	ans	-3
+A = [-1 2; 5 1]; B = [-2 3; 3 5]; A = A + B; [A; B]	ans	-3 5 8 6 -2 3 3 5
+A = [-1 3; 0 -2]; A(:,1) = A(:,1)*2; A = A - 7; size(A)	ans	2 2
+A = [-2 1; 3 4]; numel(A)	ans	4
+A = [-3 -2; 3 4]; A(2,1)	ans	3
+A = [-3 0; 0 0]; A = A - 2; A(1,2) = 8; A.*A	ans	25 64 4 4
+A = [0 5; -1 2]; A	ans	0 5 -1 2
+A = [1 4; -2 1]; B = [2 -1; -1 5]; A = A*B; trace(A)	ans	5
+A = [1 4; 6 3]; [A A]	ans	1 4 1 4 6 3 6 3
+A = [2 0; 2 2]; A(2,1)	ans	2
+A = [5 -1; 1 2]; A = A + A; A = A - 11; sum(A)	ans	-10 -20
+A = [5 2; 3 2]; A.*A	ans	25 4 9 4
+A = [6 -2; 4 3]; B = A'; A(2,1)	ans	4
+A = [6 1; -2 2]; B = A^2; A = A + B; c = A(1,1); A.*B	ans	1360 72 288 8
+A = [6 3; 2 6]; A(2,1)	ans	2
+M = [-1 -1; 0 -3]; N = M^2; M(2,1)	ans	0
+M = [-1 0; 2 5]; M + M	ans	-2 0 4 10
+M = [-1 3; -1 2]; c = M(1,1); M(:,1) = M(:,1)*2; trace(M)	ans	0
+M = [-1 3; 0 3]; [M M]	ans	-1 3 -1 3 0 3 0 3
+M = [-1 5; 2 0]; c = M(1,1); M*M	ans	11 -5 -2 10
+M = [-2 -1; 5 -3]; M = M + M; M(1,2) = 10; M.*M	ans	16 100 100 36
+M = [-2 6; 3 2]; M(1,2) = 5; M = M + M; size(M)	ans	2 2
+M = [-3 -2; -3 -3]; M = M*M; M = M + M; sum(sum(M))	ans	120
+M = [-3 6; 0 -1]; c = M(1,1); M(:,1) = M(:,1)*2; trace(M)	ans	-7
+M = [0 -3; 2 2]; N = eye(2); M + N	ans	1 -3 2 3
+M = [0 3; 3 4]; sum(sum(M))	ans	10
+M = [1 -1; 4 4]; M = M - 2; M(1,2) = 1; M(:,2)	ans	1 2
+M = [1 -3; 1 3]; c = M(1,1); M = M - 1; numel(M)	ans	4
+M = [1 0; 5 4]; N = M*2; M(1,2) = 4; det(M)	ans	-16
+M = [2 -2; -3 -2]; c = M(1,1); det(M)	ans	-10
+M = [2 1; -3 6]; N = M*2; M(:,1) = M(:,1)*2; sum(M)	ans	-2 7
+M = [3 -1; 1 2]; M(:,1) = M(:,1)*2; numel(M)	ans	4
+M = [3 -2; -2 4]; M(2,1)	ans	-2
+M = [3 3; 3 -3]; M = M + M; [M M]	ans	6 6 6 6 6 -6 6 -6
+M = [3 4; 1 -2]; N = M^2; M(:,1) = M(:,1)*2; M = M*N; trace(M)	ans	74
+M = [3 6; 6 1]; M(1,2) = 6; M(1,2) = 1; size(M)	ans	2 2
+M = [5 0; 3 2]; M = M + M; sum(M)	ans	16 4
+M = [6 -2; -2 4]; N = [5 3; 5 6]; sum(M)	ans	4 2
+M = [6 4; 4 6]; N = [1 4; 3 2]; c = M(1,1); M(:,1) = M(:,1)*2; trace(M)	ans	18
+P = [-2 -2; -1 -2]; sum(sum(P))	ans	-7
+P = [-2 2; 3 -2]; Q = P^2; det(P)	ans	-2
+P = [-3 0; -3 -3]; P = P + P; P + P	ans	-12 0 -12 -12
+P = [-3 4; 3 -3]; P = P + P; [P P]	ans	-6 8 -6 8 6 -6 6 -6
+P = [-3 6; 0 1]; Q = P*2; c = P(1,1); P(:,1) = P(:,1)*2; P*Q	ans	36 -60 0 2
+P = [0 0; -3 0]; P = P + P; size(P)	ans	2 2
+P = [0 3; 0 5]; P(1,2) = 7; P(1,2) = 11; sum(P)	ans	0 16
+P = [1 -1; 6 0]; numel(P)	ans	4
+P = [1 -2; 1 -2]; Q = [-1 -3; 5 0]; P'	ans	1 1 -2 -2
+P = [1 0; 5 1]; Q = [4 3; -2 0]; [P; Q]	ans	1 0 5 1 4 3 -2 0
+P = [1 1; -2 6]; c = P(1,1); P = P - 9; P + P	ans	-16 -16 -22 -6
+P = [1 1; 5 6]; P(:,1) = P(:,1)*2; c = P(1,1); [P P]	ans	2 1 2 1 10 6 10 6
+P = [1 4; 0 0]; P(:)	ans	1 0 4 0
+P = [2 4; 1 0]; [P; P]	ans	2 4 1 0 2 4 1 0
+P = [2 5; 5 6]; Q = P'; P(:,1) = P(:,1)*2; P'	ans	4 10 5 6
+P = [2 6; 0 4]; Q = [4 4; -3 0]; Q = Q - 2; P(:,2)	ans	6 4
+P = [3 -2; -2 5]; P = P + P; P = P - 12; P'	ans	-6 -16 -16 -2
+P = [4 -1; 0 6]; Q = P'; P(:,1) = P(:,1)*2; c = P(1,1); P + Q	ans	12 -1 -1 12
+P = [4 0; 2 4]; Q = [-2 6; -1 1]; P.*Q	ans	-8 0 -2 4
+P = [4 1; 5 0]; P(:,1) = P(:,1)*2; c = P(1,1); P	ans	8 1 10 0
+P = [4 5; 6 1]; Q = P^2; Q = Q - 5; P*Q	ans	289 210 271 146
+a = np.array([2, 1, 9, 3, 4])\nk = 1\na = a * 4\na	ans	8 4 36 12 16
+a = np.array([7, 8, 7])\nnp.dot(a, a)	ans	162
+a = np.array([9, 8, 7, 9])\nlen(a)	ans	4
+b = np.array([1, 4, 1, 6, 1])\nn = 1\nb = b - b[0]\nf = lambda x: sum(b)*x\nf(11)	ans	88
+b = np.array([1, 9, 4])\nk = 2\nb = b + 5\nmax(b) - min(b)	ans	8
+b = np.array([4, 3, 6, 3, 2])\nh = lambda x: x + b[0]\nh(b[1])	ans	7
+b = np.array([5, 5, 6, 1, 9]); b[-1]	ans	9
+b = np.array([7, 2, 1])\nlen(b)	ans	3
+b = np.array([7, 2, 5])\nk = 1\ng = lambda x: 12*x - 1\ng(5)	ans	59
+b = np.array([8, 6, 4, 6, 1])\nn = 2\nb = b - b[0]\nsorted(b)	ans	-7 -4 -2 -2 0
+b = np.array([8, 7, 2, 7])\nb = b - b[0]\nb	ans	0 -1 -6 -1
+b = np.array([9, 5, 7, 5, 1]); k = 1; f = lambda x: k*x + 1; f(8)	ans	9
+b = np.array([9, 8, 6])\nn = 2\nnp.dot(b, b)	ans	181
+u = [4, 9, 4]\nn = 1\nlen(u)	ans	3
+u = [5, 8, 6, 9]; k = 1; u = u * 3; f = lambda x: x**2 + 7; f(2)	ans	11
+u = [6, 9, 1, 8, 4]\nn = 1\nu[-1]	ans	4
+u = np.array([4, 5, 7])\nu[-1]	ans	7
+u = np.array([7, 5, 8, 4])\nn = 1\ng = lambda x: n*x + 1\ng(11)	ans	12
+u = np.array([9, 7, 8, 8])\nn = 2\nu = u + 5\nsum(u)	ans	52
+v = [3, 8, 7, 3, 7]\nn = 1\nv	ans	3 8 7 3 7
+v = [7, 7, 1, 1]\nk = 1\nlen(v)	ans	4
+v = np.array([2, 5, 8, 9, 1]); h = lambda x: sum(v)*x; h(v[1])	ans	125
+v = np.array([7, 9, 6, 2]); k = 1; b2 = v**2; f = lambda x: v*x; f(9)	ans	63 81 54 18
+v = np.array([9, 4, 7, 6, 5])\nf = lambda x: x + v[0]\nf(v[1])	ans	13
+v = np.array([9, 5, 5])\nn = 1\nmax(v) - min(v)	ans	4
+x = [1, 2, 2, 2]; n = 2; x[-1]	ans	2
+x = [3, 9, 6, 4, 5]; k = 2; sum(x)	ans	27
+x = [6, 4, 9, 6, 7]\nn = 2\nx[-1]	ans	7
+x = np.array([1, 7, 4, 9])\nn = 1\nlen(x)	ans	4
+x = np.array([9, 8, 9, 3]); n = 2; len(x)	ans	4
+a = 1:5; k = 2; length(a)	ans	5
+a = c(4, 1, 9, 7, 1)\nk = 3\nw = a^2\na	ans	4 1 9 7 1
+b <- 1:4; k <- 1; b <- b * 2; length(b)	ans	4
+b <- 1:5; n <- 1; cumsum(b)	ans	1 3 6 10 15
+u <- 1:3\nk <- 2\nu	ans	1 2 3
+u <- c(7, 2, 6, 5, 7); sum(u)	ans	27
+u <- c(7, 6, 1, 8); n <- 3; u	ans	7 6 1 8
+u <- c(9, 7, 2, 5, 2); k <- 2; length(u)	ans	5
+v <- c(1, 3, 4, 2, 6); v <- c(v, 5); sum(v)	ans	21
+v <- c(1, 4, 5, 6, 2); k <- 2; v <- c(v, 1); mean(v)	ans	3.166666667
+v = c(4, 5, 4); k = 2; sum(v)	ans	13
+x = 1:3; n = 1; x = x * 4; x	ans	4 8 12

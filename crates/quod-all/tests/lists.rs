@@ -84,7 +84,7 @@ const OWNED: &[&str] = &[
     "crates/quod-ask/data/notation.tsv", "crates/quod-ask/src/notation/tests.tsv",
     "crates/quod-story/tests/stories.tsv",
     "crates/quod-sums/tests/adversary.tsv", "crates/quod-sums/tests/answers.tsv",
-    "tests/ask/bare.tsv", "tests/ask/electricity.tsv", "tests/ask/figures.tsv", "tests/ask/joined.tsv", "tests/ask/nuclei.tsv", "tests/ask/trust-differences.tsv",
+    "tests/ask/bare.tsv", "tests/ask/electricity.tsv", "tests/ask/figures.tsv", "tests/ask/joined.tsv", "tests/ask/nuclei.tsv", "tests/ask/programs.tsv", "tests/ask/trust-differences.tsv",
     "tests/proofs.tsv", "tests/sheets.tsv", "tests/stories.tsv", "tests/ways.tsv",
 ];
 /// The tables that programs outside of the areas have in them, each with the file that names it.

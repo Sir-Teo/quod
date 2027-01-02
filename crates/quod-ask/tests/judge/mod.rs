@@ -140,6 +140,13 @@ fn judge(rule: &str, want: &str, p: &Page) -> Result<bool, String> {
     if rule == "says" {
         return if p.answer.is_none() && p.problem.as_ref().is_some_and(|p| p.message.contains(want)) { Ok(true) } else { Err("other words".into()) };
     }
+    if rule == "ans" {
+        // What a program shows at its end, or the answer itself, number by number
+        let shown = p.cards.iter().find_map(|c| if let Body::Layout { text, .. } = &c.body { Some(text.rsplit('=').next().unwrap_or("").to_string()) } else { None }).or(p.answer.as_ref().map(|a| a.lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join(" "))).ok_or("no answer")?;
+        let numbers = |t: &str| -> Option<Vec<f64>> { t.split(|c: char| c.is_whitespace() || "{},".contains(c)).filter(|w| !w.is_empty()).map(|w| w.split_once('/').map_or(w.parse().ok(), |(a, b)| Some(a.parse::<f64>().ok()? / b.parse::<f64>().ok()?))).collect() };
+        let same = numbers(&shown).zip(numbers(want)).is_some_and(|(a, b)| a.len() == b.len() && a.iter().zip(&b).all(|(a, b)| (a - b).abs() <= 1e-4 * b.abs().max(1.0)));
+        return if same { Ok(true) } else { Err(format!("it shows {shown}")) };
+    }
     let Some(a) = &p.answer else { return if soft { Ok(false) } else { Err("no answer".into()) } };
     let unit = a.unit.as_ref().map_or(String::new(), |u| format!(" {u}"));
     let mut lines: Vec<String> = a.lines.iter().map(|l| format!("{}{unit}", l.text)).collect();

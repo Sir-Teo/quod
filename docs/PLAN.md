@@ -141,6 +141,8 @@ Of wave 10 these are left: solving Rubik's cube from its colours, characters, an
 
 Of wave 11 these are left: partial differential equations of any form, stress and heat in solids in space, and how a thick body cools in air (`meshes`); at which load a frame buckles and how fast it vibrates, and, on purpose, whether something is strong enough, what it may carry and which section is the lightest that does, because an engineer has to answer for that (`frames`); finding the shortest words for a filter, and rounding errors of programs with floating point numbers (`fixed`); channels that fade, several antennas, the eye of a signal, turbo and polar codes (`links`); crystals from a file, magnetic groups, and the symmetry of a pattern in a photo (`symmetry`).
 
+Of wave 12 these are left: stories, of which the grammar understands a third when strangers write them (`docs/DEPTH.md`); programs of NumPy and R with steps that change a list, which are refused, and could be translated for the array programs of `marrays`, whose 2,200 random programs all agreed with GNU Octave; functions built on other functions in one line, `f(x) := x^2; g(x) := f(x) + 1; g(3)`; and proofs typed into one line, which take too long before they are refused.
+
 No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod. Begin with `body`, with the entries of `electricity` that wait for an electrician and with the dose in `nuclei`, then with the 26 laws in `crates/quod-prove/src/laws.txt`, because proofs rest on their wording, then with entries where a mistake costs something: the strengths of materials and the threads in `engineering`, concrete, paint and electricity in `home`, nutrients in `food`, the chance to live to an age in `society`. In `people` the file `inventions.txt` was written by hand and has the thinnest sources, the numbers of speakers in `places` are totals over countries and rough, and the word parts and lists of forms in `words` were written by hand too. In `chronicle` some 490 events have dates, winners or remarks by hand (`tools/events.txt`), and in `sport` the rules and sizes were written down from the books of rules. In `sport` the medals of the Games of 2022 and 2024 were looked up one by one on a page that names no licence; whether such figures may stand in the table is a question for the owner. `quod-all review NAME` lists what waits.
 
 Beside them `elements`, `molecules` and `planets` can compute something, with the numbers, units and shared forms that belong to the contract itself. What the areas do not read of money, chance, statistics, countries and much of the calculus is still answered by the older readers of `quod-ask`, which become areas one after the other.
@@ -179,6 +181,7 @@ The table is a forecast that counts a subject as soon as its area is there. What
 | All, after wave 9 | 1,706 | 1,636 (95 %) | 39 | 31 | 0 |
 | All, after wave 10 | 1,815 | 1,746 (96 %) | 38 | 31 | 0 |
 | All, after wave 11 | 1,886 | 1,818 (96 %) | 38 | 30 | 0 |
+| All, after wave 12 | 1,886 | 1,818 (96 %) | 38 | 30 | 0 |
 | of these the 87 areas that are there | 1,872 | 1,810 (96 %) | 38 | 24 | 0 |
 | and questions that no area has yet | 14 | 8 (57 %) | 0 | 6 | 0 |
 
