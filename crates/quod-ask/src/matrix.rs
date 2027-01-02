@@ -702,18 +702,43 @@ fn solution(read: String, vars: &[Expr], m: &Mat, v: &[Expr], steps: Vec<Step>) 
     f.answer.as_mut().unwrap().value = Some(Expr::list(vec![Expr::list(vars.iter().zip(v).map(|(x, v)| call("Rule", &[x, v])).collect())]));
     f
 }
-/// {{1,2},{3,4}} x = {5,6}, written out as equations
+/// {{1,2},{3,4}} x = {5,6}, written out as equations. The room around the signs is free, the unknown can have any letter, and a command
+/// can stand in front: what is missed here is a matrix times a number for the readers behind, and that has no solution
 fn matrix_equation(t: &str) -> Reply {
-    // The room around the signs is free: "[[1,2],[3,4]]x=[5,6]" and "[[1,2],[3,4]] * x = [5,6]" ask the same
     let (l, r) = t.split_once('=').filter(|(_, r)| !r.contains('='))?;
-    let l = l.trim().strip_suffix('x')?.trim_end_matches([' ', '*']);
-    let (l, r) = (l.strip_prefix("solve ").unwrap_or(l).trim(), r.trim());
+    let at = l.find(['[', '{', '('])?;
+    let plain = |w: &str| matches!(w, "solve" | "find" | "for" | "the" | "system" | "equation" | "matrix" | "linear" | "of" | "solution" | "solutions" | "if") || w.chars().count() == 1;
+    if !l[..at].split(|c: char| c.is_whitespace() || c == ':').filter(|w| !w.is_empty()).all(plain) { return None }
+    let l = l[at..].trim();
+    let x = l.chars().next_back().filter(|c| c.is_alphabetic())?;
+    let l = l.strip_suffix(x)?.trim_end_matches([' ', '*', '·']);
     if !l.ends_with([']', '}', ')']) { return None }
+    let r = r.trim().trim_end_matches(['.', '?']);
+    let r = r.rsplit_once(" for ").filter(|(_, v)| v.trim() == x.to_string()).map_or(r, |p| p.0).trim();
+    // A whole matrix on the right: the unknown is a matrix as well
+    if let (Some(a), Some(b)) = (matrix(l), matrix(r).filter(|b| b.len() > 1 && b[0].len() > 1)) {
+        let read = format!("the matrix {x} with {} . {x} = {}", show(&a), show(&b));
+        if a.len() != b.len() { return Some(Err(format!("The matrix has {} rows and the right side {}, so they do not fit together", a.len(), b.len()))) }
+        if a.len() != a[0].len() { return Some(Err(format!("This works for a square matrix in front of {x}. This one has {} rows and {} columns", a.len(), a[0].len()))) }
+        let Some(back) = discrete::inverse(&a) else {
+            let n = a.len();
+            let (r, ..) = eliminate(&a.iter().zip(&b).map(|(a, b)| [&a[..], &b[..]].concat()).collect(), n);
+            let none = r.iter().any(|r| r[..n].iter().all(|e| e.is_int(0)) && r[n..].iter().any(|e| !e.is_int(0)));
+            let (say, why) = if none { ("no solution: the equations contradict each other", "Elimination leads to a row that says 0 = a number other than 0") } else { ("infinitely many solutions", "The matrix in front has no inverse, and elimination leads to no contradiction") };
+            return Some(Ok(Found::new(AREA, read).answer("Solution", vec![say.to_string().into()], Grade::EXACT, why)));
+        };
+        let v: Mat = discrete::dot(&back, &b)?.iter().map(|r| r.iter().map(neat).collect()).collect();
+        // What was found goes back into the equation
+        if !discrete::dot(&a, &v)?.iter().flatten().zip(b.iter().flatten()).all(|(p, q)| neat(&sub(p, q)).is_int(0)) { return None }
+        let mut f = Found::new(AREA, read).answer("Solution", vec![format!("{x} = {}", show(&v)).into()], Grade::EXACT, "The inverse of the matrix times the right side, put back into the equation").steps(vec![Step::new("Inverse of the matrix in front", &show(&back)), Step::new("Times the right side", &show(&v))]);
+        f.answer.as_mut()?.value = Some(show(&v));
+        return Some(Ok(f));
+    }
     let (m, b) = (matrix(l)?, vector(r).or_else(|| Some(matrix(r)?.into_iter().flatten().collect()))?);
     if m.len() != b.len() {
         return Some(Err(format!("The matrix has {} rows and the right side {} entries, so they do not fit together", m.len(), b.len())));
     }
-    let eqs: Vec<String> = m.iter().zip(&b).map(|(r, b)| format!("{} = {b}", r.iter().enumerate().map(|(k, a)| format!("({a})*x{}", k + 1)).collect::<Vec<_>>().join(" + "))).collect();
+    let eqs: Vec<String> = m.iter().zip(&b).map(|(r, b)| format!("{} = {b}", r.iter().enumerate().map(|(k, a)| format!("({a})*{x}{}", k + 1)).collect::<Vec<_>>().join(" + "))).collect();
     systems(&format!("solve {} by elimination", eqs.join(", ")))
 }
 pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {

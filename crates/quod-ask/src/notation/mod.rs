@@ -673,6 +673,18 @@ fn country(t: &str) -> Option<String> {
     }
     Some(format!("{words} {spaced}"))
 }
+/// `solve {x + y, x - y} = {3, 1}` is one equation for each place of the two lists.
+fn places(raw: &str) -> Option<String> {
+    let (l, r) = raw.strip_prefix("solve").filter(|r| r.starts_with([' ', ':']))?.trim_start_matches([' ', ':']).split_once('=').filter(|(_, r)| !r.contains('='))?;
+    let list = |w: &'_ str| -> Option<Vec<String>> {
+        let w = w.trim();
+        let inner = [('{', '}'), ('[', ']'), ('(', ')')].iter().find_map(|(a, b)| w.strip_prefix(*a)?.strip_suffix(*b))?;
+        let v: Vec<String> = inner.split(',').map(|p| p.trim().to_string()).collect();
+        (v.len() > 1 && !inner.contains(['(', ')', '[', ']', '{', '}', ';']) && v.iter().all(|p| !p.is_empty())).then_some(v)
+    };
+    let (l, r) = (list(l)?, list(r)?);
+    (l.len() == r.len() && l.iter().any(|p| p.contains(char::is_alphabetic))).then(|| format!("solve {}", l.iter().zip(&r).map(|(l, r)| format!("{l} = {r}")).collect::<Vec<_>>().join(", ")))
+}
 /// `a(n) = a(n-1) + a(n-2); a(0) = 0; a(1) = 1` says how each number comes from those before it, as long as n has no value.
 fn recurrence(raw: &str) -> bool {
     let lines: Vec<String> = raw.split([';', '\n']).map(|l| l.chars().filter(|c| !c.is_whitespace()).collect()).collect();
@@ -688,6 +700,7 @@ pub fn notation(text: &str) -> Option<Notation> {
     let raw = text.trim();
     if raw.len() > 2000 || raw.is_empty() { return None }
     if let Some(n) = surface(raw) { return Some(n) }
+    if let Some(text) = places(raw) { return Some(Notation::To(Said { text, ..Said::default() }.by("notation", "places"))) }
     if let Some(text) = country(raw) { return Some(Notation::To(Said { text, ..Said::default() }.by("notation", "country"))) }
     if let Some(t) = spell::usual(raw) { return if t.contains("If[") { None } else { notation(&t) }.or_else(|| {
         // The readers behind this one know no colons

@@ -1058,6 +1058,23 @@ fn threaded(q: &Expr) -> Option<Expr> {
     let e = |x: &Expr| if turned { Expr::fn2(sym::EQUAL, one.clone(), x.clone()) } else { Expr::fn2(sym::EQUAL, x.clone(), one.clone()) };
     Some(Expr::list(v.iter().map(|x| threaded(&e(x)).unwrap_or_else(|| e(x))).collect()))
 }
+/// An equation with a list on one side and an unknown beside no list on the other: taken apart it would say x == 1 && x == 2 for
+/// x == {1, 2}. With x alone the list is the answer; nothing else of this kind is about numbers.
+fn beside_lists(q: &Expr, xs: &[Expr], inside: bool) -> Option<Option<(Expr, Expr)>> {
+    if let Some(v) = q.args_if(sym::AND).or(q.args_if(sym::LIST)) { return v.iter().find_map(|q| beside_lists(q, xs, inside || v.len() > 1)); }
+    let [l, r] = q.args_if(sym::EQUAL)? else { return None };
+    let has = |e: &Expr| xs.iter().any(|x| e.contains(x));
+    match (l.args_if(sym::LIST), r.args_if(sym::LIST)) {
+        // {{x, 2 x}, {3 x, 4 x}} == {5, 6} puts a row beside a number
+        (Some(a), Some(b)) => if a.len() != b.len() { None } else if a.iter().zip(b).any(|(a, b)| a.is_list() != b.is_list()) { Some(None) } else { a.iter().zip(b).find_map(|(a, b)| beside_lists(&Expr::fn2(sym::EQUAL, a.clone(), b.clone()), xs, true)) },
+        (Some(_), None) | (None, Some(_)) => {
+            let (v, one) = if l.is_list() { (l, r) } else { (r, l) };
+            if !has(one) { return None; }
+            Some((!inside && xs.len() == 1 && *one == xs[0] && !has(v)).then(|| (one.clone(), v.clone())))
+        }
+        _ => None,
+    }
+}
 /// `Solve[l == r (mod m), x]`, where the brackets read as r times m times a letter: the same with `Modulus -> m`.
 pub fn congruence(e: &Expr) -> Option<Expr> {
     let letter = Expr::sym("mod");
@@ -1102,8 +1119,14 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         let x = if a.len() > 1 { x.clone() } else { cx.value(x)? };
         unknown(cx, &x)?;
     }
+    let unknowns_of = |a: &[Expr]| if a.len() > 1 { unknowns(a) } else { a[0].variables() };
     if let Some(e) = asked(cx, name, a, v)? {
         return Ok(Found::Again(e));
+    }
+    match beside_lists(&a[0], &unknowns_of(a), false) {
+        Some(Some((x, v))) if a.len() < 3 => return Ok(Found::Again(if name == "Reduce" { Expr::fn2(sym::EQUAL, x, v) } else { Expr::list(vec![Expr::list(vec![Expr::fn2(sym::RULE, x, v)])]) })),
+        Some(_) => return cx.refuse(Kind::Unsupported, format!("{name} looks for numbers, and here a list would have to equal a number. For a matrix A and a list b, LinearSolve[A, b] gives the x with A.x == b, and LinearSolve[A, B] the matrix")),
+        None => {}
     }
     if let Some(q) = threaded(&a[0]) {
         return Ok(Found::Again(Expr::call(name, [vec![q], a[1..].to_vec()].concat())));
